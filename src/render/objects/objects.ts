@@ -5,6 +5,7 @@
  * over old dishes, music notes over playing stereos), hover rim, hide-while-moving and picking.
  */
 import * as THREE from 'three';
+import { ContactBlobs, blobFor } from '../core/contactBlobs';
 import type { ModelLibrary, ObjectVisualState } from '../contracts';
 import type { EdgeKey, ObjectState, WorldState } from '../../sim/types';
 import { TICKS_PER_HOUR } from '../../sim/types';
@@ -103,6 +104,9 @@ export class ObjectManager {
   private clock = 0;
   private readonly batcher = new StaticBatcher();
   private readonly chunks: StaticChunks;
+  /** Soft floor patches under standing objects where there are no shadow maps (Low); see core/contactBlobs.ts. */
+  readonly contactShadows = new ContactBlobs('object-contact-shadows', 512);
+  private readonly blobCentre = new THREE.Vector3();
   /** Static batching on/off (diagnostics; on by default). */
   batching = true;
   /** Merge floor/loose objects' batches into lot chunks (diagnostics; on by default). */
@@ -184,11 +188,33 @@ export class ObjectManager {
       if (e.seen !== gen) this.remove(id, e);
     }
     if (this.openingsDirty) this.rebuildOpenings();
+    this.syncContactShadows();
     try {
       this.chunks.flush();
     } catch (err) {
       this.warn.warn('obj-chunks', 'chunk rebuild failed', err);
     }
+  }
+
+  /** One patch per visible standing object (floor and loose items), from its measured bounds and current turn. */
+  private syncContactShadows(): void {
+    const blobs = this.contactShadows;
+    blobs.begin();
+    if (blobs.active) {
+      for (const e of this.entries.values()) {
+        if (!e.holder.visible || (e.kind !== 'floor' && e.kind !== 'loose')) continue;
+        const b = e.localBox;
+        if (b.isEmpty()) continue;
+        const sc = e.holder.scale;
+        const blob = blobFor({ w: (b.max.x - b.min.x) * Math.abs(sc.x), d: (b.max.z - b.min.z) * Math.abs(sc.z), h: b.max.y * Math.abs(sc.y) });
+        if (!blob) continue;
+        // the bounds' centre may sit off the holder's origin: turn that offset with the object
+        this.blobCentre.set(((b.min.x + b.max.x) / 2) * sc.x, 0, ((b.min.z + b.max.z) / 2) * sc.z).applyQuaternion(e.holder.quaternion);
+        const p = e.holder.position;
+        blobs.push(p.x + this.blobCentre.x, p.y, p.z + this.blobCentre.z, e.holder.rotation.y, blob);
+      }
+    }
+    blobs.end();
   }
 
   private syncOne(id: string, o: ObjectState, ctx: ObjectsContext, gen: number, frame: RegionFrame | null = null): void {
@@ -589,6 +615,7 @@ export class ObjectManager {
 
   dispose(): void {
     this.clear();
+    this.contactShadows.dispose();
     this.chunks.dispose();
     this.highlighter.dispose();
     this.batcher.dispose();

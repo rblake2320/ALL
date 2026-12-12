@@ -5,6 +5,7 @@
  * reeking zombies, zzz over sleepers, notes around dancers) and capsule colliders for picking.
  */
 import * as THREE from 'three';
+import { ContactBlobs, blobFor, type Blob } from '../core/contactBlobs';
 import { frameToScene, type ContentFrameLookup, type RegionFrame } from '../world/worldFrame';
 import type { CharacterFactory, ZombieRig } from '../contracts';
 import type { AgentState, WorldState } from '../../sim/types';
@@ -119,8 +120,13 @@ export interface AgentPick {
 
 type SysFn = (id: string) => Record<string, unknown> | undefined;
 
+/** A zombie's floor patch: about shoulder-wide, a little longer front to back. */
+const AGENT_BLOB: Blob = blobFor({ w: 0.5, d: 0.45, h: 1.6 })!;
+
 export class AgentManager {
   readonly group = new THREE.Group();
+  /** Soft floor patches under zombies where there are no shadow maps (Low); see core/contactBlobs.ts. */
+  readonly contactShadows = new ContactBlobs('agent-contact-shadows', 64);
   private readonly entries = new Map<string, AgentEntry>();
   private readonly failed = new Map<string, number>();
   private gen = 0;
@@ -363,6 +369,17 @@ export class AgentManager {
       }
     } else if (this.fullDetail.size) this.fullDetail.clear();
     for (const [id, e] of this.entries) if (e.seen !== gen) this.remove(id, e);
+    // floor patches (Low): under each drawn zombie, at the floor it stands on (seated or lifted zombies included)
+    const blobs = this.contactShadows;
+    blobs.begin();
+    if (blobs.active) {
+      for (const e of this.entries.values()) {
+        const r = e.rig.root;
+        if (!r.visible) continue;
+        blobs.push(r.position.x, r.position.y - e.seatLift - e.offY, r.position.z, r.rotation.y, AGENT_BLOB);
+      }
+    }
+    blobs.end();
     if (this.pendingTalk.size > 64) this.pendingTalk.clear();
   }
 
@@ -652,6 +669,7 @@ export class AgentManager {
 
   dispose(): void {
     this.clear();
+    this.contactShadows.dispose();
   }
 }
 

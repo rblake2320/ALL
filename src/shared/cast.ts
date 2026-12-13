@@ -40,10 +40,10 @@ export interface CastBodyDef {
 
 export const CAST_BODY_IDS = [
   'walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield',
-  'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger',
+  'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'crimson', 'civilian', 'business', 'gamer', 'jogger',
   'pizza', 'streamer', 'tourist',
 ] as const;
-/** One of the 25 bodies of the cast kit (CAST_BODY_IDS): what townies, the randomiser and the demo draw from. */
+/** One of the 26 bodies of the cast kit (CAST_BODY_IDS): what townies, the randomiser and the demo draw from. */
 export type CastKitBodyId = (typeof CAST_BODY_IDS)[number];
 /** Any sculpted body a zombie may wear: the cast kit plus the premium bodies. */
 export type CastBodyId = CastKitBodyId | PremiumBodyId;
@@ -70,6 +70,7 @@ export const CAST_BODIES: readonly CastBodyDef[] = [
   { id: 'ringmaster', sourceId: 'boss_ringmaster', name: 'Ringmaster', category: 'boss', height: 1.98, blurb: 'Runs the household like a three-ring circus.' },
   { id: 'fortune', sourceId: 'boss_fortune', name: 'Fortune Teller', category: 'boss', height: 1.84, blurb: 'Predicted all of this. Did nothing.' },
   { id: 'mascot', sourceId: 'boss_mascot', name: 'Mascot', category: 'boss', height: 1.96, blurb: 'Still in the bear suit. Still smiling.' },
+  { id: 'crimson', sourceId: 'crimson', name: 'Crimson', category: 'boss', height: 2.06, blurb: 'Wears the suit to every funeral. Usually caused it.' },
   { id: 'civilian', sourceId: 'civilian', name: 'Freshly Turned', category: 'turned', height: 1.74, blurb: 'Turned last Tuesday. Still adjusting.' },
   { id: 'business', sourceId: 'civ_business', name: 'Middle Manager', category: 'turned', height: 1.76, blurb: 'Still checks email out of habit.' },
   { id: 'gamer', sourceId: 'civ_gamer', name: 'Gamer', category: 'turned', height: 1.72, blurb: 'One more round. Forever.' },

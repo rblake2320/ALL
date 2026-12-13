@@ -83,9 +83,9 @@ describe('premium body contract', () => {
     }
   });
 
-  it('a premium id is a valid body everywhere a cast id is, and the cast kit list is still exactly the 25', () => {
-    expect(CAST_BODY_IDS).toHaveLength(25);
-    expect(CAST_BODIES).toHaveLength(25);
+  it('a premium id is a valid body everywhere a cast id is, and the cast kit list is exactly the 26 (25 + Crimson)', () => {
+    expect(CAST_BODY_IDS).toHaveLength(26);
+    expect(CAST_BODIES).toHaveLength(26);
     expect(SCULPTED_BODY_IDS).toEqual([...CAST_BODY_IDS, ...PREMIUM_BODY_IDS]);
     for (const id of PREMIUM_BODY_IDS) {
       expect(isCastBodyId(id)).toBe(true);
@@ -121,7 +121,7 @@ describe('premium body contract', () => {
     const groups = castGroups();
     expect(groups[0].category).toBe('premium');
     expect(groups[0].bodies.map((b) => b.id)).toEqual([...PREMIUM_BODY_IDS]);
-    expect(groups.flatMap((g) => g.bodies).length).toBe(30);
+    expect(groups.flatMap((g) => g.bodies).length).toBe(31);
   });
 
   it('a premium body is never dealt at random: not to townies, not by the randomiser', () => {

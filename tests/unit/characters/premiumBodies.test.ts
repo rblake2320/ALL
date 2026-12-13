@@ -435,3 +435,22 @@ describe('per-clip seated thigh lift', () => {
     }
   });
 });
+
+describe('dealt bodies (home-only determinism, AC-1)', () => {
+  it('the randomly dealt list is frozen: the original 25, in order, without bodies added later', async () => {
+    const { DEALT_BODY_IDS, CAST_BODY_IDS: ALL } = await import('../../../src/shared/cast');
+    expect(DEALT_BODY_IDS).toEqual(['walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield', 'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger', 'pizza', 'streamer', 'tourist']);
+    expect((DEALT_BODY_IDS as readonly string[]).includes('crimson')).toBe(false);
+    for (const id of DEALT_BODY_IDS) expect((ALL as readonly string[]).includes(id)).toBe(true);
+  });
+  it('the randomiser never deals a body outside the frozen list (100k keys)', async () => {
+    const { bodyForKey } = await import('../../../src/game/randomZombie');
+    const { DEALT_BODY_IDS } = await import('../../../src/shared/cast');
+    const seen = new Set<string>();
+    for (let k = 0; k < 100_000; k++) {
+      const b = bodyForKey(k * 2654435761);
+      if (b) seen.add(b);
+    }
+    expect([...seen].sort()).toEqual([...DEALT_BODY_IDS].sort());
+  });
+});

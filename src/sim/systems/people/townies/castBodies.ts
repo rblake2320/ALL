@@ -6,7 +6,7 @@
  * the names, looks, traits, skills or needs that `generateTownies` draws, nor anything the sim draws later — every
  * determinism/balance result is unchanged — and each cast body appears at most twice in a town.
  */
-import { CAST_BODY_IDS, type CastBodyId } from '../../../../shared/cast';
+import { DEALT_BODY_IDS, type CastBodyId } from '../../../../shared/cast';
 import type { ZombieAppearance } from '../../../../shared/appearance';
 
 /** Share of townies with a cast body (the rest keep the procedural body). */
@@ -35,7 +35,7 @@ export function townieBodies(seed: unknown, count: number): (CastBodyId | null)[
   const s = seedKey(seed);
   // Fisher–Yates over [each id × MAX_REPEAT] driven by the hash, so no body can appear more than MAX_REPEAT times.
   const pool: CastBodyId[] = [];
-  for (let r = 0; r < TOWNIE_CAST_MAX_REPEAT; r++) pool.push(...CAST_BODY_IDS);
+  for (let r = 0; r < TOWNIE_CAST_MAX_REPEAT; r++) pool.push(...DEALT_BODY_IDS);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = mix32(s ^ mix32(0xca57b0d1 + i)) % (i + 1);
     const tmp = pool[i];

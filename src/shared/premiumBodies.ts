@@ -6,7 +6,7 @@
  *   - Each design ships as two files: `high` (models/characters/premium/<id>.glb) and `low`
  *     (models/characters/premium/<id>_low.glb, inside the cast budget). The entitlement selects the design; the
  *     machine selects the file (see premiumDetail in src/render/characters/cast.ts).
- *   - They are never dealt out at random: townies, the randomiser and the demo household draw from CAST_BODY_IDS
+ *   - They are never dealt out at random: townies, the randomiser and the demo household draw from DEALT_BODY_IDS
  *     only, so a premium body is only ever seen on a zombie whose player chose it.
  *
  * This list and tools/blender/cast/premium/bodies.json are the same data (tests/unit/premium-assets pins them to

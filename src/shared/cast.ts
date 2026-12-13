@@ -43,7 +43,18 @@ export const CAST_BODY_IDS = [
   'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'crimson', 'civilian', 'business', 'gamer', 'jogger',
   'pizza', 'streamer', 'tourist',
 ] as const;
-/** One of the 26 bodies of the cast kit (CAST_BODY_IDS): what townies, the randomiser and the demo draw from. */
+/**
+ * The bodies dealt out at random (townies, the randomiser, the demo household), in a FROZEN order. Seeded worlds pick
+ * from this list by index, so adding a body here would change every generated household and break home-only
+ * determinism (acceptance test AC-1). New cast bodies (Crimson onward) are chosen by players, not dealt; extend this
+ * list only as a deliberate content-version change with a migration.
+ */
+export const DEALT_BODY_IDS = [
+  'walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield',
+  'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger',
+  'pizza', 'streamer', 'tourist',
+] as const satisfies readonly (typeof CAST_BODY_IDS)[number][];
+/** One of the 26 bodies of the cast kit (CAST_BODY_IDS); townies and the randomiser draw from DEALT_BODY_IDS. */
 export type CastKitBodyId = (typeof CAST_BODY_IDS)[number];
 /** Any sculpted body a zombie may wear: the cast kit plus the premium bodies. */
 export type CastBodyId = CastKitBodyId | PremiumBodyId;

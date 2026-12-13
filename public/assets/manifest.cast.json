@@ -51,7 +51,7 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 16278900,
+  "totalBytes": 16279052,
   "bodies": [
     {
       "id": "walker",
@@ -6926,8 +6926,8 @@
     {
       "id": "crimson",
       "file": "models/characters/cast/crimson.glb",
-      "bytes": 640348,
-      "sha256": "53fb905fdc717ec0589fea16720eca027e09c811f74fbcc95fd16ba4b412deff",
+      "bytes": 640500,
+      "sha256": "5d6670a8753badee09829bb45193fd0b9d5d68c3902969f4cadb83e5b4df6d34",
       "sourceSha256": "b28d3bb032eec5b2bebf4d6fbf82e0a575aff87bcaf877ca0b74e2a1189336e0",
       "triangles": 8799,
       "height": 2.06,
@@ -6948,7 +6948,7 @@
         -0.0198,
         -0.2174
       ],
-      "sitThighLift": 33.0,
+      "sitThighLift": 32.5,
       "eyeMaterial": null,
       "bones": [
         "root",

@@ -39,7 +39,14 @@ else.
    ```
    The second prints your character's crawl hand heights; add them as its row in `HANDS_BEFORE_MM` in that test.
    Then raise the body counts the tests pin (search `tests/unit` for the old number of cast bodies).
+   Also regenerate the seat table: `UPDATE_SEAT_FIT=1 npx vitest run tests/unit/seating/seatFit.test.ts`. If the
+   seating test reports feet off the floor or through it, long legs usually need a per-clip knee lift: add
+   `'<id>': {'lift_per_clip': True}` to `tools/blender/cast/lib/profiles.py` and build again.
 5. `npm run typecheck`, `npm test`, then open a pull request with the preview sheet attached.
+
+A new character is chosen by players in Create-a-Zombie. It is **not** dealt to random townies: that list
+(`DEALT_BODY_IDS` in `src/shared/cast.ts`) is frozen, because every saved world picks from it by position, and
+changing it would change households that already exist.
 
 ## The rules, and why each exists
 | Rule | Why |

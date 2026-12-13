@@ -77,6 +77,7 @@ import {
 } from './core';
 import { questsSchema } from './questsSchema';
 import { makeTownSchema, optionalRegionId, optionalWelcome } from './townSchema';
+import { normalizeBuild, type ZombieBuild } from '../../shared/zombieBuild';
 import { jobsSchema } from './jobsSchema';
 import { petsSchema } from './petsSchema';
 import { homeServicesSchema } from './homeServicesSchema';
@@ -397,11 +398,21 @@ const statusSchema: Check<AgentStatus> = obj<AgentStatus>(
   { def: defaultStatus },
 );
 
+/** AgentState.build: absent stays absent; a broken build is dropped with a note (never fatal, the zombie keeps playing). */
+const optionalBuild: Check<ZombieBuild | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  const b = normalizeBuild(v);
+  if (b) return b;
+  ctx.report('dropped', 'zombie build was not a valid build; build reset');
+  return undefined;
+};
+
 const agentSchema: Check<AgentState> = obj<AgentState>(
   {
     id,
     regionId: optionalRegionId,
     welcome: optionalWelcome,
+    build: optionalBuild,
     role: lit(AGENT_ROLES, 'townie'),
     presence: lit(PRESENCES, 'offLot'),
     firstName: str({ max: LIMITS.maxName, def: 'Unnamed' }),

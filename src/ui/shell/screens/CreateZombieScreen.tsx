@@ -26,12 +26,14 @@ import { collectCazIssues, firstIssue, generalHouseholdIssues, tabForField } fro
 import { CazStage } from './caz/CazStage';
 import { BodyTab, HairTab, IdentityTab, OutfitTab, type MemberEditorProps } from './caz/CazLookTabs';
 import { PersonalityTab } from './caz/CazPersonality';
+import { BuildTab } from './caz/CazBuild';
 import { VoiceTab } from './caz/CazVoice';
 import { PresetNameField, useFreeTextNames } from '../PresetNameField';
 
-type TabId = 'identity' | 'body' | 'hair' | 'outfit' | 'personality' | 'voice';
+type TabId = 'identity' | 'build' | 'body' | 'hair' | 'outfit' | 'personality' | 'voice';
 const TABS: { id: TabId; icon: IconName }[] = [
   { id: 'identity', icon: 'edit' },
+  { id: 'build', icon: 'skull' },
   { id: 'body', icon: 'user' },
   { id: 'hair', icon: 'sparkle' },
   { id: 'outfit', icon: 'buy' },
@@ -256,6 +258,7 @@ export function CreateZombieScreen() {
           <ScrollArea class="sh-editor__body">
             <TabPanel idBase="caz" value={tab}>
               {tab === 'identity' ? <IdentityTab {...editorProps} /> : null}
+              {tab === 'build' ? <BuildTab {...editorProps} /> : null}
               {tab === 'body' ? <BodyTab {...editorProps} /> : null}
               {tab === 'hair' ? <HairTab {...editorProps} /> : null}
               {tab === 'outfit' ? <OutfitTab {...editorProps} /> : null}

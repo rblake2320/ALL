@@ -1308,6 +1308,8 @@ export interface NewMemberSpec {
   aspiration: AspirationId | null;
   /** If set, createNewWorld uses it as AgentState.voiceSeed (so the CAZ voice preview matches in-game). */
   voiceSeed?: number;
+  /** The DCUO-style build (src/shared/zombieBuild.ts). Partial while being chosen; only a complete one is kept. */
+  build?: import('../shared/zombieBuild').BuildDraft;
 }
 
 export interface NewGameOptions {

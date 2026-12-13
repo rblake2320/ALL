@@ -264,6 +264,11 @@ export interface AgentState {
    * write it).
    */
   welcome?: { regionId: RegionId; untilTick: number };
+  /**
+   * The DCUO-style build chosen in Create-a-Zombie (src/shared/zombieBuild.ts, docs/CHARACTER_BUILD.md). Absent for
+   * townies, older saves and zombies made without one; never written as null, so worlds without builds are unchanged.
+   */
+  build?: import('../shared/zombieBuild').ZombieBuild;
   presence: Presence;
   firstName: string;
   lastName: string;

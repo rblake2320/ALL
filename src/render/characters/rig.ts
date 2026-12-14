@@ -16,7 +16,7 @@ import { FaceController } from './face';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
 import { PostureLayer, postureGain } from './posture';
-import { StyleLayer, isStyleWalkClip, styleStandGain } from './style';
+import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import { ARM_CHAIN, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS } from './names';
 import type { FaceMorph } from './names';
@@ -596,7 +596,7 @@ export class GltfRig implements RigImpl {
     this.posture.apply(dt, postureW);
     // the chosen Style over the clip, after the posture layer (walk motion fades out while a walker stands still)
     styleW.loco *= Math.min(1, this.speed * 4);
-    const arm = this.carryItem === null && this.heldSide === null ? (this.limbs.armL !== 'missing' ? 'L' : this.limbs.armR !== 'missing' ? 'R' : null) : null;
+    const arm = styleScratchArm(this.limbs, this.carryItem !== null || this.heldSide !== null, false, false);
     this.styleLayer.apply(dt, styleW, this.speed * this.plan.timeScale, walkPhase, this.faceSeed, arm);
     // face (Head + the visible Eyes_* set)
     const w = this.face.update(dt);

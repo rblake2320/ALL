@@ -258,7 +258,7 @@ describe('style layer on the classic rig', () => {
       b.update(1 / 30);
       for (const h of ['hand_L', 'hand_R']) worst = Math.max(worst, bonePos(b, h).distanceTo(bonePos(a, h)));
     }
-    // the head still leans into the (handless) scratch, which never moves the hands
+    // no free arm: the scratch draws nothing at all (neither the hands nor the head lean)
     expect(worst).toBeLessThan(1e-5);
     f.dispose();
     const lost = await twins('idle', defaultAppearance(), { ...intactLimbs(), armL: 'missing' });

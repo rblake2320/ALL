@@ -82,6 +82,18 @@ export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]
   ringmaster: [{ bone: 'prop_L', hand: 'hand_L', minVerts: 8, anchor: 'chest', gap: 0.03, stow: stowFor('ringmaster') }],
 };
 
+/**
+ * Hand of the cast props that are welded into the hand surface (no separable island, so no HELD_PROP_RULES entry; the
+ * clip gate lists them as asset residuals, tests/unit/clip-audit/crawlFloor.test.ts). The style layer's scratch idle
+ * never raises a prop hand (style.ts styleScratchArm); the ringmaster's cane is also a separable island (above).
+ */
+export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({
+  boss: 'L',
+  gamer: 'L',
+  ringmaster: 'L',
+  tourist: 'R',
+});
+
 /** Prepared stow data of one prop (immutable, template-owned). */
 export interface HeldPropBinding {
   /** Name of the added bone that carries the prop (child of `parent`). */

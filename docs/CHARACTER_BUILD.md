@@ -117,9 +117,9 @@ default style draws nothing: the layer then edits no bone (a test compares every
 
 | Slot | How it is drawn |
 |---|---|
-| Stance | Constant carriage of spine, chest, neck and head: upright straightens the back (on the classic idle the head sits about 9 cm further back and 1.5 cm higher), lopsided leans the body to one side with the head half catching it. Off for seated, lying, crawling, bathing and floor-bent clips (`OFF_FEET_ANIMS` and the hands-down prone clips) |
+| Stance | Constant carriage of spine, chest, neck and head: upright straightens the back (on the classic idle the head bone sits about 8 cm further back and 1.5 cm higher), lopsided leans the body to one side with the head half catching it. Off for seated, lying, crawling, bathing and floor-bent clips (`OFF_FEET_ANIMS` and the hands-down prone clips) |
 | Walk | Every variant plays the shared `walk` clip, which already is a shamble with a stiff, dragging right leg. Per-variant clip speed (`WALK_TIME_SCALE` in `plan.ts`: limp 0.9, stagger 0.9, march 1.15, sneak 0.8, drag-foot 0.85, others 1) plus upper-body motion: limp dips harder onto the stiff leg on the clip's own sag beat (read from the walk clip's time), drag-foot leans away from it and looks down, stagger rolls irregularly (two unrelated sines), sway rolls side to side, march straightens the back, sneak leans low with the head up. Fades out while a walker stands still |
-| Idle | Over the `idle` clip: twitch (a sharp head jerk every 2.6 s, alternating sides), head tilt, scratch (every 5 s the left hand, or the right if the left arm is lost, comes up beside the head), hum (a slow nod). The scratch never moves an arm while the zombie carries something or the carry hold pose is active |
+| Idle | Over the `idle` clip: twitch (a sharp head jerk every 2.6 s, alternating sides), head tilt, scratch (every 5 s the left hand, or the right if the left arm is lost or holds a prop, comes up toward the head), hum (a slow nod). The scratch never moves an arm while the zombie carries something or the carry hold pose is active, and never a hand that holds a cast body's sculpted prop (the shield, cane and phone, and the props welded into the boss, gamer, ringmaster and tourist hands: `WELDED_PROP_HANDS` in `heldProps.ts`). Its arm angles were fitted on the classic body, where the hand ends beside the top of the head; on broad or long-armed cast bodies (strongman, mascot, boss, fortune teller and a few more) the hand stops beside the head at shoulder height or further out |
 
 - **Changed from the plan.** The plan suggested reusing the shared `limp` clip for limp and drag-foot. That clip is the
   one-legged hop of a zombie that lost its left leg (stump raised, arms out for balance;
@@ -131,7 +131,7 @@ default style draws nothing: the layer then edits no bone (a test compares every
 - Code: `src/shared/zombieStyle.ts`, `src/render/characters/style.ts`, `plan.ts` (`WALK_TIME_SCALE`, `resolveAnim`),
   `rig.ts`, `castRig.ts`, `index.ts` (handle `setStyle`), `src/render/agents/agents.ts`, `src/render/thumbs/previewStage.ts`,
   `src/ui/shell/screens/caz/CazStyle.tsx`, `src/game/cazState.ts`, `src/sim/engine/world.ts`,
-  `src/persistence/validation/worldSchema.ts`. Tests: `tests/unit/style/` (5 files).
+  `src/persistence/validation/worldSchema.ts`, `heldProps.ts` (`WELDED_PROP_HANDS`). Tests: `tests/unit/style/` (6 files).
 
 ## 6. Next phases
 

@@ -1,8 +1,10 @@
 # Unreal Engine 5 look test
 
-The owner wants Afterlife Lease to look AAA. Decision of 2026-12-13: keep the simulation (TypeScript, its saves and
-its tests) and test an Unreal Engine 5 desktop client that draws it, with the browser version kept as the light
-edition. This page is step 1 only: does the **same room** look much better lit by Unreal?
+The owner wants Afterlife Lease to look AAA. Owner request of 2026-12-13: keep the simulation (TypeScript, its saves
+and its tests) and test whether an Unreal Engine 5 desktop client that draws it, with the browser version kept as the
+light edition, is worth it. This is an experiment, not a decision: D-001 and D-058 in [DECISIONS.md](DECISIONS.md)
+still stand, and a decision row is added only if the owner adopts the result. This page is step 1 only: does the
+**same room** look much better lit by Unreal?
 
 Nothing here ships. No Unreal file is committed and the game does not depend on Unreal.
 
@@ -22,7 +24,9 @@ Nothing here ships. No Unreal file is committed and the game does not depend on 
    node scripts/ue/export-room.mjs --out=C:\afterlife\ue
    ```
    It writes `room.glb` (about 12 MB: lot, floors, walls, furniture, the zombie in its pose, the game's camera and
-   sun), `view.json` and `browser.png` (the same frame in the browser).
+   sun), `view.json` and `browser.png` (the same frame in the browser). Walls are exported as the game draws them in
+   its default cutaway view, so the camera-side walls are missing and Unreal's sunlight reaches into the room through
+   that side. That keeps the same view as `browser.png`; judge interior light with that in mind.
 2. In Unreal: File > New Level > **Empty Level**, save it.
 3. Tools > Execute Python Script > pick `scripts/ue/import_room.py` (edit `ROOM` at its top if the file is not in
    `C:\afterlife\ue`). It imports the room, adds the Lumen lighting and takes a 3200x1800 picture through the game's

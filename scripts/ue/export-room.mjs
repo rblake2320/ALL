@@ -139,9 +139,13 @@ try {
     root.traverse((o) => {
       if (o.isBone) helpers.push(o);
     });
+    // attach() (not add()) keeps each child's world transform, so props and hats parented to hand and head bones
+    // stay in the zombie's hands and on its head instead of dropping to the rig's origin
+    root.updateMatrixWorld(true);
     for (const b of helpers) {
-      while (b.children.length) b.parent.add(b.children[0]);
-      b.parent?.remove(b);
+      if (!b.parent) continue;
+      while (b.children.length) b.parent.attach(b.children[0]);
+      b.parent.remove(b);
     }
 
     // keep the home and its yard: drop anything whose centre is farther than RADIUS from the camera's focus

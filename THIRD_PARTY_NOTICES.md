@@ -30,9 +30,12 @@ search, so a full provenance sweep of `public/assets/` is still owed before a pu
   those services' published terms give the account holder the rights to the output (see `CREDITS.md`). **Counsel
   has not reviewed those terms (W-095).** Store pages that
   ask about AI-generated content must be answered accordingly.
-* **The 25 cast bodies** (`public/assets/models/characters/cast/*.glb`) are imported from the owner's own earlier
-  game, Zombie Smash 2 (decision D-004), and processed by `tools/blender/cast/`. They are the owner's assets, not
-  third-party ones, and not procedural.
+* **The 25 original cast bodies** (`public/assets/models/characters/cast/*.glb`, all but `crimson.glb`) are imported
+  from the owner's own earlier game, Zombie Smash 2 (decision D-004), and processed by `tools/blender/cast/`. They
+  are the owner's assets, not third-party ones, and not procedural.
+* **Crimson** (`public/assets/models/characters/cast/crimson.glb`) is the owner's own design, made as a rigged Meshy
+  model and processed by `tools/blender/cast/`. It is AI-generated, like the premium bodies, and the same open counsel
+  item applies (see `tools/blender/cast/CRIMSON_PROVENANCE.md`).
 * **The Rot Row jukebox** (`public/assets/models/levels/rotrow/jukebox_ghoul.glb`, W-053) is adapted from a Meshy
   text-to-3D model (the file's own copyright field says so). The same open counsel item applies.
 

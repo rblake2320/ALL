@@ -1,7 +1,7 @@
 # W-041 Body tiers: the free Classic, and an earnable path to every cast body
 
 Status: **implementation-ready spec v1.0** (2026-11-05). Sources: DESIGN_LIVE_WORLD §2 (owner direction),
-`src/shared/cast.ts` (25 bodies, `BodyId = 'classic' | CastBodyId`), `src/economy/catalog.ts` (current tiers,
+`src/shared/cast.ts` (26 bodies, `BodyId = 'classic' | CastBodyId`), `src/economy/catalog.ts` (current tiers,
 `BODY_UNLOCKS_LIVE = false`), MONETIZATION §1–§3/§8 (Bones, GG band 500–800 for a premium cast body, Starter Pack
 with Goldie), `src/sim/contracts.ts` QuestDef/QuestRewardDef (entitlement rewards), D-004 (bodies from Zombie
 Smash 2), docs/systems/rot-stages-family.md (stages), housing-progression.md (renovation, HL), contests-newsletter.md
@@ -18,7 +18,7 @@ neighbour and the Freshly Turned look is yours. Hit Fitness 8 and the Strongman 
 - **Every one of the 25 cast bodies has an earnable path** (a "Cast Call" quest) **and** a Bones price, **and** a Grave
   Gold price for players who'd rather buy. No body is GG-only (conflict X17). Under-15 profiles use the earn path and
   Bones only (no GG, MONETIZATION §1).
-- **Townies are never gated.** Townies and NPCs keep drawing from all 25 bodies + Classic (L7 §5), which is how players
+- **Townies are never gated.** Townies and NPCs keep drawing from the original 25 dealt bodies (`DEALT_BODY_IDS`) + Classic (L7 §5), which is how players
   *see* what they can earn.
 
 ## 2. Mechanism: quests that grant `body:<id>` entitlements

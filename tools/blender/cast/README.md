@@ -1,11 +1,11 @@
 # Cast bodies (tools/blender/cast)
 
-Converts the 25 "advanced" zombie bodies of the owner's Zombie Smash 2 (`<sourceId>_rigged.glb`, read-only) into
+Converts the cast bodies (the 25 "advanced" zombie bodies of the owner's Zombie Smash 2, plus the boss Crimson; see `CRIMSON_PROVENANCE.md`) (`<sourceId>_rigged.glb`, read-only) into
 runtime cast GLBs for Afterlife Lease, per the contract in `src/shared/cast.ts` and
 `docs/contract-requests/cast.md`.
 
 ```
-/home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py                 # all 25 -> public/assets
+/home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py                 # all 26 -> public/assets
 /home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py --only walker,boss   # rebuild some (others keep their entry)
 /home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py --preview       # + Cycles sheets in tools/blender/out/cast
 /home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py --out-dir /tmp/c  # reproducibility check, public/assets untouched
@@ -15,7 +15,7 @@ runtime cast GLBs for Afterlife Lease, per the contract in `src/shared/cast.ts` 
 Outputs: `public/assets/models/characters/cast/<id>.glb`, `public/assets/ui/cast/<id>.webp`,
 `public/assets/manifest.cast.json`; `tools/blender/out/cast/report.json` (per-body fit / clip / limb data), and with
 `--preview` `sheet_<id>.png` (idle walk sit sitEat sleep cook hug dance; top row 3/4 front, bottom row side, stand-in
-chair at SEAT_HEIGHT and bed at BED_HEIGHT) + `contact_sheet.png` (all 25, catalogue order).
+chair at SEAT_HEIGHT and bed at BED_HEIGHT) + `contact_sheet.png` (all 26, catalogue order).
 
 Publishing is atomic: everything is exported and verified in `tools/blender/out/cast/.cast-stage-*`, then renamed
 over the live files (GLBs, thumbnails, manifest last). A failed check publishes nothing. GLBs and the manifest are

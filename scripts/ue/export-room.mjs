@@ -72,9 +72,35 @@ try {
     root.name = 'AfterlifeRoom';
     let instancesBaked = 0;
     let meshes = 0;
+    let batchesUnfolded = 0;
     for (const p of parts) {
       p.updateMatrixWorld(true);
       const copy = p.clone(true);
+      // Static batches (render/objects/staticBatch.ts) and lot chunks draw furniture with one shared material whose
+      // roughness, metalness and glow come from custom vertex attributes read by a shader patch. glTF cannot carry
+      // that, so a batch would arrive uniformly metallic with no glow. Export the hidden originals instead: drop
+      // every merged mesh and show the source meshes again, with their own standard materials. clone(true) keeps
+      // traversal order, so the original and the copy are walked side by side.
+      const sources = new Set();
+      p.traverse((o) => {
+        const info = o.userData && o.userData.__staticBatch;
+        if (info && Array.isArray(info.sources)) for (const m of info.sources) sources.add(m);
+      });
+      const orig = [];
+      const dup = [];
+      p.traverse((o) => orig.push(o));
+      copy.traverse((o) => dup.push(o));
+      if (orig.length !== dup.length) throw new Error(`clone of ${p.name || 'group'} has ${dup.length} nodes, original ${orig.length}`);
+      const merged = [];
+      for (let i = 0; i < orig.length; i++) {
+        const u = orig[i].userData || {};
+        if (u.staticBatch || u.staticBatchPart || u.staticChunk) merged.push(dup[i]);
+        else if (sources.has(orig[i])) dup[i].visible = true;
+      }
+      for (const m of merged) {
+        m.parent?.remove(m);
+        batchesUnfolded++;
+      }
       // bake instanced meshes into plain meshes (one per instance) so every importer reads them
       const inst = [];
       copy.traverse((o) => {
@@ -126,6 +152,8 @@ try {
       for (const grp of src.groups) g.addGroup(grp.start, grp.count, grp.materialIndex);
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, sm.material);
+      // hidden outfit, hair and accessory variants must stay hidden (onlyVisible below drops them)
+      m.visible = sm.visible;
       m.name = sm.name || 'zombie';
       m.position.copy(sm.position);
       m.quaternion.copy(sm.quaternion);
@@ -219,6 +247,7 @@ try {
       radiusMetres: RADIUS,
       meshes,
       instancesBaked,
+      batchesUnfolded,
       zombiesPosed: posed,
     };
     // hand the bytes back as base64 (page → node)
@@ -230,7 +259,7 @@ try {
   writeFileSync(path.join(OUT, 'room.glb'), Buffer.from(result.b64, 'base64'));
   writeFileSync(path.join(OUT, 'view.json'), JSON.stringify(result.view, null, 2) + '\n');
   const size = statSync(path.join(OUT, 'room.glb')).size;
-  log(`room.glb ${(size / 1e6).toFixed(1)} MB, ${result.view.meshes} meshes (${result.view.instancesBaked} from instances); view.json; browser.png → ${OUT}`);
+  log(`room.glb ${(size / 1e6).toFixed(1)} MB, ${result.view.meshes} meshes (${result.view.instancesBaked} from instances, ${result.view.batchesUnfolded} merged batches replaced by their source meshes); view.json; browser.png → ${OUT}`);
   if (size < 10_000 || result.view.meshes < 20) throw new Error('export looks empty');
 } catch (e) {
   failed = e;

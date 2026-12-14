@@ -25,12 +25,12 @@ import type { CastLibrary, CastTemplate } from './cast';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex } from './colors';
 import { FaceController } from './face';
-import { HeldPropStow } from './heldProps';
+import { HeldPropStow, WELDED_PROP_HANDS } from './heldProps';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
 import { ARM_CHAIN } from './names';
 import { PostureLayer, postureGain } from './posture';
-import { StyleLayer, isStyleWalkClip, styleStandGain } from './style';
+import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import {
   LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, carryHand, carryShown, castHeightScale, floorContactLift, resolveAnim,
@@ -149,6 +149,9 @@ export class CastRig implements RigImpl {
   private readonly styleLayer: StyleLayer;
   private readonly styleW = { stand: 0, loco: 0, idle: 0 };
   private walkStyle: WalkStyleId = DEFAULT_STYLE.walk;
+  /** A sculpted prop in this hand (separable or welded, heldProps.ts): the scratch idle never raises it. */
+  private readonly propL: boolean;
+  private readonly propR: boolean;
   /** Sculpted held props stowed off the hand in hands-down clips (W-120). */
   private readonly props: HeldPropStow;
   private readonly propClips: { clip: AnyAnimState; weight: number }[] = [];
@@ -235,6 +238,9 @@ export class CastRig implements RigImpl {
     this.face = new FaceController(this.faceSeed);
     this.posture = new PostureLayer((n) => this.bones.get(n) ?? null);
     this.styleLayer = new StyleLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
+    const welded = Object.prototype.hasOwnProperty.call(WELDED_PROP_HANDS, tpl.id) ? WELDED_PROP_HANDS[tpl.id] : undefined;
+    this.propL = welded === 'L' || tpl.heldProps.some((p) => p.hand === 'hand_L');
+    this.propR = welded === 'R' || tpl.heldProps.some((p) => p.hand === 'hand_R');
     this.props = new HeldPropStow(tpl.heldProps, (n) => this.bones.get(n) ?? this.inner.getObjectByName(n));
     this.eyeWeights[0] = 1;
     this.inner.updateMatrixWorld(true);
@@ -734,7 +740,7 @@ export class CastRig implements RigImpl {
     this.posture.apply(dt, postureW);
     // the chosen Style over the clip, after the posture layer (walk motion fades out while a walker stands still)
     styleW.loco *= Math.min(1, this.speed * 4);
-    const arm = this.carryItem === null && this.heldSide === null ? (this.limbs.armL !== 'missing' ? 'L' : this.limbs.armR !== 'missing' ? 'R' : null) : null;
+    const arm = styleScratchArm(this.limbs, this.carryItem !== null || this.heldSide !== null, this.propL, this.propR);
     this.styleLayer.apply(dt, styleW, this.speed * this.plan.timeScale, walkPhase, this.faceSeed, arm);
     const fw = this.face.update(dt);
     if (this.jaw) {

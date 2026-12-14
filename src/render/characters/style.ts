@@ -19,10 +19,11 @@
  * after the AnimationMixer and undone (restore()) before it runs again, allocation free per frame. Rigs apply it after
  * the posture layer and restore it before the posture layer (reverse order: both may touch the neck, head and
  * shoulders). Arm channels (the scratch) are only applied when the carry hold layer is idle and nothing is carried, so
- * the hold layer's own restore (called outside update) never meets an arm this layer edited.
+ * the hold layer's own restore (called outside update) never meets an arm this layer edited, and never on a hand that
+ * holds a cast body's sculpted prop (styleScratchArm).
  */
 import * as THREE from 'three';
-import type { AnyAnimState } from '../../shared/appearance';
+import type { AnyAnimState, LimbState } from '../../shared/appearance';
 import { DEFAULT_STYLE, type FullZombieStyle, type IdleStyleId, type StanceId, type WalkStyleId } from '../../shared/zombieStyle';
 import { HANDS_DOWN_PRONE_ANIMS, OFF_FEET_ANIMS } from './plan';
 
@@ -208,6 +209,18 @@ export function addIdle(idle: IdleStyleId, tIn: number, seed: number, arm: 'L' |
   }
 }
 
+/**
+ * The arm the scratch idle may raise: the left, else the right; never an arm that is lost, that holds a sculpted prop
+ * (`propL` / `propR`: a cast body's shield, cane, phone or a prop welded into the hand, heldProps.ts) or, with `busy`,
+ * any arm (something is carried, or the carry hold pose is still on).
+ */
+export function styleScratchArm(limbs: LimbState, busy: boolean, propL: boolean, propR: boolean): 'L' | 'R' | null {
+  if (busy) return null;
+  if (limbs.armL !== 'missing' && !propL) return 'L';
+  if (limbs.armR !== 'missing' && !propR) return 'R';
+  return null;
+}
+
 /** How strongly the stance applies over `clip` (0..1): off for seated, lying, crawling and floor-bent clips. */
 export function styleStandGain(clip: AnyAnimState): number {
   return OFF_FEET_ANIMS.has(clip) || HANDS_DOWN_PRONE_ANIMS.has(clip) ? 0 : 1;
@@ -232,12 +245,13 @@ export interface StyleWeights {
  * The whole style frame (degrees) into `out` (STYLE_SIZE floats). Pure. All zero for the default style, and for
  * any style while every weight is 0. Arm channels stay zero unless `arm` names a free arm.
  */
+const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+
 export function styleFrame(style: FullZombieStyle, wts: StyleWeights, walkT: number, walkPhase: number, idleT: number, seed: number, arm: 'L' | 'R' | null, out: Float32Array): Float32Array {
   out.fill(0);
-  const clamp = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
-  addStance(style.stance, clamp(wts.stand), out);
-  addWalk(style.walk, walkT, walkPhase, clamp(wts.loco), out);
-  addIdle(style.idle, idleT, seed, arm, clamp(wts.idle), out);
+  addStance(style.stance, clamp01(wts.stand), out);
+  addWalk(style.walk, walkT, walkPhase, clamp01(wts.loco), out);
+  addIdle(style.idle, idleT, seed, arm, clamp01(wts.idle), out);
   return out;
 }
 

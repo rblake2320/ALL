@@ -2,8 +2,8 @@
  * Contact shadows for quality levels without shadow maps (Low): a soft dark patch on the floor under every standing
  * object and every zombie, so nothing looks pasted onto the floor.
  *
- * One InstancedMesh per owner (one draw call), refilled every frame from the owner's current positions: no per-frame
- * allocation, no per-object meshes. A unit horizontal plane carries a rounded-rectangle falloff texture, drawn as a
+ * One InstancedMesh per owner (one draw call), refilled every frame from the owner's current positions: no per-object
+ * meshes or GPU buffers (objects.ts still builds a small size record per object per frame). A unit horizontal plane carries a rounded-rectangle falloff texture, drawn as a
  * multiply-darkening decal (depth-tested, no depth write) just above the floor.
  *
  * `blobFor` is pure and decides each patch's size and strength (tested in tests/unit/render/contactBlobs.test.ts).
@@ -80,6 +80,14 @@ function falloffTexture(size = 64): THREE.DataTexture {
   return tex;
 }
 
+/**
+ * Fragment code that turns each instance's colour (red channel = strength) into the patch's opacity. three.js defines
+ * USE_INSTANCING_COLOR only in the vertex shader; the fragment shader sees instance colour through vColor under
+ * USE_COLOR, so the guard must be USE_COLOR or every patch draws at full strength.
+ */
+export const CONTACT_BLOB_FRAGMENT =
+  '#include <alphamap_fragment>\n#ifdef USE_COLOR\n  diffuseColor.a *= vColor.r;\n  diffuseColor.rgb = vec3(0.0);\n#endif';
+
 let sharedTexture: THREE.DataTexture | null = null;
 let sharedUsers = 0;
 
@@ -124,10 +132,10 @@ export class ContactBlobs {
     mat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <alphamap_fragment>',
-        '#include <alphamap_fragment>\n#ifdef USE_INSTANCING_COLOR\n  diffuseColor.a *= vColor.r;\n  diffuseColor.rgb = vec3(0.0);\n#endif',
+        CONTACT_BLOB_FRAGMENT,
       );
     };
-    mat.customProgramCacheKey = () => 'contact-blobs-v1';
+    mat.customProgramCacheKey = () => 'contact-blobs-v2';
   }
 
   /** On only where there are no real shadows (Low). */
@@ -155,6 +163,12 @@ export class ContactBlobs {
     this.mesh.setMatrixAt(this.count, this.m);
     this.mesh.setColorAt(this.count, this.color.setRGB(blob.alpha, 0, 0));
     this.count++;
+  }
+
+  /** Draw no patches until the next sync (used when the owner's world is cleared). */
+  reset(): void {
+    this.begin();
+    this.end();
   }
 
   end(): void {

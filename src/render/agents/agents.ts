@@ -665,6 +665,8 @@ export class AgentManager {
     for (const [id, e] of this.entries) this.remove(id, e);
     this.failed.clear();
     this.pendingTalk.clear();
+    // the patches sit outside this.group, so they would keep drawing the old world's zombies until the next sync
+    this.contactShadows.reset();
   }
 
   dispose(): void {

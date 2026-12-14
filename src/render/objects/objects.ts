@@ -606,6 +606,8 @@ export class ObjectManager {
     this.failed.clear();
     this.openingsDirty = true;
     this.rebuildOpenings();
+    // the patches sit outside this.group, so they would keep drawing the old world's objects until the next sync
+    this.contactShadows.reset();
   }
 
   /** Live lot-chunk meshes (diagnostics). */

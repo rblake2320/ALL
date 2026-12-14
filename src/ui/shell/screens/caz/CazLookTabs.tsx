@@ -28,10 +28,9 @@ import type { CazIssue } from '../../cazIssues';
 import { ChoiceGrid } from './ChoiceGrid';
 import { CazBodyPicker } from './CazBodyPicker';
 import { Button } from '../../../common/Button';
-import { castBodyOf, lookOptionApplies } from '../../../common/castArt';
+import { castBodyOf, castThumbUrl, lookOptionApplies } from '../../../common/castArt';
 import { SCULPTED_BODIES, type CastBodyId } from '../../../../shared/cast';
 import { isPremiumBodyId, type PremiumBodyId } from '../../../../shared/premiumBodies';
-import { castThumbUrl } from '../../../common/castArt';
 import { useEconomy } from '../../../store/useEconomy';
 
 export interface MemberEditorProps {

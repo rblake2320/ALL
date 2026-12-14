@@ -18,6 +18,8 @@ import { ensureBuild, startPreview } from './lib/server.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+/** Classic + every built cast and premium body, so adding a body does not break this test. */
+const ZOMBIES = 1 + ['cast', 'premium'].reduce((n, k) => n + require(path.join(ROOT, 'public', 'assets', `manifest.${k}.json`)).bodies.length, 0);
 const shotsArg = process.argv.find((a) => a.startsWith('--shots='));
 const SHOTS = shotsArg ? path.resolve(ROOT, shotsArg.slice(8)) : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -84,12 +86,12 @@ try {
   const p = await openCreator();
   check('the creator opens on the Identity tab', (await p.selectedTab()) === 'Identity');
   const card = p.page.locator('[data-testid="caz-zombie-card"]');
-  check('the first tab shows which zombie this is and how many there are', (await card.count()) === 1 && /31 zombies/.test(await card.innerText()), (await card.innerText().catch(() => '')).replace(/\s+/g, ' '));
+  check('the first tab shows which zombie this is and how many there are', (await card.count()) === 1 && new RegExp(`\\b${ZOMBIES} zombies`).test(await card.innerText()), (await card.innerText().catch(() => '')).replace(/\s+/g, ' '));
   await card.getByRole('button', { name: 'Browse all zombies' }).click();
   await p.until(() => document.querySelector('.sh-editor__tabs [role="tab"][aria-selected="true"]')?.textContent?.includes('Body'));
   check('"Browse all zombies" opens the Body tab', (await p.selectedTab()) === 'Body');
   const tiles = await p.page.evaluate(() => [...document.querySelectorAll('.sh-bodies [data-body]')].map((b) => ({ id: b.dataset.body, locked: b.hasAttribute('data-locked'), disabled: b.getAttribute('aria-disabled') === 'true', text: b.textContent })));
-  check('31 zombies are listed', tiles.length === 31, String(tiles.length));
+  check(`${ZOMBIES} zombies are listed`, tiles.length === ZOMBIES, String(tiles.length));
   check('the five premium zombies are locked and say they can be previewed', PREMIUM.every((id) => tiles.some((t) => t.id === id && t.locked && /Coming soon/.test(t.text) && /Tap to preview/.test(t.text))));
   check('no free zombie offers a preview', tiles.filter((t) => !t.locked).every((t) => !/preview/i.test(t.text)));
   check('exactly the five premium zombies are locked, and none is announced as a disabled control', tiles.filter((t) => t.locked).map((t) => t.id).sort().join() === [...PREMIUM].sort().join() && tiles.every((t) => !t.disabled));

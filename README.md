@@ -19,7 +19,7 @@ world, fixes or whole new systems. Start with [CONTRIBUTING.md](CONTRIBUTING.md)
 | | |
 |---|---|
 | ![Create-a-Zombie](.github/assets/02-create-a-zombie.jpg) | ![Buy mode](.github/assets/05-buy-mode.jpg) |
-| Create-a-Zombie: 31 zombies, with a premium one previewed | Buy mode: furnish the place |
+| Create-a-Zombie: every zombie, with a premium one previewed | Buy mode: furnish the place |
 | ![The household outside](.github/assets/03-home.jpg) | ![Walls up](.github/assets/04-walls-up.jpg) |
 | A household of four premium zombies | The house with its walls up |
 

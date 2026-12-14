@@ -328,6 +328,8 @@ export class Renderer implements RendererAPI, RendererDebug {
     this.fx = new FxSystem(this.quality);
     this.objects = new ObjectManager(this.models, this.specs, this.fx, this.glow, this.warn);
     this.agents = new AgentManager(this.characters, this.fx, this.warn);
+    this.objects.contactShadows.setEnabled(!this.quality.shadows);
+    this.agents.contactShadows.setEnabled(!this.quality.shadows);
     this.wisp = new SoulWisp();
     this.marker = new QuestMarker();
     this.ghost = new PlacementGhostView(this.models, this.specs, this.warn);
@@ -339,6 +341,8 @@ export class Renderer implements RendererAPI, RendererDebug {
     this.objects.regionFrames = lookup;
     scene.add(this.world.group);
     scene.add(this.dressing.group, this.carpool.group, this.floors.group, this.walls.group, this.roofs.group, this.objects.group, this.agents.group);
+    // floor patches live beside (not inside) the object and agent groups, which hold only objects and rigs
+    scene.add(this.objects.contactShadows.mesh, this.agents.contactShadows.mesh);
     if (this.petLib) {
       this.pets = new PetLayer(this.petLib);
       scene.add(this.pets.group);
@@ -361,6 +365,9 @@ export class Renderer implements RendererAPI, RendererDebug {
     gl.shadowMap.enabled = q.shadows;
     gl.shadowMap.type = q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     gl.shadowMap.needsUpdate = true;
+    // no shadow maps (Low): soft floor patches keep furniture and zombies standing on the floor
+    this.objects?.contactShadows.setEnabled(!q.shadows);
+    this.agents?.contactShadows.setEnabled(!q.shadows);
     this.pixelRatio = effectivePixelRatio(q.level, this.devicePixelRatio, this.cssWidth, this.cssHeight, this.pixelRatioExplicit);
     gl.setPixelRatio(this.pixelRatio);
     gl.setSize(this.cssWidth, this.cssHeight, false);

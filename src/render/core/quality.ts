@@ -1,5 +1,5 @@
 /**
- * Quality presets (pure). low: no shadows/bloom, pixel ratio 1 · medium: 1024 PCF shadows · high: 2048 PCFSoft
+ * Quality presets (pure). low: no shadow maps (soft contact patches instead, core/contactBlobs.ts), no bloom, pixel ratio 1 · medium: 1024 PCF shadows · high: 2048 PCFSoft
  * shadows + bloom + vignette + miniature look (core/diorama.ts) · ultra: 4096 shadows + supersampled pixel ratio.
  */
 import type { QualityLevel } from '../contracts';

@@ -1,6 +1,7 @@
 /** createNewWorldWith — builds a fresh WorldState per GDD §2/§6/§15 (README §12). */
 import { AUTO_BUY_FLAG, DEFAULT_AUTO_BUY_CAP } from '../../shared/autoBuy';
 import { normalizeBuild } from '../../shared/zombieBuild';
+import { normalizeStyle } from '../../shared/zombieStyle';
 import type { ContentRegistry, LotTemplate, LotTemplateId, NewGameOptions, NewMemberSpec, SimSystem } from '../contracts';
 import type { LotState, ObjectPlacement, Vec2, WorldState } from '../types';
 import { newHomeBuildState } from '../../shared/homeBuild';
@@ -233,6 +234,9 @@ export function createNewWorldWith(opts: NewGameOptions, deps: WorldDeps): World
     // the Create-a-Zombie build: kept only when complete and valid; no rng is drawn (seeded worlds stay identical)
     const build = normalizeBuild(spec ? (spec as { build?: unknown }).build : undefined);
     if (build) a.build = build;
+    // the cosmetic Style (walk, idle, stance): renderer-only, no rng drawn, absent when every slot is the default
+    const style = normalizeStyle(spec ? (spec as { style?: unknown }).style : undefined);
+    if (style) a.style = style;
     for (const s of SKILL_IDS) a.skills[s] = { level: 0, xp: eng.rng.int(0, 40) };
     const p: Vec2 = freeSpotNear(eng, front, taken) ?? front;
     a.pos = { x: p.x, z: p.z };

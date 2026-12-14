@@ -30,6 +30,8 @@ import { createRigUniforms, disposeMaterials, patchMaterial } from './materials'
 import type { RigUniforms } from './materials';
 import { ARM_CHAIN } from './names';
 import { PostureLayer, postureGain } from './posture';
+import { StyleLayer, isStyleWalkClip, styleStandGain } from './style';
+import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import {
   LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, carryHand, carryShown, castHeightScale, floorContactLift, resolveAnim,
   seatContactHeight,
@@ -143,6 +145,10 @@ export class CastRig implements RigImpl {
   private readonly face: FaceController;
   private faceSeed: number;
   private readonly posture: PostureLayer;
+  /** The chosen Style's stance, walk and idle motion over every clip (style.ts); draws nothing for the default. */
+  private readonly styleLayer: StyleLayer;
+  private readonly styleW = { stand: 0, loco: 0, idle: 0 };
+  private walkStyle: WalkStyleId = DEFAULT_STYLE.walk;
   /** Sculpted held props stowed off the hand in hands-down clips (W-120). */
   private readonly props: HeldPropStow;
   private readonly propClips: { clip: AnyAnimState; weight: number }[] = [];
@@ -228,6 +234,7 @@ export class CastRig implements RigImpl {
     this.faceSeed = this.seedFor(app);
     this.face = new FaceController(this.faceSeed);
     this.posture = new PostureLayer((n) => this.bones.get(n) ?? null);
+    this.styleLayer = new StyleLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
     this.props = new HeldPropStow(tpl.heldProps, (n) => this.bones.get(n) ?? this.inner.getObjectByName(n));
     this.eyeWeights[0] = 1;
     this.inner.updateMatrixWorld(true);
@@ -467,7 +474,7 @@ export class CastRig implements RigImpl {
     this.limbs = limbs;
     this.hand = carryHand(limbs);
     this.applyLimbs();
-    this.play(resolveAnim(this.requested, limbs, this.hasClip), false);
+    this.play(resolveAnim(this.requested, limbs, this.hasClip, this.walkStyle), false);
     this.placement = null;
     this.attachCarry();
   }
@@ -482,7 +489,7 @@ export class CastRig implements RigImpl {
 
   setAnim(state: AnyAnimState): void {
     this.requested = state;
-    this.play(resolveAnim(state, this.limbs, this.hasClip), false);
+    this.play(resolveAnim(state, this.limbs, this.hasClip, this.walkStyle), false);
   }
 
   private clipFor(plan: AnimPlan): THREE.AnimationClip | null {
@@ -541,6 +548,19 @@ export class CastRig implements RigImpl {
 
   private timeScaleFor(plan: AnimPlan): number {
     return (LOCOMOTION_ANIMS.has(plan.clip) ? this.speed : 1) * plan.timeScale;
+  }
+
+  /** The Style (walk, idle, stance; resolved by the handle). A new walk re-plans the current clip (its gait). */
+  setStyle(style: FullZombieStyle): void {
+    this.styleLayer.setStyle(style);
+    if (style.walk === this.walkStyle) return;
+    this.walkStyle = style.walk;
+    this.play(resolveAnim(this.requested, this.limbs, this.hasClip, this.walkStyle), false);
+  }
+
+  /** True when the style layer edited bones this frame (tests / debugging). */
+  styleActive(): boolean {
+    return this.styleLayer.active;
   }
 
   setExpression(expr: Expression): void {
@@ -672,14 +692,26 @@ export class CastRig implements RigImpl {
     let seatLift = 0;
     let floorLift = 0;
     let postureW = 0;
+    const styleW = this.styleW;
+    let walkPhase = 0;
+    styleW.stand = 0;
+    styleW.loco = 0;
+    styleW.idle = 0;
     for (const f of this.fades) {
       const w = f.weight * norm;
       f.action.setEffectiveWeight(w);
       seatLift += w * seatContactHeight(f.clip);
       floorLift += w * floorContactLift(this.body, f.clip);
       postureW += w * postureGain(f.clip);
+      styleW.stand += w * styleStandGain(f.clip);
+      if (isStyleWalkClip(f.clip)) {
+        styleW.loco += w;
+        const d = f.action.getClip().duration;
+        if (d > 0) walkPhase = f.action.time / d;
+      } else if (f.clip === 'idle') styleW.idle += w;
     }
-    this.restoreLayers();
+    this.restoreLayers(); // the jaw / head nod was applied after the style layer: undone first
+    this.styleLayer.restore();
     this.posture.restore();
     this.mixer.update(dt);
     this.inner.position.y = (seatLift > 0 ? seatLift * (1 - this.scale) : 0) + floorLift * this.scale;
@@ -700,6 +732,10 @@ export class CastRig implements RigImpl {
       this.heldSide = this.hand;
     }
     this.posture.apply(dt, postureW);
+    // the chosen Style over the clip, after the posture layer (walk motion fades out while a walker stands still)
+    styleW.loco *= Math.min(1, this.speed * 4);
+    const arm = this.carryItem === null && this.heldSide === null ? (this.limbs.armL !== 'missing' ? 'L' : this.limbs.armR !== 'missing' ? 'R' : null) : null;
+    this.styleLayer.apply(dt, styleW, this.speed * this.plan.timeScale, walkPhase, this.faceSeed, arm);
     const fw = this.face.update(dt);
     if (this.jaw) {
       const open = fw[1]; // 'talk'

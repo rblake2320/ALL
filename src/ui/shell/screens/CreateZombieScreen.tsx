@@ -1,6 +1,6 @@
 /**
  * Create-a-Zombie. Left: household (name + 1–4 member portraits). Centre: turntable preview (game.createCazPreview).
- * Right: binder-tab editor (Identity, Body, Hair, Outfit, Personality, Voice) with validation + Start.
+ * Right: binder-tab editor (Identity, Build, Style, Body, Hair, Outfit, Personality, Voice) with validation + Start.
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ZombieAppearance } from '../../../shared/appearance';
@@ -27,13 +27,15 @@ import { CazStage } from './caz/CazStage';
 import { BodyTab, HairTab, IdentityTab, OutfitTab, type MemberEditorProps } from './caz/CazLookTabs';
 import { PersonalityTab } from './caz/CazPersonality';
 import { BuildTab } from './caz/CazBuild';
+import { StyleTab } from './caz/CazStyle';
 import { VoiceTab } from './caz/CazVoice';
 import { PresetNameField, useFreeTextNames } from '../PresetNameField';
 
-type TabId = 'identity' | 'build' | 'body' | 'hair' | 'outfit' | 'personality' | 'voice';
+type TabId = 'identity' | 'build' | 'style' | 'body' | 'hair' | 'outfit' | 'personality' | 'voice';
 const TABS: { id: TabId; icon: IconName }[] = [
   { id: 'identity', icon: 'edit' },
   { id: 'build', icon: 'skull' },
+  { id: 'style', icon: 'dance' },
   { id: 'body', icon: 'user' },
   { id: 'hair', icon: 'sparkle' },
   { id: 'outfit', icon: 'buy' },
@@ -236,7 +238,7 @@ export function CreateZombieScreen() {
             </Tooltip>
           ))}
         </div>
-        <CazStage appearance={member.appearance} memberKey={active} />
+        <CazStage appearance={member.appearance} memberKey={active} style={member.style} />
       </main>
 
       <section class="sh-caz__editor ui-panel" aria-label={t('caz.editor')}>
@@ -259,6 +261,7 @@ export function CreateZombieScreen() {
             <TabPanel idBase="caz" value={tab}>
               {tab === 'identity' ? <IdentityTab {...editorProps} /> : null}
               {tab === 'build' ? <BuildTab {...editorProps} /> : null}
+              {tab === 'style' ? <StyleTab {...editorProps} /> : null}
               {tab === 'body' ? <BodyTab {...editorProps} /> : null}
               {tab === 'hair' ? <HairTab {...editorProps} /> : null}
               {tab === 'outfit' ? <OutfitTab {...editorProps} /> : null}

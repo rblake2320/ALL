@@ -55,13 +55,15 @@ export function CreateZombieScreen() {
   const [nameTouched, setNameTouched] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // A locked premium body shown on the turntable. Preview only: it never enters game.caz (cazLogic.stageAppearance).
-  const [tryOn, setTryOnRaw] = useState<{ body: PremiumBodyId; member: number } | null>(null);
+  const [tryOn, setTryOnRaw] = useState<{ body: PremiumBodyId; member: number; count: number } | null>(null);
   // Moving on ends a preview for good: without this it was only hidden, and came back with the Body tab (found by
   // tests/e2e/caz-preview.mjs). keptTryOn below covers the one render before this effect runs.
   const activeMember = caz?.activeIndex ?? -1;
+  // the member count is part of who is shown: removing the active member keeps the index but moves another zombie in
+  const memberCount = Array.isArray(caz?.members) ? caz.members.length : 0;
   useEffect(() => {
     setTryOnRaw(null);
-  }, [tab, activeMember]);
+  }, [tab, activeMember, memberCount]);
   const content = game.content ?? game.sim?.content ?? null;
   const traits = useMemo(() => traitList(content), [content]);
   const aspirations = useMemo(() => aspirationList(content), [content]);
@@ -89,8 +91,8 @@ export function CreateZombieScreen() {
   const householdError = nameTouched || showErrors ? householdIssue : null;
   const generalIssues = showErrors ? generalHouseholdIssues(issues) : [];
 
-  const shownTryOn = keptTryOn(tryOn?.body, tab, active, tryOn?.member ?? -1);
-  const setTryOn = (v: PremiumBodyId | null) => setTryOnRaw(v ? { body: v, member: active } : null);
+  const shownTryOn = keptTryOn(tryOn?.body, tab, active, tryOn?.member ?? -1, members.length, tryOn?.count ?? -1);
+  const setTryOn = (v: PremiumBodyId | null) => setTryOnRaw(v ? { body: v, member: active, count: members.length } : null);
   const update = (patch: Partial<NewMemberSpec>) => game.updateCazMember(active, patch);
   const updateLook = (patch: Partial<ZombieAppearance>) => game.updateCazMember(active, { appearance: { ...member.appearance, ...patch } });
   const randomize = (what: 'all' | 'look' | 'traits' | 'name') => {
@@ -339,6 +341,7 @@ export function CreateZombieScreen() {
           onConfirm={() => {
             const i = removeIdx;
             setRemoveIdx(null);
+            setTryOnRaw(null);
             if (i !== null) game.removeCazMember(i);
           }}
         />

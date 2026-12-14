@@ -83,6 +83,12 @@ export interface ZombieRig {
   setHighlight(mode: 'none' | 'hover' | 'selected'): void;
   /** Walk-cycle speed scale (1 = default shuffle at 1.3 tiles/game-minute at 1x). */
   setMoveSpeed(scale: number): void;
+  /**
+   * The zombie's cosmetic Style (walk, idle, stance; src/shared/zombieStyle.ts), drawn on the shared rig by the
+   * style layer. Any input is accepted: unknown or missing slots draw the default (today's look). Optional so test
+   * doubles need not implement it; the character library's rigs always do.
+   */
+  setStyle?(style: unknown): void;
   update(dtSec: number): void;
   /** World position of the top of the head (bubbles anchor here). */
   headTop(out: THREE.Vector3): THREE.Vector3;
@@ -219,6 +225,8 @@ export interface PreviewStage {
   /** Same rules as ZombieRig.setAnim (core + extra states; extras fall back while their clip is missing). */
   setAnim(anim: AnyAnimState): void;
   setExpression(expr: Expression): void;
+  /** The Create-a-Zombie Style shown on the turntable (same rules as ZombieRig.setStyle). Optional for stand-ins. */
+  setStyle?(style: unknown): void;
   /** Turntable rotation in radians (UI drag). */
   setYaw(yaw: number): void;
   resize(w: number, h: number): void;

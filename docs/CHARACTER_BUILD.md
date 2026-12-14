@@ -31,7 +31,7 @@ Later, **armories** save whole builds (role, gear, styles, colours, loadout) and
 |---|---|---|
 | Side | not used: everyone is a zombie lodger; the fight side is Frontier opt-in (`combat-power.md`) | n/a |
 | Mentor and origin | **Cause of death**: Plague, Graveyard, Swamp, Lab, Curse | Build tab, step 1 |
-| Personality | Traits and aspiration (exist) plus Style: walk, idle, stance (planned) | Personality tab; Style later |
+| Personality | Traits and aspiration (exist) plus **Style**: walk, idle, stance (built, §5); groan set, expressions, emotes, signature pose (later) | Personality tab; Style tab |
 | Body | Classic body sliders or one of the sculpted bodies | Body tab |
 | Power set and role | **Rot power** with its two roles: Pestilence, Bone, Bog, Fungal, Grave Call, Voltage | Build tab, step 2 |
 | Weapon | **Weapon style**: Claws, Club, Blade, Polearm, Thrown, Launcher, Chains, Contraption | Build tab, step 3 |
@@ -77,11 +77,67 @@ system already reads through the trait multipliers, so it stacks with traits (Cl
   that every perk key is read by a trait-multiplier call in `src/sim/systems`, that a partial build gets no perk, that a zombie without a build is untouched to the bit,
   and that hostile build values (unknown cause, inherited cause, `__proto__`) give no perk.
 
-## 5. Next phases
+## 5. Built (phase 3 step 1, 2026-12-14): Style — walk, idle, stance
+
+A **Style** tab in Create-a-Zombie, third after Identity and Build, offers the approved lists of
+[`zombie-build-system.md`](contract-requests/zombie-build-system.md) §3.6: walk (shamble, limp, stagger, march, sneak,
+sway, drag-foot), idle (sway, twitch, head tilt, scratch, hum) and stance (hunched, upright, lopsided). Each choice has
+a name and a one-line description; the turntable shows the choices (the Shuffle pose shows the walk). Style is
+cosmetic: it never changes a number (ZBS-6). All choices are free for now; the unlock rules of §3.6 ("3 free; more from
+aspirations and seasons") are not built.
+
+**Data.** `src/shared/zombieStyle.ts` holds the lists, type guards, `normalizeStyle` (own data slots only: inherited
+values, getters, `__proto__`, unknown keys and values are dropped; a hostile Proxy is caught) and `resolveStyle`. The
+defaults (shamble, sway, hunched) are what the shared clips already do, and **absent means default**: only slots that
+differ from the default are stored, and a style with none is not stored at all. A zombie or a save without a style draws
+exactly as before, and choosing the defaults writes nothing.
+
+**Storage: on the agent, not the appearance.** `AgentState.style` (and `NewMemberSpec.style` in Create-a-Zombie), next to
+`build`. The renderer reads the agent each frame anyway (`AgentManager.syncOne` reads `anim`, `expression`, `limbs`
+from it), so it reads `style` there too. The appearance was not used because it is shared with places a Style must not
+leak into or be silently stripped by: the shared-town protocol sends a look of listed appearance fields only
+(`docs/SHARED_TOWN.md`), `sanitizeAppearance` in the character library rebuilds the appearance from its known fields,
+portraits and presets hash it, and its seed picks blink and loop phases. Saves validate it in `worldSchema.ts`
+(`optionalStyle`): unknown slots are dropped with a note, explicit defaults are folded away silently, never a failed
+load. No schema version change and no migration: the field is optional and older saves have none (fixture test). Like the
+build, a style is set at creation only; there is no command to change it later.
+
+**Not read by the simulation.** Only `src/sim/types.ts`, `src/sim/contracts.ts` and `createNewWorld` (which copies it,
+drawing no random number) name it. `tests/unit/style/styleSim.test.ts` fails if any other simulation file imports the
+style module or reads an agent's `.style`, and `styleWorld.test.ts` steps a household with styles and one without for six
+game hours with the AC-1 scripted player: the worlds (style field removed) and every event match byte for byte.
+
+**Renderer: drawn on the shared rig at runtime, no new clip files** (Blender is not available for this step).
+`src/render/characters/style.ts` is a post-mixer layer built like the mood posture layer (`posture.ts`): small
+rotations about the rig's semantic axes, applied after the AnimationMixer and undone before it runs again, allocation
+free per frame, pure functions of render time and a per-zombie seed (no randomness, nothing the sim sees). The classic
+rig and every cast and premium body (`GltfRig`, `CastRig`) carry it, so every body gets every style; the handle replays
+it when a cast body swaps in. The capsule stand-in shown while the model loads (or if it fails) draws no style. The
+default style draws nothing: the layer then edits no bone (a test compares every bone to a rig never given a style).
+
+| Slot | How it is drawn |
+|---|---|
+| Stance | Constant carriage of spine, chest, neck and head: upright straightens the back (on the classic idle the head sits about 9 cm further back and 1.5 cm higher), lopsided leans the body to one side with the head half catching it. Off for seated, lying, crawling, bathing and floor-bent clips (`OFF_FEET_ANIMS` and the hands-down prone clips) |
+| Walk | Every variant plays the shared `walk` clip, which already is a shamble with a stiff, dragging right leg. Per-variant clip speed (`WALK_TIME_SCALE` in `plan.ts`: limp 0.9, stagger 0.9, march 1.15, sneak 0.8, drag-foot 0.85, others 1) plus upper-body motion: limp dips harder onto the stiff leg on the clip's own sag beat (read from the walk clip's time), drag-foot leans away from it and looks down, stagger rolls irregularly (two unrelated sines), sway rolls side to side, march straightens the back, sneak leans low with the head up. Fades out while a walker stands still |
+| Idle | Over the `idle` clip: twitch (a sharp head jerk every 2.6 s, alternating sides), head tilt, scratch (every 5 s the left hand, or the right if the left arm is lost, comes up beside the head), hum (a slow nod). The scratch never moves an arm while the zombie carries something or the carry hold pose is active |
+
+- **Changed from the plan.** The plan suggested reusing the shared `limp` clip for limp and drag-foot. That clip is the
+  one-legged hop of a zombie that lost its left leg (stump raised, arms out for balance;
+  `tools/blender/characters/lib/anim/clips_move.py`), which would make a two-legged zombie hop with a leg in the air.
+  Both styles use the walk clip instead, as above. A zombie that has lost a leg still hops (or crawls with no legs)
+  whatever its walk style, and keeps only its stance.
+- **Speeds.** The walk clip already shuffles about 14 % against the ground by design; the style speeds (−20 % to +15 %)
+  can add a little more foot slide. Kept small for that reason.
+- Code: `src/shared/zombieStyle.ts`, `src/render/characters/style.ts`, `plan.ts` (`WALK_TIME_SCALE`, `resolveAnim`),
+  `rig.ts`, `castRig.ts`, `index.ts` (handle `setStyle`), `src/render/agents/agents.ts`, `src/render/thumbs/previewStage.ts`,
+  `src/ui/shell/screens/caz/CazStyle.tsx`, `src/game/cazState.ts`, `src/sim/engine/world.ts`,
+  `src/persistence/validation/worldSchema.ts`. Tests: `tests/unit/style/` (5 files).
+
+## 6. Next phases
 
 | Phase | What | Notes |
 |---|---|---|
-| 3 | **Style**: walk, idle, stance, groan set, signature pose | Needs walk and idle clip variants on the shared rig |
+| 3 (rest) | **Style**: groan set, expressions, emotes, signature pose; unlock rules (§3.6 "how unlocked") | Keyframed walk and idle variant clips on the shared rig once Blender work is possible, replacing or deepening the runtime layer of step 1 |
 | 4 | **Rot-power life abilities** (three per power) and skill points | Pest Control, Bone Craft, Ghoul Helper, ... |
 | 5 | **Saved builds** (armories) and the **Zombie Card** showing the build in play | |
 | 6 | **Frontier fight use**: abilities, combo strings, movement dodges, gear and sets | With the combat system (`combat-power.md`) |

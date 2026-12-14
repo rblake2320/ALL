@@ -8,6 +8,7 @@
  */
 import type { CazState } from './contracts';
 import { normalizeBuild, normalizeDraft } from '../shared/zombieBuild';
+import { normalizeStyle } from '../shared/zombieStyle';
 import type { NewGameOptions, NewMemberSpec } from '../sim/contracts';
 import {
   ACCESSORIES,
@@ -116,6 +117,7 @@ export function appearanceProblems(a: ZombieAppearance): string[] {
 function cloneMember(m: NewMemberSpec): NewMemberSpec {
   const out: NewMemberSpec = { ...m, appearance: { ...m.appearance }, traits: m.traits.slice() };
   if (m.build) out.build = { ...m.build };
+  if (m.style) out.style = { ...m.style };
   return out;
 }
 
@@ -157,6 +159,14 @@ export function sanitizeMemberPatch(current: NewMemberSpec, patch: unknown): New
     const d = normalizeDraft(build.value);
     if (Object.keys(d).length) next.build = d;
     else delete next.build;
+  }
+  // the cosmetic Style (src/shared/zombieStyle.ts): a patch REPLACES the whole style; only listed, non-default
+  // slots are kept, so null, {} or all-default choices clear it
+  const style = readOwnData(patch, 'style');
+  if (style.ok) {
+    const st = normalizeStyle(style.value);
+    if (st) next.style = st;
+    else delete next.style;
   }
   return next;
 }
@@ -336,6 +346,9 @@ export function finalizeCaz(state: CazState, seed: number): NewGameOptions {
       // the build goes through only when complete (createNewWorld keeps complete builds only, too)
       const build = normalizeBuild(m.build);
       if (build) spec.build = build;
+      // cosmetic Style: listed non-default slots only (createNewWorld normalises it again)
+      const style = normalizeStyle(m.style);
+      if (style) spec.style = style;
       return spec;
     }),
     lotTemplate: state.lotTemplate,

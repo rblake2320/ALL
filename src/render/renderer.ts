@@ -1414,6 +1414,7 @@ export class Renderer implements RendererAPI, RendererDebug {
       setLimbs: (l) => stage.setLimbs(l),
       setAnim: (a) => stage.setAnim(a),
       setExpression: (e) => stage.setExpression(e),
+      setStyle: (st) => stage.setStyle?.(st),
       setYaw: (y) => stage.setYaw(y),
       resize: (w, h) => stage.resize(w, h),
       dispose: () => {

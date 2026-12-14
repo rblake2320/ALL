@@ -16,6 +16,8 @@ import { FaceController } from './face';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
 import { PostureLayer, postureGain } from './posture';
+import { StyleLayer, isStyleWalkClip, styleStandGain } from './style';
+import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import { ARM_CHAIN, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS } from './names';
 import type { FaceMorph } from './names';
 import {
@@ -46,6 +48,8 @@ export interface RigImpl {
   setCarry(item: CarryItem | null): void;
   setHighlight(mode: HighlightMode): void;
   setMoveSpeed(scale: number): void;
+  /** The cosmetic Style (style.ts). Optional: the capsule stand-in draws none. */
+  setStyle?(style: FullZombieStyle): void;
   update(dtSec: number): void;
   headTop(out: THREE.Vector3): THREE.Vector3;
   stats(): RigStats;
@@ -166,6 +170,10 @@ export class GltfRig implements RigImpl {
   private faceSeed: number;
   /** Expression-driven carriage (happy = bouncy shoulders, sad = slump...) over every clip. */
   private readonly posture: PostureLayer;
+  /** The chosen Style's stance, walk and idle motion over every clip (style.ts); draws nothing for the default. */
+  private readonly styleLayer: StyleLayer;
+  private readonly styleW = { stand: 0, loco: 0, idle: 0 };
+  private walkStyle: WalkStyleId = DEFAULT_STYLE.walk;
   private readonly pelvis: THREE.Object3D | null;
   private readonly head: THREE.Object3D | null;
   private readonly chains: Record<'L' | 'R', (THREE.Object3D | null)[]>;
@@ -226,6 +234,7 @@ export class GltfRig implements RigImpl {
     this.faceSeed = appearanceSeed(app);
     this.face = new FaceController(this.faceSeed, tpl.lidClosure);
     this.posture = new PostureLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
+    this.styleLayer = new StyleLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
     // head-top offset in head-bone space from the rest pose
     this.inner.updateMatrixWorld(true);
     if (this.head) {
@@ -353,7 +362,7 @@ export class GltfRig implements RigImpl {
     this.limbs = limbs;
     this.hand = carryHand(limbs);
     this.applyVisibility();
-    this.play(resolveAnim(this.requested, limbs, this.hasClip), false);
+    this.play(resolveAnim(this.requested, limbs, this.hasClip, this.walkStyle), false);
     this.placement = null; // limbs may move the item to the other hand even when the clip stays
     this.attachCarry();
   }
@@ -368,7 +377,7 @@ export class GltfRig implements RigImpl {
 
   setAnim(state: AnyAnimState): void {
     this.requested = state;
-    this.play(resolveAnim(state, this.limbs, this.hasClip), false);
+    this.play(resolveAnim(state, this.limbs, this.hasClip, this.walkStyle), false);
   }
 
   private clipFor(plan: AnimPlan): THREE.AnimationClip | null {
@@ -432,6 +441,19 @@ export class GltfRig implements RigImpl {
 
   private timeScaleFor(plan: AnimPlan): number {
     return (LOCOMOTION_ANIMS.has(plan.clip) ? this.speed : 1) * plan.timeScale;
+  }
+
+  /** The Style (walk, idle, stance; resolved by the handle). A new walk re-plans the current clip (its gait). */
+  setStyle(style: FullZombieStyle): void {
+    this.styleLayer.setStyle(style);
+    if (style.walk === this.walkStyle) return;
+    this.walkStyle = style.walk;
+    this.play(resolveAnim(this.requested, this.limbs, this.hasClip, this.walkStyle), false);
+  }
+
+  /** True when the style layer edited bones this frame (tests / debugging). */
+  styleActive(): boolean {
+    return this.styleLayer.active;
   }
 
   setExpression(expr: Expression): void {
@@ -525,15 +547,27 @@ export class GltfRig implements RigImpl {
     let seatLift = 0;
     let floorLift = 0;
     let postureW = 0;
+    const styleW = this.styleW;
+    let walkPhase = 0;
+    styleW.stand = 0;
+    styleW.loco = 0;
+    styleW.idle = 0;
     for (const f of this.fades) {
       const w = f.weight * norm;
       f.action.setEffectiveWeight(w);
       seatLift += w * seatContactHeight(f.clip);
       floorLift += w * floorContactLift('classic', f.clip);
       postureW += w * postureGain(f.clip);
+      styleW.stand += w * styleStandGain(f.clip);
+      if (isStyleWalkClip(f.clip)) {
+        styleW.loco += w;
+        const d = f.action.getClip().duration;
+        if (d > 0) walkPhase = f.action.time / d;
+      } else if (f.clip === 'idle') styleW.idle += w;
     }
     // three's PropertyMixer only writes values that changed, so post-mixer edits must never be left in the
     // scene graph across frames: undo last frame's hold + posture layers before the mixer runs.
+    this.styleLayer.restore(); // applied last, undone first (it may touch the posture layer's bones)
     this.restoreHold();
     this.posture.restore();
     this.mixer.update(dt);
@@ -560,6 +594,10 @@ export class GltfRig implements RigImpl {
     }
     // mood carriage over the clip (chest / neck / head / shoulders; disjoint from the hold layer's arm bones)
     this.posture.apply(dt, postureW);
+    // the chosen Style over the clip, after the posture layer (walk motion fades out while a walker stands still)
+    styleW.loco *= Math.min(1, this.speed * 4);
+    const arm = this.carryItem === null && this.heldSide === null ? (this.limbs.armL !== 'missing' ? 'L' : this.limbs.armR !== 'missing' ? 'R' : null) : null;
+    this.styleLayer.apply(dt, styleW, this.speed * this.plan.timeScale, walkPhase, this.faceSeed, arm);
     // face (Head + the visible Eyes_* set)
     const w = this.face.update(dt);
     for (const mb of this.faceMorphs) {

@@ -11,6 +11,7 @@ import type { AgentState, WorldState } from '../../sim/types';
 import type { SimulationAPI } from '../../sim/contracts';
 import { ANIM_STATES, EXTRA_ANIM_STATES, EXPRESSIONS, CARRY_ITEMS, LIMB_IDS, type AnimState, type AnyAnimState, type Expression, type CarryItem, type LimbState } from '../../shared/appearance';
 import { DIM } from '../../shared/dimensions';
+import { styleKey } from '../../shared/zombieStyle';
 import { createAgentPose, interpolateAgentPose, moveSpeedScale } from './interp';
 import type { FxSystem, EmitterHandle } from '../fx/fx';
 import type { ThrottledWarn } from '../core/diagnostics';
@@ -81,6 +82,9 @@ interface AgentEntry {
   rig: ZombieRig;
   appearanceRef: unknown;
   appearanceKey: string;
+  /** AgentState.style (cosmetic; reference + key change detection, like the appearance). */
+  styleRef: unknown;
+  styleKey: string;
   limbs: LimbState;
   anim: string;
   expr: string;
@@ -391,6 +395,15 @@ export class AgentManager {
         rig.setAppearance(a.appearance);
       }
     }
+    // cosmetic Style (walk, idle, stance): drawn by the rig's style layer; absent = the default look, no call at all
+    if (a.style !== e.styleRef) {
+      e.styleRef = a.style;
+      const sk = styleKey(a.style);
+      if (sk !== e.styleKey) {
+        e.styleKey = sk;
+        rig.setStyle?.(a.style);
+      }
+    }
     const limbs = a.limbs;
     if (limbs && typeof limbs === 'object') {
       let changed = false;
@@ -527,6 +540,7 @@ export class AgentManager {
       this.warn.warn('agent-create', `characters.create returned an invalid rig for ${id}`);
       return null;
     }
+    if (a.style !== undefined) rig.setStyle?.(a.style);
     rig.root.name = `agent:${id}`;
     rig.root.userData.agentId = id;
     applyShadowFlags(rig.root, false);
@@ -538,6 +552,8 @@ export class AgentManager {
       rig,
       appearanceRef: a.appearance,
       appearanceKey: safeKey(a.appearance),
+      styleRef: a.style,
+      styleKey: styleKey(a.style),
       limbs,
       anim: '',
       expr: '',

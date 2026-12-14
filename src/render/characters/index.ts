@@ -26,6 +26,7 @@ import {
   bodyOf, sanitizeAnyAnim, sanitizeAppearance, sanitizeCarry, sanitizeExpression, sanitizeLimbs, sanitizeSpeed,
 } from './plan';
 import { GltfRig } from './rig';
+import { resolveStyle, type FullZombieStyle } from '../../shared/zombieStyle';
 import type { HighlightMode, RigImpl, RigStats, RigTemplate } from './rig';
 
 export { sanitizeAppearance, sanitizeLimbs, visibilityPlan, resolveAnim, effectiveAnim, sanitizeAnyAnim, bodyOf, castHeightScale } from './plan';
@@ -68,6 +69,10 @@ export interface ZombieRigDebug extends ZombieRig {
   readonly wantedBody: BodyId;
   stats(): RigStats;
   readonly impl: RigImpl;
+  /** The character library's rigs always draw a Style (the contract keeps it optional for test doubles). */
+  setStyle(style: unknown): void;
+  /** The resolved Style this rig draws. */
+  readonly drawnStyle: Readonly<FullZombieStyle>;
 }
 
 const HIGHLIGHT_MODES: readonly HighlightMode[] = ['none', 'hover', 'selected'];
@@ -156,6 +161,7 @@ class ZombieRigHandle implements ZombieRigDebug {
   private carry: CarryItem | null = null;
   private highlight: HighlightMode = 'none';
   private speed = 1;
+  private style: FullZombieStyle = resolveStyle(undefined);
   private disposed = false;
   private _renderRevision = 0;
 
@@ -216,6 +222,7 @@ class ZombieRigHandle implements ZombieRigDebug {
       i.setAppearance(this.app);
       i.setLimbs(this.limbs);
       i.setDecay(this.decay);
+      i.setStyle?.(this.style); // before the clip, so a styled gait starts without a crossfade
       i.setAnim(this.anim);
       i.setExpression(this.expr);
       i.setTalking(this.talking);
@@ -290,6 +297,18 @@ class ZombieRigHandle implements ZombieRigDebug {
   setMoveSpeed(scale: number): void {
     this.speed = sanitizeSpeed(scale);
     this.safe('setMoveSpeed', () => this._impl.setMoveSpeed(this.speed));
+  }
+
+  setStyle(style: unknown): void {
+    const next = resolveStyle(style); // own listed slots only; anything else draws the default
+    if (next.walk === this.style.walk && next.idle === this.style.idle && next.stance === this.style.stance) return;
+    this.style = next;
+    this.safe('setStyle', () => this._impl.setStyle?.(this.style));
+  }
+
+  /** The resolved Style this rig draws (tests / debugging). */
+  get drawnStyle(): Readonly<FullZombieStyle> {
+    return this.style;
   }
 
   update(dtSec: number): void {

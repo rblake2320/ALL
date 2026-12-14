@@ -21,7 +21,8 @@ pages, not a legal opinion.
 | What | Terms | Files |
 |---|---|---|
 | The five premium zombie bodies (The Sexton, Lowside, Night Shift, Bed Nine, The Drowned) | All rights reserved by the project owner. Made with generative AI services (concept images with Meshy, 3D models with Tripo) on paid plans, then processed by our scripts | `public/assets/models/characters/premium/` |
-| The 25 cast bodies | All rights reserved by the project owner, who confirmed on 2026-11-19 that he owns them outright; they come from his earlier game, Zombie Smash 2 | `public/assets/models/characters/cast/` |
+| The 25 original cast bodies | All rights reserved by the project owner, who confirmed on 2026-11-19 that he owns them outright; they come from his earlier game, Zombie Smash 2 | `public/assets/models/characters/cast/` (all but `crimson.glb`) |
+| Crimson (boss) | All rights reserved by the project owner. His own design, made as a rigged Meshy model, then processed by our scripts (provenance: `tools/blender/cast/CRIMSON_PROVENANCE.md`) | `public/assets/models/characters/cast/crimson.glb`, `public/assets/ui/cast/crimson.webp` |
 | The Rot Row jukebox | All rights reserved by the project owner. Adapted from a Meshy text-to-3D model made on a paid plan | `public/assets/models/levels/rotrow/jukebox_ghoul.glb`, `tools/blender/levels/l3_meshy/` |
 | The loading-screen paintings (source art, in no build today) | All rights reserved by the project owner. Made with an image generator on a paid plan | `art/ui/loading/` |
 | The **Afterlife Lease** name and logo | Not licensed. Please do not use them for your own game or in a way that suggests it is official | |

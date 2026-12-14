@@ -1,6 +1,7 @@
 /**
- * CAST BODIES — 25 hand-designed "advanced" zombie bodies imported from the owner's Zombie Smash 2 art pipeline
- * (source: github.com/rblake2320/zombie-smash-2 @ 9c79c4c, assets/models/<sourceId>_rigged.glb).
+ * CAST BODIES — 26 hand-designed "advanced" zombie bodies: 25 imported from the owner's Zombie Smash 2 art pipeline
+ * (source: github.com/rblake2320/zombie-smash-2 @ 9c79c4c, assets/models/<sourceId>_rigged.glb), plus the boss
+ * Crimson, the owner's own rigged Meshy model (tools/blender/cast/CRIMSON_PROVENANCE.md).
  *
  * A cast body replaces the procedural (style-driven) zombie mesh with a single sculpted, textured, skinned mesh.
  * It is OPTIONAL per zombie: `ZombieAppearance.body` undefined or 'classic' = the procedural rig (unchanged behaviour).

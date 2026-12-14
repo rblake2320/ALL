@@ -1,6 +1,6 @@
 /**
- * The DCUO-style zombie build (src/shared/zombieBuild.ts): the approved lists, validation against hostile input, the
- * Create-a-Zombie draft, world creation and saves. Phase 1 stores the build only; nothing here changes simulation.
+ * The MMO-style zombie build (src/shared/zombieBuild.ts): the approved lists, validation against hostile input, the
+ * Create-a-Zombie draft, world creation and saves. The phase 2 home perks are tested in homePerks.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -28,10 +28,11 @@ describe('the approved lists (zombie-build-system.md §3, owner decision 2026-11
     for (const id of MOVEMENT_IDS) for (const k of ['', '.desc']) expect(d[`build.movement.${id}${k}`]).toBeTruthy();
     for (const p of ROT_POWER_IDS) for (const r of POWER_ROLES[p]) expect(d[`build.role.${r}`]).toBeTruthy();
   });
-  it('the UI never claims an effect is active (phase 1)', () => {
+  it('the UI claims only the home perk as active; powers and fight moves are still later (phase 2)', () => {
     const d = en as Record<string, string>;
-    expect(d['build.plannedPerk']).toMatch(/^Planned/);
-    expect(d['build.phaseNote']).toMatch(/nothing here changes the game yet/);
+    expect(d['build.activePerk']).toMatch(/^Home perk/);
+    expect(d['build.phaseNote']).toMatch(/its cause of death works at home/);
+    expect(d['build.phaseNote']).toMatch(/arrive in later updates/);
   });
 });
 

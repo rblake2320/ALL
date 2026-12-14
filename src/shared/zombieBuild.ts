@@ -5,9 +5,10 @@
  * five causes of death, six rot powers with two roles each, eight weapon styles, five movement modes. Mechanics and
  * structure follow the reference game; every name and every effect here is our own.
  *
- * PURE. A build is stored on the agent (AgentState.build) and in Create-a-Zombie (NewMemberSpec.build). Phase 1
- * stores and shows the build; the home perks, life abilities and Frontier fight use of each choice arrive in later
- * phases and are labelled as such in the UI (CHARACTER_BUILD.md §4), never presented as active.
+ * PURE. A build is stored on the agent (AgentState.build) and in Create-a-Zombie (NewMemberSpec.build), and only a
+ * complete one is kept. Phase 2: the cause of death gives a home perk (CAUSE_PERKS below) once the build is complete.
+ * Rot-power life abilities and Frontier fight use arrive in later phases and are labelled as such in the UI
+ * (CHARACTER_BUILD.md §4), never presented as active.
  */
 
 export const CAUSE_IDS = ['plague', 'graveyard', 'swamp', 'lab', 'curse'] as const;
@@ -98,3 +99,55 @@ export function normalizeDraft(v: unknown): BuildDraft {
 
 /** How many of the five choices a draft has (the step counter in Create-a-Zombie). */
 export const draftSteps = (d: BuildDraft): number => ['cause', 'power', 'role', 'weapon', 'movement'].filter((k) => (d as Record<string, unknown>)[k] !== undefined).length;
+
+// ─────────────────────────────── phase 2: home perks ───────────────────────────────
+
+/**
+ * What each cause of death does at home. Every key here is one the home systems already read through the
+ * trait multipliers (`mult` → traitMult, `needGain` → positive need changes), so a perk is a real effect,
+ * not a label. A zombie with no build gets none of these and its numbers are untouched.
+ */
+export interface CausePerk {
+  /** multiplies traitMult(agent, key) */
+  readonly mult?: Readonly<Record<string, number>>;
+  /** multiplies positive changes to these needs */
+  readonly needGain?: Readonly<Record<string, number>>;
+}
+
+export const CAUSE_PERKS: Readonly<Record<CauseId, CausePerk>> = Object.freeze({
+  plague: Object.freeze({ mult: Object.freeze({ spoilSick: 0.5 }) }), // eating.ts food poisoning chance
+  graveyard: Object.freeze({ mult: Object.freeze({ limbLoss: 0.85 }) }), // decay/limbs.ts loss chance
+  swamp: Object.freeze({ needGain: Object.freeze({ hygiene: 1.15 }) }), // washing and every other Odor Control gain
+  lab: Object.freeze({ mult: Object.freeze({ fireChance: 0.5 }) }), // cooking.ts kitchen fire chance
+  curse: Object.freeze({ needGain: Object.freeze({ social: 1.1 }) }), // every Social gain
+});
+
+const hasOwn = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+
+/**
+ * The perk of a COMPLETE build only (the same rule as normalizeBuild, without allocating: this runs on every
+ * multiplier lookup). A partial build never reaches the sim through Create-a-Zombie or a load, but state that skips
+ * validation must not get a perk the player was told needs all five choices.
+ */
+const perkOf = (build: unknown): CausePerk | undefined => {
+  if (!build || typeof build !== 'object' || Array.isArray(build)) return undefined;
+  if (!hasOwn(build, 'cause') || !hasOwn(build, 'power') || !hasOwn(build, 'weapon') || !hasOwn(build, 'movement')) return undefined;
+  const b = build as Record<string, unknown>;
+  if (!isRotPowerId(b.power) || !isWeaponStyleId(b.weapon) || !isMovementId(b.movement)) return undefined;
+  return isCauseId(b.cause) ? CAUSE_PERKS[b.cause] : undefined;
+};
+
+/** True when a Create-a-Zombie draft is complete, so the zombie is made with its build and gets its home perk. */
+export const homePerkApplies = (draft: unknown): boolean => normalizeBuild(draft) !== null;
+
+const pick = (table: Readonly<Record<string, number>> | undefined, key: string): number => {
+  if (!table || !hasOwn(table, key)) return 1;
+  const v = table[key];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 1;
+};
+
+/** The cause perk's multiplier for a trait-mult key; exactly 1 with no build. */
+export const causePerkMult = (build: unknown, key: string): number => pick(perkOf(build)?.mult, key);
+
+/** The cause perk's multiplier for a positive change to a need; exactly 1 with no build. */
+export const causePerkNeedGain = (build: unknown, need: string): number => pick(perkOf(build)?.needGain, need);

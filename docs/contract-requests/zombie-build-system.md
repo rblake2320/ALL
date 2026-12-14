@@ -1,6 +1,6 @@
 # Zombie build system: origins, powers, weapons, movement and combos (the DCUO-style build, for zombies)
 
-Status: **phase 1 built (2026-12-13)**: the Build tab in Create-a-Zombie stores cause, rot power and role, weapon style and movement ([`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md)); nothing else here is built yet. Author: Fable 5.2 ZSM. For Claude Cloud to accept, change or reject.
+Status: **phases 1 and 2 built (2026-12-14)**: the Build tab in Create-a-Zombie stores cause, rot power and role, weapon style and movement, and each cause of death gives a working home perk ([`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md)); nothing else here is built yet. Author: Fable 5.2 ZSM. For Claude Cloud to accept, change or reject.
 
 Companion to `zombie-builder.md` (looks), `crew-progression.md` (roster, upgrades, swaps) and `combat-power.md`
 (stats, tactics, weapons, fairness). This document is the **build**: the menu of choices that decides how a zombie
@@ -138,7 +138,8 @@ can use every style.
 
 - **Cause of death** also gives a home perk: Plague (cooking spoils 20 % slower), Graveyard (garden plants grow
   15 % faster), Swamp (needs freshness 15 % slower in the bath), Lab (repairs and crafting 15 % faster), Curse
-  (+10 % aspiration points from social).
+  (+10 % aspiration points from social). *As built in phase 2 these became effects the home systems really have
+  (no garden growth or crafting system exists yet): see [`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md) §4.*
 - **Traits** (23 today: Gourmand, Neat Freak, Night Owl, Bookworm, Hothead, Silver Tongue, ...), **aspiration**
   (Tycoon, Afterparty, Eternal Romance, Master Preserver, Renaissance Corpse, ...) and the **six skills** (cooking,
   charisma, mortuary, logic, creativity, fitness) already exist; they become part of the build screen.

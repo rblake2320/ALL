@@ -98,3 +98,43 @@ export function normalizeDraft(v: unknown): BuildDraft {
 
 /** How many of the five choices a draft has (the step counter in Create-a-Zombie). */
 export const draftSteps = (d: BuildDraft): number => ['cause', 'power', 'role', 'weapon', 'movement'].filter((k) => (d as Record<string, unknown>)[k] !== undefined).length;
+
+// ─────────────────────────────── phase 2: home perks ───────────────────────────────
+
+/**
+ * What each cause of death does at home. Every key here is one the home systems already read through the
+ * trait multipliers (`mult` → traitMult, `needGain` → positive need changes), so a perk is a real effect,
+ * not a label. A zombie with no build gets none of these and its numbers are untouched.
+ */
+export interface CausePerk {
+  /** multiplies traitMult(agent, key) */
+  readonly mult?: Readonly<Record<string, number>>;
+  /** multiplies positive changes to these needs */
+  readonly needGain?: Readonly<Record<string, number>>;
+}
+
+export const CAUSE_PERKS: Readonly<Record<CauseId, CausePerk>> = Object.freeze({
+  plague: Object.freeze({ mult: Object.freeze({ spoilSick: 0.5 }) }), // eating.ts food poisoning chance
+  graveyard: Object.freeze({ mult: Object.freeze({ limbLoss: 0.85 }) }), // decay/limbs.ts loss chance
+  swamp: Object.freeze({ needGain: Object.freeze({ hygiene: 1.15 }) }), // washing and every other Odor Control gain
+  lab: Object.freeze({ mult: Object.freeze({ fireChance: 0.5 }) }), // cooking.ts kitchen fire chance
+  curse: Object.freeze({ needGain: Object.freeze({ social: 1.1 }) }), // every Social gain
+});
+
+const perkOf = (build: unknown): CausePerk | undefined => {
+  if (!build || typeof build !== 'object' || !Object.prototype.hasOwnProperty.call(build, 'cause')) return undefined;
+  const cause = (build as { cause?: unknown }).cause;
+  return isCauseId(cause) ? CAUSE_PERKS[cause] : undefined;
+};
+
+const pick = (table: Readonly<Record<string, number>> | undefined, key: string): number => {
+  if (!table || !Object.prototype.hasOwnProperty.call(table, key)) return 1;
+  const v = table[key];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 1;
+};
+
+/** The cause perk's multiplier for a trait-mult key; exactly 1 with no build. */
+export const causePerkMult = (build: unknown, key: string): number => pick(perkOf(build)?.mult, key);
+
+/** The cause perk's multiplier for a positive change to a need; exactly 1 with no build. */
+export const causePerkNeedGain = (build: unknown, need: string): number => pick(perkOf(build)?.needGain, need);

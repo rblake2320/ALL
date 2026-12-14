@@ -2,8 +2,8 @@
  * Build tab: the DCUO-style part of a zombie, chosen in the reference game's order (docs/CHARACTER_BUILD.md):
  * origin (cause of death) → power (rot power) and its role → weapon style → movement mode.
  *
- * Phase 1: the choices are saved with the zombie and shown. What each one will do (home perks, life abilities,
- * Frontier fight moves) is described as planned, never as active, until those phases land.
+ * The choices are saved with the zombie. The cause's home perk is live (phase 2, CAUSE_PERKS); rot-power life
+ * abilities and Frontier fight moves are described as coming later, never as active, until those phases land.
  */
 import { t } from '../../../../i18n';
 import { Segmented } from '../../../common/Segmented';
@@ -55,11 +55,11 @@ export function BuildTab({ member, update }: MemberEditorProps) {
           min="7rem"
           value={draft.cause ?? ''}
           onChange={(v) => set({ cause: v as BuildDraft['cause'] })}
-          items={CAUSE_IDS.map((id) => ({ value: id, label: t(`build.cause.${id}`), tooltip: `${t(`build.cause.${id}.desc`)} ${t('build.plannedPerk', { perk: t(`build.cause.${id}.perk`) })}` }))}
+          items={CAUSE_IDS.map((id) => ({ value: id, label: t(`build.cause.${id}`), tooltip: `${t(`build.cause.${id}.desc`)} ${t('build.activePerk', { perk: t(`build.cause.${id}.perk`) })}` }))}
         />
         {draft.cause ? (
           <p class="sh-build__detail" data-testid="caz-build-cause-detail">
-            {t(`build.cause.${draft.cause}.desc`)} <em>{t('build.plannedPerk', { perk: t(`build.cause.${draft.cause}.perk`) })}</em>
+            {t(`build.cause.${draft.cause}.desc`)} <em>{t('build.activePerk', { perk: t(`build.cause.${draft.cause}.perk`) })}</em>
           </p>
         ) : null}
       </Step>

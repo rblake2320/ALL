@@ -51,13 +51,35 @@ Later, **armories** save whole builds (role, gear, styles, colours, loadout) and
   `src/game/cazState.ts` (draft and hand-off), `src/sim/engine/world.ts`, `src/persistence/validation/worldSchema.ts`.
   Tests: `tests/unit/build/` (12).
 
-**Nothing in phase 1 changes the game.** The tab says so, and each cause's perk is labelled "Planned home perk".
+## 4. Built (phase 2, 2026-12-14): home perks
 
-## 4. Next phases
+Each cause of death now changes life at home, for zombies made with a build. The perk multiplies a number a home
+system already reads through the trait multipliers, so it stacks with traits (Clumsy ×1.5 fire and Lab ×0.5 give ×0.75).
+
+| Cause | Perk (as shown in the tab) | Key and value | Read by |
+|---|---|---|---|
+| Plague | spoiled food poisons you half as often | `spoilSick` ×0.5 | `src/sim/systems/home/food/eating.ts` |
+| Graveyard | limbs fall off 15% less often | `limbLoss` ×0.85 | `src/sim/systems/home/decay/limbs.ts` |
+| Swamp | washing restores 15% more Odor Control | Odor Control (`hygiene`) gains ×1.15 | `changeNeed` in `src/sim/engine/needs.ts` |
+| Lab | half as likely to start a kitchen fire | `fireChance` ×0.5 | `src/sim/systems/home/food/cooking.ts` |
+| Curse | Social fills 10% faster | `social` gains ×1.1 | `changeNeed` in `src/sim/engine/needs.ts` |
+
+- Table: `CAUSE_PERKS` in `src/shared/zombieBuild.ts` (frozen). Applied in `traitMult` and `gainMult` in
+  `src/sim/engine/needs.ts`, only when the zombie has a build; without one there is no extra multiply, so old and
+  build-less worlds run exactly as before. Swamp and Curse scale gains only, never losses.
+- **Changed from the phase 1 wording.** Phase 1 listed spoil rate, garden growth, bath freshness, repair and crafting
+  speed, and social aspiration points. The game has no garden growth or crafting system, food spoils per fridge (not
+  per cook), and aspiration points come from milestones, not socialising. Rather than show perks that do nothing,
+  each cause got the nearest effect a home system really has. Garden growth and repair speed can come back when
+  those systems exist.
+- Tests: `tests/unit/build/homePerks.test.ts`. They prove each perk moves the real number through the real function,
+  that every perk key is read somewhere in `src/sim/systems`, that a zombie without a build is untouched to the bit,
+  and that hostile build values (unknown cause, inherited cause, `__proto__`) give no perk.
+
+## 5. Next phases
 
 | Phase | What | Notes |
 |---|---|---|
-| 2 | **Home perks** of each cause of death (§3.7 of the build proposal) | Spoil rate, garden growth, bath freshness, repair speed, social aspiration points: each needs its hook in a home system |
 | 3 | **Style**: walk, idle, stance, groan set, signature pose | Needs walk and idle clip variants on the shared rig |
 | 4 | **Rot-power life abilities** (three per power) and skill points | Pest Control, Bone Craft, Ghoul Helper, ... |
 | 5 | **Saved builds** (armories) and the **Zombie Card** showing the build in play | |

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../../../src/shared/appearance';
 import { CAST_BODY_IDS } from '../../../src/shared/cast';
 import { PREMIUM_BODY_IDS } from '../../../src/shared/premiumBodies';
-import { keptTryOn, stageAppearance } from '../../../src/ui/shell/cazLogic';
+import { bodyPress, keptTryOn, stageAppearance } from '../../../src/ui/shell/cazLogic';
 import { canUseBody, unownedPremiumBody } from '../../../src/game/premiumAccess';
 import { en } from '../../../src/i18n/en';
 
@@ -50,6 +50,30 @@ describe('keptTryOn', () => {
   });
   it('never keeps a value that is not a premium body', () => {
     for (const v of [...HOSTILE, ...CAST_BODY_IDS]) expect(keptTryOn(v, 'body', 0, 0)).toBeNull();
+  });
+  it('ends the preview when the household gains or loses a member, even though the index stays the same', () => {
+    // two members, preview started on member 0, then member 0 is removed: index 0 now holds the other zombie
+    expect(keptTryOn('sexton', 'body', 0, 0, 2, 2)).toBe('sexton'); // control: nothing changed
+    expect(keptTryOn('sexton', 'body', 0, 0, 1, 2)).toBeNull(); // removed
+    expect(keptTryOn('sexton', 'body', 0, 0, 3, 2)).toBeNull(); // added
+    for (const bad of [NaN, -1, 1.5, Infinity]) expect(keptTryOn('sexton', 'body', 0, 0, bad, bad)).toBeNull();
+    expect(keptTryOn('sexton', 'body', 0, 0, 2, undefined)).toBeNull(); // one count given, the other missing
+  });
+});
+
+describe('bodyPress', () => {
+  it('pressing the body already chosen ends a preview that is showing (and does nothing otherwise)', () => {
+    expect(bodyPress('classic', 'classic', false, false, true)).toEqual({ kind: 'endPreview' });
+    expect(bodyPress('bride', 'bride', false, false, true)).toEqual({ kind: 'endPreview' });
+    expect(bodyPress('classic', 'classic', false, false, false)).toBeNull(); // control: no preview, no action
+  });
+  it('a free body is chosen, a locked one previewed or un-previewed', () => {
+    expect(bodyPress('bride', 'classic', false, false, true)).toEqual({ kind: 'choose', body: 'bride' });
+    expect(bodyPress('bride', 'classic', false, false, false)).toEqual({ kind: 'choose', body: 'bride' });
+    expect(bodyPress('sexton', 'classic', true, false, false)).toEqual({ kind: 'preview', body: 'sexton' });
+    expect(bodyPress('sexton', 'classic', true, true, true)).toEqual({ kind: 'preview', body: null });
+    // a locked body is never chosen, even when it is somehow the current value
+    expect(bodyPress('sexton', 'sexton', true, false, false)).toEqual({ kind: 'preview', body: 'sexton' });
   });
 });
 

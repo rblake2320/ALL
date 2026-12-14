@@ -1,5 +1,5 @@
 /**
- * The zombie BUILD chosen in Create-a-Zombie: the DCUO-style part of a character (docs/CHARACTER_BUILD.md).
+ * The zombie BUILD chosen in Create-a-Zombie: the MMO-style part of a character (docs/CHARACTER_BUILD.md).
  *
  * The lists are the owner-approved ones of docs/contract-requests/zombie-build-system.md §3 (decided 2026-11-12):
  * five causes of death, six rot powers with two roles each, eight weapon styles, five movement modes. Mechanics and

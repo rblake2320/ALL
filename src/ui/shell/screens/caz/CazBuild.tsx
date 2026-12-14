@@ -1,5 +1,5 @@
 /**
- * Build tab: the DCUO-style part of a zombie, chosen in the reference game's order (docs/CHARACTER_BUILD.md):
+ * Build tab: the MMO-style part of a zombie, chosen in the reference game's order (docs/CHARACTER_BUILD.md):
  * origin (cause of death) → power (rot power) and its role → weapon style → movement mode.
  *
  * Phase 1: the choices are saved with the zombie and shown. What each one will do (home perks, life abilities,

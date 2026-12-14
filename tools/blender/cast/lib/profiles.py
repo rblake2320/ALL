@@ -18,6 +18,9 @@ PROFILES: dict[str, dict] = {
     'ringmaster': {'arm_abduction': 6.0, 'fused_prop': 'L'},      # the cane, above the fist
     'fortune': {'arm_abduction': 12.0},
     'mascot': {'arm_abduction': 16.0},
+    # realistic proportions (long legs): one knee lift for every sit clip over-lifts the feet in the clips that need
+    # little (sitTV dangled 24 cm); fit the lift per clip as the premium bodies do
+    'crimson': {'lift_per_clip': True},
     'granny': {'arm_abduction': 6.0},
     'bride': {'arm_abduction': 6.0},
     # turned: straw hat / khaki shorts sit right next to the skin hue

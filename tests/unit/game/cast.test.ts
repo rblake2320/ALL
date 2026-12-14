@@ -4,7 +4,7 @@
  * repair to classic with exactly one warning).
  */
 import { describe, expect, it } from 'vitest';
-import { CAST_BODIES, CAST_BODY_IDS, isCastBodyId } from '../../../src/shared/cast';
+import { CAST_BODIES, DEALT_BODY_IDS, isCastBodyId } from '../../../src/shared/cast';
 import { defaultAppearance, type ZombieAppearance } from '../../../src/shared/appearance';
 import type { CazState } from '../../../src/game/contracts';
 import type { WorldState } from '../../../src/sim/types';
@@ -119,8 +119,8 @@ describe('Randomize picks a cast body about half the time without shifting the R
       }
     }
     expect(Math.abs(cast / N - CAST_BODY_CHANCE)).toBeLessThan(0.02);
-    expect(seen.size).toBe(CAST_BODY_IDS.length);
-    for (const n of seen.values()) expect(n).toBeGreaterThan((cast / CAST_BODY_IDS.length) * 0.75);
+    expect(seen.size).toBe(DEALT_BODY_IDS.length); // every dealt body; bodies added later (crimson) are chosen, not dealt
+    for (const n of seen.values()) expect(n).toBeGreaterThan((cast / DEALT_BODY_IDS.length) * 0.75);
     for (const junk of [NaN, Infinity, -1, 2 ** 40, 0.5]) expect(() => bodyForKey(junk)).not.toThrow();
   });
   it('randomZombie draws exactly what it drew before bodies existed (same stream position, same fields)', () => {

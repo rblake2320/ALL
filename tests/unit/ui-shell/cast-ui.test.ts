@@ -24,8 +24,8 @@ describe('castArt', () => {
     expect(g.map((x) => x.category)).toEqual(['premium', 'zombie', 'boss', 'turned']);
     const ids = g.flatMap((x) => x.bodies.map((b) => b.id));
     expect(ids.slice().sort()).toEqual([...SCULPTED_BODY_IDS].sort());
-    expect(new Set(ids).size).toBe(30);
-    // the cast kit is still exactly the 25: the last three groups hold it, the first holds the premium bodies
+    expect(new Set(ids).size).toBe(31);
+    // the cast kit is exactly the 26 (25 + Crimson): the last three groups hold it, the first holds the premium bodies
     expect(g.slice(1).flatMap((x) => x.bodies.map((b) => b.id)).sort()).toEqual([...CAST_BODY_IDS].sort());
     expect(g[0].bodies.map((b) => b.id)).toEqual([...PREMIUM_BODY_IDS]);
     for (const grp of g) for (const b of grp.bodies) expect(b.category).toBe(grp.category);

@@ -12,6 +12,7 @@ import type {
 } from '../../shared/appearance';
 import { DIM } from '../../shared/dimensions';
 import { isCastBodyId, normalizeBody } from '../../shared/cast';
+import { isWalkStyleId, type WalkStyleId } from '../../shared/zombieStyle';
 import type { BodyId } from '../../shared/cast';
 import { clamp01, finiteOr, isHexColor, skinToneIndex } from './colors';
 import { BUILD_GAIN, STITCH_HIDE_MORPHS, accessoryNode, bottomNodes, eyesNode, hairNode, topNodes } from './names';
@@ -295,12 +296,31 @@ export interface AnimPlan {
 }
 
 /**
+ * Walk-cycle speed of each Style walk (src/shared/zombieStyle.ts, phase 3 step 1) for a zombie with both legs. Every
+ * variant plays the shared 'walk' clip (no new clip files): it already is a shamble with a stiff, dragging right leg,
+ * so shamble is today's walk exactly and the other variants differ in this speed and in the upper-body motion of the
+ * style layer (style.ts). The shared 'limp' clip is NOT reused: it is the one-legged hop of a zombie that lost its left
+ * leg (stump raised), wrong for a body with two legs. The scales stay within -20 % / +15 % of the measured walk speed,
+ * so the feet slide a little more than the clip's own ~14 % shuffle at most.
+ */
+export const WALK_TIME_SCALE: Readonly<Record<WalkStyleId, number>> = Object.freeze({
+  shamble: 1,
+  limp: 0.9,
+  stagger: 0.9,
+  march: 1.15,
+  sneak: 0.8,
+  sway: 1,
+  dragFoot: 0.85,
+});
+
+/**
  * Map a requested state to the clip to play given the current limbs. `has` says which clips the loaded animation
  * set contains: an extra state (EXTRA_ANIM_STATES) plays when present, else its EXTRA_ANIM_FALLBACK (the default,
  * `has` omitted, is "no extras" - e.g. the capsule fallback rig). The missing-limb substitution and mirroring rules
- * then apply to whichever state plays.
+ * then apply to whichever state plays. `walkIn` is the Style walk (WALK_TIME_SCALE); a lost leg's hop and a legless
+ * crawl win over it.
  */
-export function resolveAnim(stateIn: unknown, limbsIn: unknown, has: ClipAvailability = NO_EXTRA_CLIPS): AnimPlan {
+export function resolveAnim(stateIn: unknown, limbsIn: unknown, has: ClipAvailability = NO_EXTRA_CLIPS, walkIn?: unknown): AnimPlan {
   const state = effectiveAnim(stateIn, has);
   const limbs = sanitizeLimbs(limbsIn);
   const noL = limbs.legL === 'missing';
@@ -313,7 +333,11 @@ export function resolveAnim(stateIn: unknown, limbsIn: unknown, has: ClipAvailab
   if (travel && (noL || noR)) {
     return { clip: 'limp', mirror: noR && !noL, timeScale: 1 };
   }
-  if (state === 'limp' && !noL && !noR) return { clip: 'walk', mirror: false, timeScale: 1 };
+  // both legs: a walk (or a requested limp, which needs a lost leg) is the shared walk at the Style walk's speed;
+  // absent or unknown = shamble = exactly today's { walk, 1 }
+  if ((state === 'walk' || state === 'limp') && !noL && !noR) {
+    return { clip: 'walk', mirror: false, timeScale: WALK_TIME_SCALE[isWalkStyleId(walkIn) ? walkIn : 'shamble'] };
+  }
   if (state === 'crawl' && !(noL && noR)) return { clip: 'crawl', mirror: false, timeScale: 1 };
   const mirror = RIGHT_HANDED_ANIMS.has(state) && limbs.armR === 'missing' && limbs.armL !== 'missing';
   return { clip: state, mirror, timeScale: 1 };

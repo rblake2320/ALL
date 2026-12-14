@@ -3,6 +3,7 @@
  * plinth (bevelled stone drum, moss felt top, candle-warm key, toxic-green rim, contact shadow).
  */
 import * as THREE from 'three';
+import { normalizeStyle } from '../../shared/zombieStyle';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { CharacterFactory, PreviewStage, ZombieRig } from '../contracts';
 import type { ZombieAppearance, LimbState, AnyAnimState, Expression } from '../../shared/appearance';
@@ -208,6 +209,7 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
   let limbs: LimbState = intactLimbs();
   let anim: AnyAnimState = 'idle';
   let expr: Expression = 'neutral';
+  let style: unknown = undefined;
   const makeRig = () => {
     try {
       rig = characters.create(app, { ...limbs });
@@ -218,6 +220,7 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
         if (m.isMesh) m.receiveShadow = true;
       });
       turntable.add(rig.root);
+      rig.setStyle?.(style);
       rig.setAnim(anim);
       rig.setExpression(expr);
     } catch (e) {
@@ -307,6 +310,15 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
         rig?.setExpression(e);
       } catch (err) {
         warn.warn('preview-expr', 'setExpression failed', err);
+      }
+    },
+    setStyle(st: unknown) {
+      // own listed slots only (a fresh object; anything unknown draws the default look)
+      style = normalizeStyle(st) ?? undefined;
+      try {
+        rig?.setStyle?.(style);
+      } catch (e) {
+        warn.warn('preview-style', 'setStyle failed', e);
       }
     },
     setYaw(yaw: number) {

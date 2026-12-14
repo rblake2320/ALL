@@ -101,6 +101,7 @@ export function guardedPreview(stage: PreviewStage, report: (w: string, e: unkno
     setLimbs: (l) => call('setLimbs', () => stage.setLimbs(l)),
     setAnim: (a) => call('setAnim', () => stage.setAnim(a)),
     setExpression: (x) => call('setExpression', () => stage.setExpression(x)),
+    setStyle: (st) => call('setStyle', () => stage.setStyle?.(st)),
     setYaw: (y) => call('setYaw', () => stage.setYaw(y)),
     resize: (w, h) => call('resize', () => stage.resize(w, h)),
     bodyStatus: () => {
@@ -134,7 +135,10 @@ export function createCazPreview(c: Core, canvas: HTMLCanvasElement): PreviewSta
   c.previews.add(wrapped);
   const caz = c.caz;
   const m = caz?.members[caz.activeIndex];
-  if (m) wrapped.setAppearance(m.appearance);
+  if (m) {
+    wrapped.setAppearance(m.appearance);
+    wrapped.setStyle?.(m.style);
+  }
   return wrapped;
 }
 

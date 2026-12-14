@@ -1,6 +1,6 @@
 # Zombie build system: origins, powers, weapons, movement and combos (the DCUO-style build, for zombies)
 
-Status: **phases 1 and 2 built (2026-12-14)**: the Build tab in Create-a-Zombie stores cause, rot power and role, weapon style and movement, and each cause of death gives a working home perk ([`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md)); nothing else here is built yet. Author: Fable 5.2 ZSM. For Claude Cloud to accept, change or reject.
+Status: **phases 1 and 2 built, phase 3 step 1 built (2026-12-14)**: the Build tab in Create-a-Zombie stores cause, rot power and role, weapon style and movement, and each cause of death gives a working home perk; the Style tab stores walk, idle and stance, drawn by the renderer ([`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md) §3–5); nothing else here is built yet. Author: Fable 5.2 ZSM. For Claude Cloud to accept, change or reject.
 
 Companion to `zombie-builder.md` (looks), `crew-progression.md` (roster, upgrades, swaps) and `combat-power.md`
 (stats, tactics, weapons, fairness). This document is the **build**: the menu of choices that decides how a zombie
@@ -133,6 +133,12 @@ Grabs, Block is Brace, and dodge-cancelling a string is the Feint.
 
 Style never changes a number. Walk, idle and emotes use the shared clips, so every body (Classic, cast, premium)
 can use every style.
+
+*Built in phase 3 step 1 (2026-12-14): walk, idle and stance, all free for now (the unlock rules are not built). With no
+new clip files, every walk plays the shared walk clip with its own speed and upper-body motion, and the idles and
+stances are a runtime layer on the shared rig; limp and drag-foot do not reuse the shared limp clip, which is a
+one-legged hop. Voice groan set, expressions, emotes and the signature pose are not built. See
+[`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md) §5.*
 
 ### 3.7 Life (the build at home)
 

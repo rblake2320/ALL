@@ -49,7 +49,7 @@ Later, **armories** save whole builds (role, gear, styles, colours, loadout) and
   byte-identical to before: no field is written and no random number is drawn.
 - Code: `src/shared/zombieBuild.ts` (lists, validation), `src/ui/shell/screens/caz/CazBuild.tsx` (the tab),
   `src/game/cazState.ts` (draft and hand-off), `src/sim/engine/world.ts`, `src/persistence/validation/worldSchema.ts`.
-  Tests: `tests/unit/build/` (12).
+  Tests: `tests/unit/build/` (12), plus `buildSave.test.ts` (8) for real saves. No schema version bump: decision D-089.
 
 ## 4. Built (phase 2, 2026-12-14): home perks
 

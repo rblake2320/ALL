@@ -128,6 +128,13 @@ def main() -> None:
             if len(o.data.polygons) > 2000:
                 die(f'unexpected second mesh {o.name} with {len(o.data.polygons)} faces')
             bpy.data.objects.remove(o, do_unlink=True)
+    # facial or corrective shape keys (e.g. jaw drop, snarl): the cast rig drives bones only, and the cast pipeline
+    # decimates and re-poses the mesh, which Blender refuses on a mesh with shape keys. Keep the rest shape (Basis)
+    # and record what was set aside; the untouched master keeps them for other engines (the bank LOD0 does not).
+    shape_keys = [k.name for k in ob.data.shape_keys.key_blocks][1:] if ob.data.shape_keys else []
+    if shape_keys:
+        bpy.context.view_layer.objects.active = ob
+        ob.shape_key_clear()
     have = {b.name for b in arm.data.bones}
     need = {PFX + v for v in RENAME.values()} | {PFX + v for v in TAIL_AT.values()}
     if need - have:
@@ -215,8 +222,32 @@ def main() -> None:
     # ---- cast source: merge the extra bones' weights, rename, lay the bones out, add root + landmarks
     vg = ob.vertex_groups
     merge = {}                                       # group index -> name of the Mixamo group that takes its weights
-    for b in [b.name for b in arm.data.bones]:
-        tgt = merge_target(b)
+    kept = {PFX + v for v in RENAME.values()}
+
+    def target_of(bone):
+        """Our bone for a Mixamo bone without one; for any other extra bone (a crest, tail, cape, accessory) the
+        nearest ancestor we keep, so it moves with the part it hangs from. None = a bone we keep, or nothing above."""
+        if bone.name in kept:
+            return None
+        t = merge_target(bone.name)
+        if t is not None or bone.name.startswith(PFX):
+            return t
+        p = bone.parent
+        while p is not None:
+            if p.name in kept:
+                return next(o for o, th in RENAME.items() if PFX + th == p.name)
+            t = merge_target(p.name)
+            if t is not None:
+                return t
+            p = p.parent
+        return None
+
+    extra = {}
+    for bone in arm.data.bones:
+        b = bone.name
+        tgt = target_of(bone)
+        if tgt is not None and not b.startswith(PFX):
+            extra[b] = tgt
         if tgt is not None and vg.get(b) is not None:
             keep = PFX + RENAME[tgt]
             if vg.get(keep) is None:
@@ -234,6 +265,8 @@ def main() -> None:
     for name in [g.name for g in vg if g.index in merge]:
         vg.remove(vg[name])
     stats['mergedWeights'] = moved
+    stats['shapeKeysSetAside'] = shape_keys
+    stats['extraBonesFolded'] = dict(sorted(extra.items()))
     for ours, theirs in RENAME.items():
         g = vg.get(PFX + theirs)
         if g is None:

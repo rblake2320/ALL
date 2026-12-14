@@ -3,7 +3,7 @@
  * generated WITHOUT consuming any RNG — every other townie field and the sim RNG are what they were before.
  */
 import { describe, expect, it } from 'vitest';
-import { CAST_BODY_IDS, isCastBodyId } from '../../../src/shared/cast';
+import { DEALT_BODY_IDS, isCastBodyId } from '../../../src/shared/cast';
 import { SERVICE_BODIES, TOWNIE_CAST_MAX_REPEAT, TOWNIE_CAST_SHARE, townieBodies, withCastBody } from '../../../src/sim/systems/people/townies/castBodies';
 import { TOWNIE_COUNT, randomAppearance } from '../../../src/sim/systems/people/townies/generate';
 import { createRng, seedRngState } from '../../../src/sim/rng';
@@ -48,7 +48,7 @@ describe('townieBodies', () => {
       for (const c of counts.values()) expect(c).toBeLessThanOrEqual(TOWNIE_CAST_MAX_REPEAT);
     }
     expect(Math.abs(cast / (N * TOWNIE_COUNT) - TOWNIE_CAST_SHARE)).toBeLessThan(0.03);
-    expect(everSeen.size).toBe(CAST_BODY_IDS.length);
+    expect(everSeen.size).toBe(DEALT_BODY_IDS.length); // bodies added later (crimson) are chosen, not dealt
   });
   it('never exceeds the pool even for huge counts; garbage input is safe', () => {
     const big = townieBodies(1, 500);

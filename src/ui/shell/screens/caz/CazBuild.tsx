@@ -15,6 +15,7 @@ import {
   ROT_POWER_IDS,
   WEAPON_STYLE_IDS,
   draftSteps,
+  homePerkApplies,
   normalizeDraft,
   type BuildDraft,
   type RoleId,
@@ -59,7 +60,8 @@ export function BuildTab({ member, update }: MemberEditorProps) {
         />
         {draft.cause ? (
           <p class="sh-build__detail" data-testid="caz-build-cause-detail">
-            {t(`build.cause.${draft.cause}.desc`)} <em>{t('build.activePerk', { perk: t(`build.cause.${draft.cause}.perk`) })}</em>
+            {t(`build.cause.${draft.cause}.desc`)}{' '}
+            <em>{t(homePerkApplies(draft) ? 'build.activePerk' : 'build.pendingPerk', { perk: t(`build.cause.${draft.cause}.perk`) })}</em>
           </p>
         ) : null}
       </Step>

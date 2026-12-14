@@ -13,7 +13,7 @@ import type { AgentState } from '../../../src/sim/types';
 import { NEED_IDS } from '../../../src/sim/types';
 import { buildCazCatalog } from '../../../src/game/gddCatalog';
 import { randomHousehold } from '../../../src/game/randomZombie';
-import { CAUSE_IDS, CAUSE_PERKS, causePerkMult, causePerkNeedGain, type CauseId, type ZombieBuild } from '../../../src/shared/zombieBuild';
+import { CAUSE_IDS, CAUSE_PERKS, causePerkMult, causePerkNeedGain, homePerkApplies, normalizeBuild, type CauseId, type ZombieBuild } from '../../../src/shared/zombieBuild';
 import { fireChance } from '../../../src/sim/systems/home/food/cooking';
 import { limbLossChance } from '../../../src/sim/systems/home/decay/limbs';
 import { en } from '../../../src/i18n/en';
@@ -54,8 +54,9 @@ describe('the perk table', () => {
       const entries = [...Object.entries(p.mult ?? {}), ...Object.entries(p.needGain ?? {})];
       expect(entries.length, id).toBeGreaterThan(0);
       for (const [, v] of entries) expect(v === 1 || !(v >= 0), id).toBe(false);
-      // a mult key is only real if some home system asks for it by that exact name
-      for (const k of Object.keys(p.mult ?? {})) expect(systems.includes(`'${k}'`), `${id}: ${k} is never read`).toBe(true);
+      // a mult key is only real if some home system asks for it by that exact name, in a call (not a comment)
+      for (const k of Object.keys(p.mult ?? {}))
+        expect(new RegExp(`traitMult(?:Safe)?\\([^)]*'${k}'\\)`).test(systems), `${id}: ${k} is never read`).toBe(true);
       for (const k of Object.keys(p.needGain ?? {})) expect(NEED_IDS as readonly string[], `${id}: ${k}`).toContain(k);
     }
   });
@@ -161,5 +162,37 @@ describe('no build, or a bad one, changes nothing', () => {
       b.step();
     }
     expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
+  });
+});
+
+describe('a perk needs the whole build (what the tab tells the player)', () => {
+  const full = { cause: 'lab', power: 'bone', role: 'bruiser', weapon: 'club', movement: 'lurch' } as const;
+  const fields = ['cause', 'power', 'weapon', 'movement'] as const;
+  it('the tab promises a perk exactly when Create-a-Zombie keeps the build', () => {
+    // every subset of the four required choices: the text rule and the storage rule must agree
+    for (let mask = 0; mask < 16; mask++) {
+      const draft: Record<string, string> = {};
+      fields.forEach((f, i) => {
+        if (mask & (1 << i)) draft[f] = full[f];
+      });
+      if (draft.power) draft.role = full.role;
+      expect(homePerkApplies(draft), JSON.stringify(draft)).toBe(normalizeBuild(draft) !== null);
+    }
+  });
+  it('a partial build in live state gets no perk; the complete one does', () => {
+    for (const f of fields) {
+      const partial: Record<string, string> = { ...full };
+      delete partial[f];
+      expect(causePerkMult(partial, 'fireChance'), `without ${f}`).toBe(1);
+    }
+    expect(causePerkMult({ cause: 'lab' }, 'fireChance')).toBe(1);
+    expect(causePerkMult(full, 'fireChance')).toBe(0.5);
+    expect(causePerkNeedGain({ ...full, cause: 'curse', movement: 'teleport' }, 'social')).toBe(1);
+  });
+  it('the tab has a line for a perk still waiting on the other choices, with its number', () => {
+    const d = en as Record<string, string>;
+    expect(d['build.pendingPerk']).toMatch(/all 5 choices/);
+    expect(d['build.pendingPerk']).toContain('{perk}');
+    expect(d['build.phaseNote']).toMatch(/Once all 5 choices are made/);
   });
 });

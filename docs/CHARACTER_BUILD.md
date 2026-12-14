@@ -53,7 +53,8 @@ Later, **armories** save whole builds (role, gear, styles, colours, loadout) and
 
 ## 4. Built (phase 2, 2026-12-14): home perks
 
-Each cause of death now changes life at home, for zombies made with a build. The perk multiplies a number a home
+Each cause of death now changes life at home, for zombies made with a build. Only a complete build is kept (all five
+choices), so the perk needs all five; until then the tab shows the perk as waiting on the other choices. The perk multiplies a number a home
 system already reads through the trait multipliers, so it stacks with traits (Clumsy ×1.5 fire and Lab ×0.5 give ×0.75).
 
 | Cause | Perk (as shown in the tab) | Key and value | Read by |
@@ -73,7 +74,7 @@ system already reads through the trait multipliers, so it stacks with traits (Cl
   each cause got the nearest effect a home system really has. Garden growth and repair speed can come back when
   those systems exist.
 - Tests: `tests/unit/build/homePerks.test.ts`. They prove each perk moves the real number through the real function,
-  that every perk key is read somewhere in `src/sim/systems`, that a zombie without a build is untouched to the bit,
+  that every perk key is read by a trait-multiplier call in `src/sim/systems`, that a partial build gets no perk, that a zombie without a build is untouched to the bit,
   and that hostile build values (unknown cause, inherited cause, `__proto__`) give no perk.
 
 ## 5. Next phases

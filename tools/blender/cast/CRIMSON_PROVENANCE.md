@@ -9,13 +9,19 @@ come from Zombie Smash 2.
 | Model and rig | A rigged Meshy model with a Mixamo-style skeleton plus 13 extra crest bones and shape keys | commit 2f8a179; `docs/community/ADD_A_CHARACTER.md` |
 | Game files | Our scripts in Blender: `premium/prep_source.py` (extra bones folded into the nearest kept ancestor, shape keys set aside, decimate, bake, rig names), then the cast build onto the shared 22-bone rig | `tools/blender/cast/`, `public/assets/manifest.cast.json` (file and source SHA-256) |
 
+## Masters
+
+The owner delivered Crimson as a kit (`Crimson-Kit.zip`, 2026-12-13): a design video, the rigged Meshy exports
+(base, walking, running), a Blender 4.3 studio file with IK controls and shape keys, and a guide. The kit is kept in
+the owner's private asset bank as `boss-crimson`, whose card records the same design source and tools and lists no
+Meshy job ids.
+
 ## Still open (owner)
 
-These are not in the repository or the PR, so they are not recorded here yet. Fill them in from the owner's Meshy
-account before any public release, as `premium/PROVENANCE.md` does for the premium bodies (D-084):
+Fill these in from the owner's Meshy account before any public release, as `premium/PROVENANCE.md` does for the
+premium bodies (D-084):
 
 - the Meshy task id(s) for the model and the rig, the model version, and the prompt or reference images sent;
-- where the master and the service outputs are kept;
 - the Meshy plan the model was made on.
 
 ## Licence terms: OPEN (owner + counsel)

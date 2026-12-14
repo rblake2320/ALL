@@ -15,7 +15,7 @@ import {
   TOP_STYLES,
   type ZombieAppearance,
 } from '../shared/appearance';
-import { CAST_BODY_IDS, type CastBodyId } from '../shared/cast';
+import { DEALT_BODY_IDS, type CastBodyId } from '../shared/cast';
 import { traitsConflict, type CazCatalog } from './gddCatalog';
 import { TRAITS_PER_ZOMBIE, VOICE_SEED_MAX } from './cazState';
 import { NAME_MAX, nameKey, nameLength } from './names';
@@ -76,11 +76,11 @@ export function mix32(x: number): number {
   return h >>> 0;
 }
 
-/** Cast body (or null = classic) for a 32-bit key: ~CAST_BODY_CHANCE cast, uniform over all 25 bodies. */
+/** Cast body (or null = classic) for a 32-bit key: ~CAST_BODY_CHANCE cast, uniform over the 25 dealt bodies (DEALT_BODY_IDS). */
 export function bodyForKey(key: number): CastBodyId | null {
   const h = mix32(key ^ 0xb0d1e5);
   if (h / 0x1_0000_0000 >= CAST_BODY_CHANCE) return null;
-  return CAST_BODY_IDS[mix32(h ^ 0x9e3779b9) % CAST_BODY_IDS.length];
+  return DEALT_BODY_IDS[mix32(h ^ 0x9e3779b9) % DEALT_BODY_IDS.length];
 }
 
 /** `app` with its body set to `body` (null = classic: the key is removed, never stored as 'classic'). */

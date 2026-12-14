@@ -151,7 +151,7 @@ export function sanitizeMemberPatch(current: NewMemberSpec, patch: unknown): New
   // Contract #17: the seed the CAZ voice preview used must reach createNewWorld (in-game voice = preview voice).
   const vs = readOwnData(patch, 'voiceSeed');
   if (vs.ok && isVoiceSeed(vs.value)) next.voiceSeed = vs.value;
-  // the DCUO-style build: a draft of listed ids only (src/shared/zombieBuild.ts); null or {} clears it
+  // the MMO-style build: a draft of listed ids only (src/shared/zombieBuild.ts); null or {} clears it
   const build = readOwnData(patch, 'build');
   if (build.ok) {
     const d = normalizeDraft(build.value);

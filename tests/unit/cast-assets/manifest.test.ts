@@ -25,9 +25,9 @@ describe('manifest.cast.json', () => {
     expect(validateCast(manifest, read, zombieRot)).toEqual([]);
   });
 
-  it('lists exactly the 25 CAST_BODY_IDS in order, one file each', () => {
+  it('lists exactly the 26 CAST_BODY_IDS in order, one file each', () => {
     expect(manifest.bodies.map((b: any) => b.id)).toEqual([...CAST_BODY_IDS]);
-    expect(new Set(manifest.bodies.map((b: any) => b.file)).size).toBe(25);
+    expect(new Set(manifest.bodies.map((b: any) => b.file)).size).toBe(26);
     for (const b of manifest.bodies) expect(b.file).toBe(`models/characters/cast/${b.id}.glb`);
   });
 
@@ -56,7 +56,8 @@ describe('manifest.cast.json', () => {
       expect(b.materials).toEqual(['Body']);
       expect(b.pelvisRest).toHaveLength(3);
       expect(b.pelvisScale).toBeGreaterThan(0.4);
-      expect(b.pelvisScale).toBeLessThan(1.3);
+      // cartoon bodies sit near 0.75-0.9; realistic proportions scale with height (premium ≈ 1.28 at 1.8 m, Crimson 1.47 at 2.06 m)
+      expect(b.pelvisScale).toBeLessThan(1.6);
       expect(b.seatPelvisOffset).toHaveLength(3);
       expect(Math.abs(b.seatPelvisOffset[1])).toBeLessThan(0.08);
       expect(b.lyingOffset).toHaveLength(3);

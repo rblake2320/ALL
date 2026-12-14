@@ -11,7 +11,7 @@ import { createPetLibrary } from '../render/pets/index';
 import { createWildlifeLibrary } from '../render/wildlife/index';
 import { createRenderer } from '../render/index';
 import { ACCESSORIES, BOTTOM_STYLES, EYE_STYLES, HAIR_STYLES, SKIN_TONES, TOP_STYLES } from '../shared/appearance';
-import { CAST_BODY_IDS } from '../shared/cast';
+import { DEALT_BODY_IDS } from '../shared/cast';
 import { TOWN_NAMES, type TownLook } from '../shared/townNet/protocol';
 import { TOWN_TICK_HZ } from '../shared/townNet/room';
 import { createTownScene, type TownActor } from './scene';
@@ -28,7 +28,7 @@ function randomLook(): TownLook {
     bottomStyle: pick(BOTTOM_STYLES), bottomColor: colour(), shoeColor: colour(), eyeStyle: pick(EYE_STYLES),
     eyeColor: colour(), accessory: pick(ACCESSORIES), stitches: Math.random() < 0.5,
   };
-  if (Math.random() < 0.5) look.body = pick(CAST_BODY_IDS);
+  if (Math.random() < 0.5) look.body = pick(DEALT_BODY_IDS);
   return look;
 }
 

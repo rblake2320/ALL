@@ -7,6 +7,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **Build tab in Create-a-Zombie** (phase 1 of `docs/CHARACTER_BUILD.md`): choose a zombie's cause of death, rot power and role, weapon style and movement, in the order of the reference MMO named in that doc, from the owner-approved lists. The build is saved with the zombie and through saves. It does not change the game yet; home perks, life abilities and Frontier fight moves come in later phases, and the tab says so.
 - **Crimson, a new boss.** A towering red demon in a suit, the owner's design, playable in Create-a-Zombie under Bosses (chosen by players; random townies still draw from the original 25, so existing worlds stay identical). Built from the owner's rigged Meshy model through the cast pipeline onto the shared 22-bone rig, so he plays all 45 shared animations. The cast kit is now 26 bodies.
 - `docs/community/ADD_A_CHARACTER.md`: how to bring any rigged humanoid into the game as a zombie, townie or boss, and the few rules that keep it from breaking chairs, beds and animations.
 - The character prep step (`tools/blender/cast/premium/prep_source.py`) now accepts models with extra bones (crests, tails, capes: their skin follows the nearest standard bone above them) and with shape keys (set aside for the game build and listed in its report). Before, extra bones' skin was left on bones the game does not have, so it froze in place and stretched into spikes; a model with shape keys failed to build.

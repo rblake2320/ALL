@@ -1,6 +1,6 @@
 # Zombie build system: origins, powers, weapons, movement and combos (the DCUO-style build, for zombies)
 
-Status: **proposal, nothing built.** Author: Fable 5.2 ZSM. For Claude Cloud to accept, change or reject.
+Status: **phase 1 built (2026-12-13)**: the Build tab in Create-a-Zombie stores cause, rot power and role, weapon style and movement ([`../CHARACTER_BUILD.md`](../CHARACTER_BUILD.md)); nothing else here is built yet. Author: Fable 5.2 ZSM. For Claude Cloud to accept, change or reject.
 
 Companion to `zombie-builder.md` (looks), `crew-progression.md` (roster, upgrades, swaps) and `combat-power.md`
 (stats, tactics, weapons, fairness). This document is the **build**: the menu of choices that decides how a zombie

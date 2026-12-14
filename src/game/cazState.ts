@@ -7,6 +7,7 @@
  * impossible to type); trimming happens in `finalizeCaz` when the game starts.
  */
 import type { CazState } from './contracts';
+import { normalizeBuild, normalizeDraft } from '../shared/zombieBuild';
 import type { NewGameOptions, NewMemberSpec } from '../sim/contracts';
 import {
   ACCESSORIES,
@@ -113,7 +114,9 @@ export function appearanceProblems(a: ZombieAppearance): string[] {
 // ───────────────────────────── member / state ops ─────────────────────────────
 
 function cloneMember(m: NewMemberSpec): NewMemberSpec {
-  return { ...m, appearance: { ...m.appearance }, traits: m.traits.slice() };
+  const out: NewMemberSpec = { ...m, appearance: { ...m.appearance }, traits: m.traits.slice() };
+  if (m.build) out.build = { ...m.build };
+  return out;
 }
 
 export function cloneCaz(s: CazState): CazState {
@@ -148,6 +151,13 @@ export function sanitizeMemberPatch(current: NewMemberSpec, patch: unknown): New
   // Contract #17: the seed the CAZ voice preview used must reach createNewWorld (in-game voice = preview voice).
   const vs = readOwnData(patch, 'voiceSeed');
   if (vs.ok && isVoiceSeed(vs.value)) next.voiceSeed = vs.value;
+  // the MMO-style build: a draft of listed ids only (src/shared/zombieBuild.ts); null or {} clears it
+  const build = readOwnData(patch, 'build');
+  if (build.ok) {
+    const d = normalizeDraft(build.value);
+    if (Object.keys(d).length) next.build = d;
+    else delete next.build;
+  }
   return next;
 }
 
@@ -323,6 +333,9 @@ export function finalizeCaz(state: CazState, seed: number): NewGameOptions {
         aspiration: m.aspiration,
       };
       if (isVoiceSeed(m.voiceSeed)) spec.voiceSeed = m.voiceSeed;
+      // the build goes through only when complete (createNewWorld keeps complete builds only, too)
+      const build = normalizeBuild(m.build);
+      if (build) spec.build = build;
       return spec;
     }),
     lotTemplate: state.lotTemplate,

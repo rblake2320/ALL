@@ -1347,3 +1347,43 @@
     min-height: 44px;
   }
 }
+
+/* Build tab (CazBuild.tsx): four numbered steps in the reference game's order */
+.sh-build__step {
+  margin-bottom: 1.25rem;
+}
+.sh-build__n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--border-accent);
+  color: var(--text-strong);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.sh-build__progress {
+  font-weight: var(--fw-bold);
+  color: var(--text-strong);
+  margin: 0 0 1rem;
+}
+.sh-build__detail {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-sm, 0.875rem);
+}
+.sh-build__detail em {
+  color: var(--text-warm);
+  font-style: normal;
+}
+.sh-build__role {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.sh-build__phase {
+  border-top: 1px solid var(--border-accent);
+  padding-top: 0.75rem;
+}

@@ -17,6 +17,7 @@ import type { EconomyFacade } from '../../../../economy/facade';
 import { BODY_UNLOCKS_LIVE, catalogEntry } from '../../../../economy/catalog';
 import { isPremiumBodyId } from '../../../../shared/premiumBodies';
 import { canUseBody } from '../../../../game/premiumAccess';
+import { bodyPress } from '../../cazLogic';
 
 export interface CazBodyPickerProps {
   value: BodyId;
@@ -116,8 +117,10 @@ export function CazBodyPicker({ value, onChange, labelledBy, economy, tryOn = nu
           data-index={i}
           data-tryon={previewing ? '' : undefined}
           onClick={() => {
-            if (locked) onTryOn?.(previewing ? null : id);
-            else if (id !== value) onChange(id);
+            const press = bodyPress(id, value, locked, previewing, !!tryOn);
+            if (press?.kind === 'preview') onTryOn?.(press.body as BodyId | null);
+            else if (press?.kind === 'choose') onChange(press.body as BodyId);
+            else if (press?.kind === 'endPreview') onTryOn?.(null);
           }}
         >
           <span class="sh-body__art">

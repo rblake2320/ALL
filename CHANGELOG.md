@@ -59,6 +59,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 - L3 Downtown Rot Row art kit (W-053, Astra, PR #15) + integrity suite.
 
 ### Fixed
+- The shared-town browser test failed on a loaded CI machine ("A moved (1.84 tiles in 3 s)") with no fault in the game. It held the walk key for a fixed 3 s, but the town page advances at most 250 ms per drawn frame, so a page drawing under 4 frames a second walks for less than 3 s. The test now holds the key for at least 3 s and until the walker has covered 2 tiles (at most 12 s), and checks the walking pace against the time the key was actually held. `--cpu-throttle=<rate>` reproduces a slow machine: at rate 100 the old test failed 2 of 2 runs and the new one passes 2 of 2.
 - Shared-town connections ignore buffered messages after disconnection, preventing ghost players from occupying rooms. The town page's CSP now uses Vite's resolved environment, including `.env.production`, so its permitted server matches the client configuration.
 - The performance test measured the whole test process, so other tests running in parallel threads counted against it (6.7 s alone, 13.3 s next to one other file). It now measures its own thread and scales its 20 s budget by a measured machine-speed factor, so it holds on slower machines and still fails on a real slowdown.
 - The 40-household look test is one test per household; as a single test it timed out on a slower machine.

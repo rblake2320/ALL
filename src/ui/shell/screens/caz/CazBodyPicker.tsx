@@ -1,5 +1,5 @@
 /**
- * Create-a-Zombie body-type picker: Classic + the 25 cast bodies (src/shared/cast.ts), grouped by category, as one
+ * Create-a-Zombie body-type picker: Classic + the 26 cast bodies (src/shared/cast.ts), grouped by category, as one
  * radio group with a roving tabindex. Arrow keys move spatially across the grouped grid (Up/Down jump between
  * category rows), Home/End go to the first/last body; selection follows focus like every other CAZ choice grid.
  * Each tile shows the baked thumbnail (assets/ui/cast/<id>.webp) or a silhouette placeholder if it fails to load.

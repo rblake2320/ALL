@@ -34,6 +34,7 @@ const ORIGIN = { x: 0, y: 0, z: 0, facing: 0 };
 
 /**
  * Hand-bone minima (mm, both hands, whole legless crawl cycle) at h0 / h0.5 / h1 measured on c7df1b4 BEFORE W-120
+ * (crimson: measured when it was added, 2026-12-13, with CRAWL_ONLY=crimson below)
  * (Astra's PR #51 table for classic / shield). After W-120 they may move only by the look's floor-contact lift.
  */
 const HANDS_BEFORE_MM: Record<BodyId, [number, number, number]> = {
@@ -41,7 +42,7 @@ const HANDS_BEFORE_MM: Record<BodyId, [number, number, number]> = {
   runner: [84.9, 90.3, 95.7], thief: [73.0, 77.7, 82.3], gold: [186.8, 198.7, 210.6], bride: [289.9, 308.4, 327.0],
   nurse: [221.9, 236.1, 250.3], granny: [122.6, 130.5, 138.3], screamer: [116.1, 123.5, 130.9], clown: [153.0, 162.8, 172.6],
   shield: [83.8, 89.1, 94.5], sneezer: [136.8, 145.5, 154.2], boss: [389.5, 414.4, 439.2], strongman: [266.9, 283.9, 300.9],
-  ringmaster: [188.6, 200.7, 212.7], fortune: [133.9, 142.5, 151.0], mascot: [281.0, 299.0, 316.9], civilian: [113.3, 120.5, 127.7],
+  ringmaster: [188.6, 200.7, 212.7], fortune: [133.9, 142.5, 151.0], mascot: [281.0, 299.0, 316.9], crimson: [182.4, 194.0, 205.7], civilian: [113.3, 120.5, 127.7],
   business: [143.3, 152.4, 161.6], gamer: [151.4, 161.0, 170.7], jogger: [125.8, 133.8, 141.9], pizza: [125.0, 133.0, 140.9],
   streamer: [132.6, 141.1, 149.5], tourist: [144.0, 153.2, 162.4],
 };
@@ -233,7 +234,8 @@ describe.skipIf(!fullGate)('W-120 crawl floor contact: every look (clip gate)', 
   it('26 looks x 3 heights x both legless crawl paths x the whole 120 Hz cycle', async () => {
     const rows = [HEADER];
     const fails: string[] = [];
-    for (const body of CAST_BODY_IDS) {
+    // CRAWL_ONLY=<id> measures one look (how a new body's row above is taken: its hand minima at the three heights)
+    for (const body of (process.env.CRAWL_ONLY ? [process.env.CRAWL_ONLY] : CAST_BODY_IDS) as typeof CAST_BODY_IDS) {
       if (body === 'shield') continue; // covered above
       for (let hi = 0; hi < HEIGHTS.length; hi++) await checkLook(body, hi, rows, fails);
     }

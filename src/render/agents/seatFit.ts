@@ -25,6 +25,7 @@ export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly 
   "ringmaster": { sit: [-0.168, -0.015], sitEat: [-0.17, -0.048], sitTalk: [-0.169, -0.047], sitTV: [-0.158, 0.047], sitComputer: [-0.17, -0.048], sitRead: [-0.169, -0.046], sitChess: [-0.17, -0.051] },
   "fortune": { sit: [-0.21, -0.017], sitEat: [-0.217, -0.029], sitTalk: [-0.218, -0.029], sitTV: [-0.214, 0.041], sitComputer: [-0.217, -0.029], sitRead: [-0.218, -0.029], sitChess: [-0.212, -0.029] },
   "mascot": { sit: [-0.248, 0.089], sitEat: [-0.241, 0.073], sitTalk: [-0.245, 0.073], sitTV: [-0.243, 0.135], sitComputer: [-0.24, 0.073], sitRead: [-0.25, 0.073], sitChess: [-0.241, 0.073] },
+  "crimson": { sit: [-0.204, -0.045], sitEat: [-0.209, -0.066], sitTalk: [-0.211, -0.065], sitTV: [-0.225, 0.001], sitComputer: [-0.209, -0.066], sitRead: [-0.211, -0.065], sitChess: [-0.199, -0.068] },
   "civilian": { sit: [-0.095, -0.011], sitEat: [-0.076, -0.033], sitTalk: [-0.08, -0.033], sitTV: [-0.099, 0.049], sitComputer: [-0.076, -0.033], sitRead: [-0.081, -0.033], sitChess: [-0.075, -0.033] },
   "business": { sit: [-0.105, 0.031], sitEat: [-0.106, 0.009], sitTalk: [-0.107, 0.009], sitTV: [-0.089, 0.097], sitComputer: [-0.106, 0.009], sitRead: [-0.107, 0.009], sitChess: [-0.106, 0.009] },
   "gamer": { sit: [-0.054, 0.075], sitEat: [-0.067, 0.051], sitTalk: [-0.064, 0.051], sitTV: [-0.053, 0.139], sitComputer: [-0.067, 0.051], sitRead: [-0.064, 0.051], sitChess: [-0.066, 0.051] },

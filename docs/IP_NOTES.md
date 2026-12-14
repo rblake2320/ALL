@@ -12,7 +12,8 @@ any public release or filing.
 * **3D assets.** The objects, the environment, the classic zombie character, its rig and all animations in
   `public/assets/models/` are generated **procedurally** by our own Python scripts in `tools/blender/` running in
   headless Blender. No asset-store packs, scans or downloaded models are used. Two sets of character bodies are
-  **not** procedural: the 25 cast bodies come from the owner's own earlier game (D-004), and the five premium bodies
+  **not** procedural: the 25 original cast bodies come from the owner's own earlier game (D-004), the boss Crimson is the owner's
+  design made as a rigged Meshy model (`tools/blender/cast/CRIMSON_PROVENANCE.md`), and the five premium bodies
   (W-152) were made with generative AI services (Meshy for concept images, Tripo for the models and the rig) and then
   processed by our scripts (per-body tool, version, prompt and task ids: `tools/blender/cast/premium/PROVENANCE.md`, D-084); the Rot Row jukebox (`levels/rotrow/jukebox_ghoul.glb`) is adapted from a Meshy model.
   **Open before any public release:** counsel's reading of those services' terms

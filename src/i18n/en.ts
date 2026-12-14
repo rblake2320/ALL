@@ -259,6 +259,8 @@ export const en = {
   'cast.fortune.blurb': 'Predicted all of this. Did nothing.',
   'cast.mascot': 'Mascot',
   'cast.mascot.blurb': 'Still in the bear suit. Still smiling.',
+  'cast.crimson': 'Crimson',
+  'cast.crimson.blurb': 'Wears the suit to every funeral. Usually caused it.',
   'cast.civilian': 'Freshly Turned',
   'cast.civilian.blurb': 'Turned last Tuesday. Still adjusting.',
   'cast.business': 'Middle Manager',

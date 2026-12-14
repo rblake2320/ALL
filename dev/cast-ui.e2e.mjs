@@ -17,6 +17,8 @@ import { ensureBuild, startPreview } from '../tests/e2e/lib/server.mjs';
 import * as P from '../tests/e2e/lib/inpage.mjs';
 
 const require = createRequire(import.meta.url);
+/** The cast kit as built (one entry per body), so the thumbnail count follows the kit instead of a pinned number. */
+const CAST_BODY_IDS = require('../public/assets/manifest.cast.json').bodies.map((b) => b.id);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // own subfolder: dev/out/cast/ is shared with the runtime agent's screenshots (never wipe theirs)
@@ -92,7 +94,7 @@ async function flow({ h, browser, url }) {
     await h.shot(page, 'menu-demo');
   });
 
-  await step('new game → CAZ Body tab lists Classic + 25 cast bodies by category', async () => {
+  await step('new game → CAZ Body tab lists Classic + every cast body by category', async () => {
     await tap(page.locator('.sh-menu__item', { hasText: 'New Game' }));
     await untilScreen('newGame', 120_000);
     await tap(page.getByRole('button', { name: 'Create your household' }));
@@ -119,7 +121,7 @@ async function flow({ h, browser, url }) {
     h.check('every tile has an accessible name + blurb description', info.labels && info.described);
     await until('thumbnails decoded', () => Array.from(document.querySelectorAll('.sh-bodies img')).every((i) => i.complete), undefined, 240_000);
     const thumbs = await G(() => ({ imgs: Array.from(document.querySelectorAll('.sh-bodies img')).filter((i) => i.naturalWidth > 0).length, ph: document.querySelectorAll('.sh-body__ph').length }));
-    h.check('all 25 thumbnails load (no placeholders)', thumbs.imgs === 25 && thumbs.ph === 0, thumbs);
+    h.check(`all ${CAST_BODY_IDS.length} thumbnails load (no placeholders)`, thumbs.imgs === CAST_BODY_IDS.length && thumbs.ph === 0, thumbs);
     await h.shot(page, 'caz-body-picker');
   }, { needs: ['boot → menu (demo household)'] });
 
@@ -155,7 +157,7 @@ async function flow({ h, browser, url }) {
     await page.keyboard.press('Space');
     c = await cur();
     h.check('Space on a selected tile keeps it', c.body === 'walker', c);
-  }, { needs: ['new game → CAZ Body tab lists Classic + 25 cast bodies by category'] });
+  }, { needs: ['new game → CAZ Body tab lists Classic + every cast body by category'] });
 
   await step('pick 3 different cast bodies (one per category); style options greyed', async () => {
     while ((await G(() => window.__afterlife.game.caz.members.length)) < 3) {
@@ -211,7 +213,7 @@ async function flow({ h, browser, url }) {
     await tap(page.locator('.sh-editor__tabs [role="tab"]', { hasText: 'Identity' }));
     await page.waitForTimeout(800);
     await h.shot(page, 'caz-identity-cast');
-  }, { needs: ['new game → CAZ Body tab lists Classic + 25 cast bodies by category'] });
+  }, { needs: ['new game → CAZ Body tab lists Classic + every cast body by category'] });
 
   await step('enter game: bodies reach the sim, HUD portraits use thumbnails', async () => {
     await tap(page.locator('.sh-editor__start'));

@@ -1,6 +1,7 @@
 /**
- * CAST BODIES — 25 hand-designed "advanced" zombie bodies imported from the owner's Zombie Smash 2 art pipeline
- * (source: github.com/rblake2320/zombie-smash-2 @ 9c79c4c, assets/models/<sourceId>_rigged.glb).
+ * CAST BODIES — 26 hand-designed "advanced" zombie bodies: 25 imported from the owner's Zombie Smash 2 art pipeline
+ * (source: github.com/rblake2320/zombie-smash-2 @ 9c79c4c, assets/models/<sourceId>_rigged.glb), plus the boss
+ * Crimson, the owner's own rigged Meshy model (tools/blender/cast/CRIMSON_PROVENANCE.md).
  *
  * A cast body replaces the procedural (style-driven) zombie mesh with a single sculpted, textured, skinned mesh.
  * It is OPTIONAL per zombie: `ZombieAppearance.body` undefined or 'classic' = the procedural rig (unchanged behaviour).
@@ -40,10 +41,21 @@ export interface CastBodyDef {
 
 export const CAST_BODY_IDS = [
   'walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield',
-  'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger',
+  'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'crimson', 'civilian', 'business', 'gamer', 'jogger',
   'pizza', 'streamer', 'tourist',
 ] as const;
-/** One of the 25 bodies of the cast kit (CAST_BODY_IDS): what townies, the randomiser and the demo draw from. */
+/**
+ * The bodies dealt out at random (townies, the randomiser, the demo household), in a FROZEN order. Seeded worlds pick
+ * from this list by index, so adding a body here would change every generated household and break home-only
+ * determinism (acceptance test AC-1). New cast bodies (Crimson onward) are chosen by players, not dealt; extend this
+ * list only as a deliberate content-version change with a migration.
+ */
+export const DEALT_BODY_IDS = [
+  'walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield',
+  'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger',
+  'pizza', 'streamer', 'tourist',
+] as const satisfies readonly (typeof CAST_BODY_IDS)[number][];
+/** One of the 26 bodies of the cast kit (CAST_BODY_IDS); townies and the randomiser draw from DEALT_BODY_IDS. */
 export type CastKitBodyId = (typeof CAST_BODY_IDS)[number];
 /** Any sculpted body a zombie may wear: the cast kit plus the premium bodies. */
 export type CastBodyId = CastKitBodyId | PremiumBodyId;
@@ -70,6 +82,7 @@ export const CAST_BODIES: readonly CastBodyDef[] = [
   { id: 'ringmaster', sourceId: 'boss_ringmaster', name: 'Ringmaster', category: 'boss', height: 1.98, blurb: 'Runs the household like a three-ring circus.' },
   { id: 'fortune', sourceId: 'boss_fortune', name: 'Fortune Teller', category: 'boss', height: 1.84, blurb: 'Predicted all of this. Did nothing.' },
   { id: 'mascot', sourceId: 'boss_mascot', name: 'Mascot', category: 'boss', height: 1.96, blurb: 'Still in the bear suit. Still smiling.' },
+  { id: 'crimson', sourceId: 'crimson', name: 'Crimson', category: 'boss', height: 2.06, blurb: 'Wears the suit to every funeral. Usually caused it.' },
   { id: 'civilian', sourceId: 'civilian', name: 'Freshly Turned', category: 'turned', height: 1.74, blurb: 'Turned last Tuesday. Still adjusting.' },
   { id: 'business', sourceId: 'civ_business', name: 'Middle Manager', category: 'turned', height: 1.76, blurb: 'Still checks email out of habit.' },
   { id: 'gamer', sourceId: 'civ_gamer', name: 'Gamer', category: 'turned', height: 1.72, blurb: 'One more round. Forever.' },

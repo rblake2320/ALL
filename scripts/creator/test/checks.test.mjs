@@ -104,3 +104,49 @@ test('pack or repository drift is classified independently with no overall pack-
   assert.equal(receipt.artifactVerification.outcome, 'Blocked');
   assert.equal(receipt.publicationReady, false);
 });
+
+// Security review 2026-12-16, item 3: Windows TEMP/TMP are often 8.3 short forms (C:\Users\ALEXAN~1\...), which
+// match neither the long home root nor the repository root, and verify-local prints absolute temp log paths even on
+// passing runs. Receipts are committed publicly, so every Windows user-profile path and every temp root is scrubbed.
+test('Windows user-profile paths are redacted in every spelling, including 8.3 short names', () => {
+  const tail = '\\AppData\\Local\\Temp\\verify-local-x1\\unit.log';
+  const spellings = ['C:\\Users\\ALEXAN~1', 'c:\\users\\alexan~1', 'D:\\Users\\Alexandra Q. Private', 'C:/Users/ALEXAN~1'];
+  for (const profile of spellings) {
+    const p = profile + (profile.includes('/') ? tail.replaceAll('\\', '/') : tail);
+    const text = `[verify:local] unit: PASS (${p})\n${JSON.stringify(p)}\n${encodeURI(p)}\n${encodeURIComponent(p)}\n`;
+    const out = pathRedactor([]).redact(text);
+    const user = profile.split(/[\\/]/).pop();
+    assert.ok(!out.toLowerCase().includes(user.toLowerCase()), `user segment leaked: ${out}`);
+    assert.ok(!out.toLowerCase().includes(encodeURIComponent(user).toLowerCase()), `encoded user segment leaked: ${out}`);
+    assert.ok(out.includes('[home]') && out.includes('unit.log') && out.includes('[verify:local] unit: PASS'), out);
+  }
+  // A configured root at the same position still wins (longest match), and unrelated text is untouched.
+  assert.equal(pathRedactor([{ path: 'C:\\Users\\ALEXAN~1\\src\\ALL', label: 'repo' }]).redact('C:\\Users\\ALEXAN~1\\src\\ALL\\x.ts and C:\\Program Files\\node'), '[repo]\\x.ts and C:\\Program Files\\node');
+  // Streaming: the profile rule holds across every chunk boundary.
+  const bytes = Buffer.from('ok C:\\Users\\ALEXAN~1\\AppData\\Local\\Temp\\a.log done');
+  for (let split = 0; split <= bytes.length; split++) {
+    let output = ''; const scrub = pathScrubber([], s => { output += s; });
+    scrub.write(bytes.subarray(0, split)); scrub.write(bytes.subarray(split)); scrub.end();
+    assert.equal(output, 'ok [home]\\AppData\\Local\\Temp\\a.log done', `split ${split}`);
+  }
+});
+
+test('repository child output scrubs its temp directory, by the path it was given and by its real path', async () => {
+  const base = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'creator-temp-scrub-'));
+  const physical = path.join(base, 'PRIVATEUSER-long-form'); fs.mkdirSync(physical);
+  const alias = path.join(base, 'PRIVA~1'); fs.symlinkSync(physical, alias, 'junction');
+  const file = path.join(base, 'child.txt'), fd = fs.openSync(file, 'wx');
+  const saved = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };
+  for (const k of Object.keys(saved)) process.env[k] = alias;
+  let result;
+  try {
+    result = await runRepositoryCommand(['-e', 'const os=require("os"),fs=require("fs");const t=os.tmpdir();console.log(t);console.log(fs.realpathSync.native(t)+"/verify-local/unit.log");console.error(JSON.stringify(process.env.TEMP||process.env.TMPDIR));'], fd, 10000);
+  } finally {
+    fs.closeSync(fd);
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+  const output = fs.readFileSync(file, 'utf8');
+  assert.equal(result.code, 0, output);
+  assert.ok(!output.includes('PRIVATEUSER') && !output.includes('PRIVA~1'), `temp root leaked: ${output}`);
+  assert.ok(output.includes('[temp]') && output.includes('/verify-local/unit.log'), output);
+});

@@ -110,8 +110,11 @@ load the contributor pack. The v2 receipt separates `repositoryChecks` from
 pack-admission verdict. Contributor-pack CI remains W-084. Commands and receipt
 paths are relative; child processes receive an allowlisted environment without
 provider credentials, `NODE_OPTIONS`, `NODE_PATH` or Node's inherited test context.
-Repository, home and workspace roots are automatically replaced with `[repo]`,
-`[home]` and `[workspace]` before either output stream reaches a step log. Relative
+Repository, home, workspace and temporary-directory roots (TEMP, TMP, TMPDIR and the
+system temp folder, each also by its real path) are automatically replaced with `[repo]`,
+`[home]`, `[workspace]` and `[temp]` before either output stream reaches a step log, and
+any Windows user-profile path (`C:\Users\<name>`, including 8.3 short names such as
+`C:\Users\ALEXAN~1`, in any case, slash or JSON/URI spelling) becomes `[home]`. Relative
 filenames, diagnostics and failure codes remain available; review other log
 content before sharing it. MCP filesystem errors report the stable error code
 without the host path, and the server remains usable after a refused operation.

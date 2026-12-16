@@ -68,7 +68,7 @@ Every limit lives in the server. The page is never trusted.
 | Where you can walk | The street, verge to verge | `src/shared/townNet/street.ts` |
 | Message size | 640 bytes | `src/shared/townNet/protocol.ts` |
 | Messages per connection | 90 a second | `server/townServer.ts` |
-| Connections per address | 4 | `server/townServer.ts` |
+| Connections per address | 4 (an IPv6 address counts by its /64, the block one home or machine usually owns; an IPv4-mapped address counts as the IPv4 it carries) | `server/townServer.ts` `addressKey` |
 | Players per room, rooms | 24, 4 | `room.ts`, `townServer.ts` |
 | Silent connection | Dropped after 30 seconds (5 seconds before saying hello) | `server/townServer.ts` |
 | Which web sites may connect | Only those listed in `TOWN_ORIGINS` | `server/main.ts` |

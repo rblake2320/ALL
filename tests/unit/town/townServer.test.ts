@@ -4,11 +4,16 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import type { Socket } from 'node:net';
+import { connect as tcpConnect, createServer as createTcpServer, type AddressInfo, type Socket } from 'node:net';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { build } from 'esbuild';
 import { defaultAppearance } from '../../../src/shared/appearance';
 import { lookOf, MAX_CLIENT_MESSAGE_BYTES, parseServerMessage, type ServerMsg, type SnapMsg, type WelcomeMsg } from '../../../src/shared/townNet/protocol';
 import { ROOM_CAPACITY, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
-import { clientAddress, startTownServer, type TownServer, type TownServerOptions } from '../../../server/townServer';
+import { addressKey, clientAddress, startTownServer, type TownServer, type TownServerOptions } from '../../../server/townServer';
 
 const LOOK = lookOf(defaultAppearance());
 const HELLO = JSON.stringify({ t: 'hello', v: 1, name: 0, look: LOOK });
@@ -336,5 +341,153 @@ describe('limits the server enforces itself', () => {
     server = null;
     expect((await c.next('bye')).reason).toBe('shutdown');
     await expect(fetch(`http://127.0.0.1:${s.port}/healthz`)).rejects.toThrow();
+  });
+});
+
+/** A raw upgrade request, as a browser (or anyone with a TCP socket) would send it. */
+function upgradeRequest(origin: string): string {
+  return `GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nOrigin: ${origin}\r\n\r\n`;
+}
+
+/** Send an upgrade request on a raw socket and resolve with the status line of the answer. */
+function rawUpgrade(port: number, origin: string, allowHalfOpen = false): Promise<{ socket: Socket; status: string }> {
+  return new Promise((resolve, reject) => {
+    const socket = tcpConnect({ port, host: '127.0.0.1', allowHalfOpen }, () => socket.write(upgradeRequest(origin)));
+    socket.once('data', (d) => resolve({ socket, status: d.toString().split('\r\n')[0] }));
+    socket.once('error', reject);
+  });
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const probe = createTcpServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as AddressInfo;
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+describe('refused upgrades', () => {
+  const children: ChildProcess[] = [];
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const c of children.splice(0)) c.kill('SIGKILL');
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  /** The real server as hosts run it: server/main.ts bundled the way scripts/build-town-server.mjs does, in its own process. */
+  async function realProcess(env: Record<string, string>): Promise<{ port: number; child: ChildProcess; exited: Promise<string> }> {
+    const dir = mkdtempSync(path.join(tmpdir(), 'town-server-'));
+    dirs.push(dir);
+    const outfile = path.join(dir, 'town-server.mjs');
+    await build({
+      entryPoints: [path.resolve(__dirname, '../../../server/main.ts')],
+      outfile, bundle: true, platform: 'node', format: 'esm', target: 'node22', logLevel: 'silent',
+      banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+      external: ['bufferutil', 'utf-8-validate'],
+    });
+    const port = await freePort();
+    const child = spawn(process.execPath, [outfile], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    children.push(child);
+    let output = '';
+    child.stdout!.on('data', (d) => (output += d));
+    child.stderr!.on('data', (d) => (output += d));
+    const exited = new Promise<string>((res) => child.on('exit', (code) => res(`server process exited with code ${code}:\n${output}`)));
+    await new Promise<void>((res, rej) => {
+      child.stdout!.on('data', () => output.includes('listening') && res());
+      void exited.then(rej);
+    });
+    return { port, child, exited };
+  }
+
+  /** The server must still answer after a refused client reset its connection; if it died, fail with its own output. */
+  async function stillUp(port: number, exited: Promise<string>): Promise<unknown> {
+    try {
+      return await (await fetch(`http://127.0.0.1:${port}/healthz`)).json();
+    } catch (e) {
+      const gone = new Promise<string>((res) => setTimeout(() => res(`health check failed (${String(e)}) and the process did not exit`), 2000));
+      throw new Error(await Promise.race([exited, gone]));
+    }
+  }
+
+  it('a client that resets the connection after a 403 cannot crash the server', async () => {
+    const { port, exited } = await realProcess({ TOWN_ORIGINS: 'http://good.example' });
+    for (let i = 0; i < 3; i++) {
+      const { socket, status } = await rawUpgrade(port, 'http://evil.example');
+      expect(status).toBe('HTTP/1.1 403 Forbidden');
+      socket.resetAndDestroy();
+      expect(await stillUp(port, exited)).toEqual({ ok: true, v: 1, players: 0, rooms: 0 });
+    }
+  });
+
+  it('a client that resets the connection after a 429 cannot crash the server', async () => {
+    const { port, exited } = await realProcess({ TOWN_ORIGINS: 'http://good.example' });
+    const held: WebSocket[] = [];
+    for (let i = 0; i < 4; i++) {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { origin: 'http://good.example' } });
+      sockets.push(ws);
+      held.push(ws);
+      await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
+    }
+    for (let i = 0; i < 3; i++) {
+      const { socket, status } = await rawUpgrade(port, 'http://good.example');
+      expect(status).toBe('HTTP/1.1 429 Too Many Requests');
+      socket.resetAndDestroy();
+      expect(await stillUp(port, exited)).toEqual({ ok: true, v: 1, players: 0, rooms: 0 });
+    }
+    for (const ws of held) ws.terminate();
+  });
+
+  it('a refused client that keeps its side open is closed by the server, so it cannot hold a socket', async () => {
+    const s = await boot({ allowedOrigins: ['https://play.example'], maxPerAddress: 1 });
+    await connect(s, { origin: 'https://play.example' });
+    const refused = [await rawUpgrade(s.port, 'https://evil.example', true), await rawUpgrade(s.port, 'https://play.example', true)];
+    expect(refused.map((r) => r.status)).toEqual(['HTTP/1.1 403 Forbidden', 'HTTP/1.1 429 Too Many Requests']);
+    // The refused clients never close their side. The http server waits for every socket it accepted before it
+    // reports closed, so close() finishing proves the server let go of both.
+    for (const ws of sockets.splice(0)) ws.terminate();
+    const closed = s.close().then(() => 'closed');
+    server = null;
+    const held = new Promise((res) => setTimeout(() => res('refused sockets still held open by the server after 2 s'), 2000));
+    try {
+      expect(await Promise.race([closed, held])).toBe('closed');
+    } finally {
+      for (const r of refused) r.socket.destroy();
+    }
+  });
+});
+
+describe('connections are counted per household, not per exact address', () => {
+  it('one IPv6 /64 is one address: a host cannot fill the town by rotating addresses inside it', async () => {
+    const s = await boot({ maxPerAddress: 2, trustProxy: true });
+    await connect(s, { 'x-forwarded-for': '2001:db8:1:2::1' });
+    await connect(s, { 'x-forwarded-for': '2001:db8:1:2:aaaa:bbbb:cccc:dddd' });
+    await expect(connect(s, { 'x-forwarded-for': '2001:db8:1:2::3' })).rejects.toThrow('HTTP 429');
+    await expect(connect(s, { 'x-forwarded-for': '2001:DB8:1:2:0:0:0:ffff' })).rejects.toThrow('HTTP 429');
+    // the next /64 is another household
+    await expect(connect(s, { 'x-forwarded-for': '2001:db8:1:3::1' })).resolves.toBeTruthy();
+  });
+
+  it('an IPv4 address written as IPv4-mapped IPv6 is the same address', async () => {
+    const s = await boot({ maxPerAddress: 1, trustProxy: true });
+    await connect(s, { 'x-forwarded-for': '203.0.113.7' });
+    await expect(connect(s, { 'x-forwarded-for': '::ffff:203.0.113.7' })).rejects.toThrow('HTTP 429');
+    await expect(connect(s, { 'x-forwarded-for': '::ffff:cb00:7107' })).rejects.toThrow('HTTP 429');
+    await expect(connect(s, { 'x-forwarded-for': '::ffff:203.0.113.8' })).resolves.toBeTruthy();
+  });
+
+  it('addressKey: IPv4 as is, IPv4-mapped to IPv4, IPv6 to its /64, anything else unchanged', () => {
+    expect(addressKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(addressKey('::ffff:127.0.0.1')).toBe('127.0.0.1');
+    expect(addressKey('::FFFF:7f00:1')).toBe('127.0.0.1');
+    expect(addressKey('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64');
+    expect(addressKey('2001:0db8:0001:0002:ffff:ffff:ffff:ffff')).toBe('2001:db8:1:2::/64');
+    expect(addressKey('2001:db8::')).toBe('2001:db8:0:0::/64');
+    expect(addressKey('::1')).toBe('0:0:0:0::/64');
+    expect(addressKey('::')).toBe('0:0:0:0::/64');
+    expect(addressKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    expect(addressKey('64:ff9b::203.0.113.7')).toBe('64:ff9b:0:0::/64');
+    // not an address (a malformed forwarded value is replaced by the direct address before this; kept as is)
+    for (const odd of ['unknown', 'abc', ':::1', '1.2.3']) expect(addressKey(odd)).toBe(odd);
   });
 });

@@ -89,6 +89,61 @@ export function clientAddress(req: Pick<IncomingMessage, 'headers' | 'socket'>, 
   return last && /^[0-9a-fA-F:.]{2,45}$/.test(last) ? last : direct;
 }
 
+const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const HEX16 = /^[0-9a-fA-F]{1,4}$/;
+
+function v4Octets(s: string): number[] | null {
+  const m = V4.exec(s);
+  if (!m) return null;
+  const o = m.slice(1).map(Number);
+  return o.every((n) => n <= 255) ? o : null;
+}
+
+/** The eight 16-bit groups of an IPv6 address (zone id dropped, embedded IPv4 tail allowed), or null. */
+function v6Groups(input: string): number[] | null {
+  let s = input;
+  const zone = s.indexOf('%');
+  if (zone >= 0) s = s.slice(0, zone);
+  const lastColon = s.lastIndexOf(':');
+  if (lastColon < 0) return null;
+  const tail = s.slice(lastColon + 1);
+  if (tail.includes('.')) {
+    const o = v4Octets(tail);
+    if (!o) return null;
+    s = `${s.slice(0, lastColon + 1)}${((o[0] << 8) | o[1]).toString(16)}:${((o[2] << 8) | o[3]).toString(16)}`;
+  }
+  const halves = s.split('::');
+  if (halves.length > 2) return null;
+  const part = (h: string): string[] | null => {
+    if (h === '') return [];
+    const g = h.split(':');
+    return g.every((x) => HEX16.test(x)) ? g : null;
+  };
+  const head = part(halves[0]);
+  const rest = halves.length === 2 ? part(halves[1]) : [];
+  if (!head || !rest) return null;
+  const given = head.length + rest.length;
+  if (halves.length === 2 ? given > 7 : given !== 8) return null;
+  const groups = [...head, ...Array<string>(8 - given).fill('0'), ...rest];
+  return groups.map((g) => parseInt(g, 16));
+}
+
+/**
+ * The key a connection is counted under for the per-address limit. One household or machine usually owns a whole
+ * IPv6 /64 and can send from any address inside it, so IPv6 is counted by its /64; an IPv4-mapped IPv6 address
+ * (::ffff:a.b.c.d) is the IPv4 address it carries; IPv4 is counted as is. Anything that is not an address is
+ * returned unchanged.
+ */
+export function addressKey(address: string): string {
+  if (v4Octets(address)) return address;
+  const g = address.includes(':') ? v6Groups(address) : null;
+  if (!g) return address;
+  if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
+    return [g[6] >> 8, g[6] & 0xff, g[7] >> 8, g[7] & 0xff].join('.');
+  }
+  return `${g.slice(0, 4).map((n) => n.toString(16)).join(':')}::/64`;
+}
+
 /** A snapshot is skipped for a browser this far behind; twice this and the connection is dropped. */
 const BACKLOG_SKIP_BYTES = 64 * 1024;
 
@@ -193,14 +248,22 @@ export async function startTownServer(opts: TownServerOptions = {}): Promise<Tow
     queueInput(c.room, c.playerId, msg);
   };
 
+  // a client that resets its connection while the http server still owns the socket must never reach the process
+  http.on('clientError', (_err, socket) => socket.destroy());
   http.on('upgrade', (req: IncomingMessage, socket, head) => {
+    // Node takes the http server's own error listener off a socket before 'upgrade'. Without this one, a client
+    // that resets the connection after a refusal raises an unhandled 'error' and the whole server process exits.
+    socket.on('error', () => socket.destroy());
     const refuse = (status: string, why: string): void => {
       reject(why);
-      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+      // the http server allows half-open sockets: end() alone would let a client that never closes hold this one
+      // (and a file descriptor) for ever, outside the per-address count. Close it fully once the answer is out.
+      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`, () => socket.destroy());
+      setTimeout(() => socket.destroy(), 2000).unref();
     };
     const origin = req.headers.origin;
     if (allowed.size > 0 && (typeof origin !== 'string' || !allowed.has(origin))) return refuse('403 Forbidden', 'origin');
-    const address = clientAddress(req, opts.trustProxy === true);
+    const address = addressKey(clientAddress(req, opts.trustProxy === true));
     if ((perAddress.get(address) ?? 0) >= maxPerAddress) return refuse('429 Too Many Requests', 'perAddress');
     wss.handleUpgrade(req, socket, head, (ws) => {
       const t = now();

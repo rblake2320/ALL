@@ -19,7 +19,7 @@ Afterlife Lease: a 3D zombie life sim (TypeScript, Three.js, Preact; Electron fo
 - 2026-12-16 — the play link https://rblake2320.github.io/ALL/ answers HTTP 200 (loaded, not played).
 
 ## Next action
-Merge #6 (six zombie presets; all CI green, no conflict) and #19 (town server security fixes, once its browser job passes), then this file's PR. Decide the save-format change for the import autosave finding (Waiting on Ron). Source: GitHub PR list, 2026-12-16.
+Merge #6 (six zombie presets; all CI green, no conflict) and #19 (town server security fixes, once its browser job passes), then this file's PR. Decide the save-format change from the security review (Waiting on Ron). Source: GitHub PR list, 2026-12-16.
 
 ## Done test
 Repo's own: `npm test`, `npm run typecheck`, `node scripts/verify-features.mjs --check` (feature ledger hash chain) and `npm run e2e` all pass on the merge head (AGENTS.md, Commands). Proposed: the GitHub Pages play link loads the merged build.

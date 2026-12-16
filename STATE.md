@@ -10,29 +10,29 @@ Afterlife Lease: a 3D zombie life sim (TypeScript, Three.js, Preact; Electron fo
 
 ## Canonical path
 - Repo: https://github.com/rblake2320/ALL (public), default branch `main`. Play link (README): https://rblake2320.github.io/ALL/
-- Where current work lives: `main` (last merge 81e303e, 2026-11-19, PR #3 shared town). Newer pushes are PR branches (#9 head 98db87f, pushed 2026-12-12).
+- Where current work lives: `main`. On 2026-12-16 PRs #14, #17, #16, #6 and #19 merged (and this file's PR). Open work is on PR branches (see Open work snapshot).
 - Local path on Ron's machines: not visible from GitHub (unknown).
 
 ## Last verified result
-- 2026-11-19 — repo says the hosted-runner CI was fixed (commit a0759cd) and the shared-town test passed in two real browsers (CHANGELOG, commit 6accbda). Not checked against CI runs here (API not available for this repo in this session).
-- No CI-run evidence read. Looked at: git log, CHANGELOG, WORKBOARD.
+- 2026-12-16 — Done test re-run on `main` 2228337 by an agent that did not build it, in a fresh checkout after `npm ci` (Linux, Node 22.23.5, npm 10.9.9; 02:06–02:34 UTC): `npm run typecheck` exit 0; `npx vitest run` 425 files passed, 4 skipped; 8007 tests passed, 45 skipped; `node scripts/verify-features.mjs --check` Ledger OK, registry OK (160 features); `npm run e2e` E2E PASSED (130 steps ok, 0 failed, 450 s).
+- 2026-12-14 — GitHub Actions CI on `main` 2228337 (run 49385150012): Build and test on ubuntu-latest and windows-latest, and Browser e2e smoke, all success.
+- 2026-12-16 — the play link https://rblake2320.github.io/ALL/ answers HTTP 200 (loaded, not played).
 
 ## Next action
-Review the open PR stack: #6 (six playable zombie presets, non-draft, 2026-11-19), drafts #7 (premium zombie preview), #8 (CI fails on fallback furniture boxes), #9 (low-quality contact shadows, 2026-12-12). Source: GitHub PR search.
+Owner's draft #15 (Style tab: CI green, a review found no important issues) is the only open PR. Then the decision from the security review (Waiting on Ron). Source: GitHub PR list, 2026-12-16.
 
 ## Done test
 Repo's own: `npm test`, `npm run typecheck`, `node scripts/verify-features.mjs --check` (feature ledger hash chain) and `npm run e2e` all pass on the merge head (AGENTS.md, Commands). Proposed: the GitHub Pages play link loads the merged build.
 
 ## Waiting on Ron
-- Merge or close PR #6 (non-draft since 2026-11-19) — unblocks the zombie preset work and the drafts stacked after it — https://github.com/rblake2320/ALL/pull/6 — since 2026-11-19 (inferred)
+- One decision from the 2026-12-16 security review: a fix that adds an optional field to imported saves (older saves unchanged). Details were given to the owner privately and stay out of this public file until the fix ships.
 - Choose the Windows code-signing route (Azure Trusted Signing vs OV/EV cert) and buy it — unblocks a signed installer — docs/WORKBOARD.md W-036 "needs owner decision/purchase" — since before 2026-11-19 (explicit)
 - Get counsel's reading of the Meshy/Tripo terms for the five premium bodies and the jukebox model — docs/IP_NOTES.md §1 "Open before any public release" — since 2026-11-19 (explicit). Note the repo is already public.
 - Decide on optional Sketchfab CC BY zombies — WORKBOARD W-082 "Owner decision" (explicit)
-- Doc conflict to settle: docs/PRODUCTION_READINESS.md row "Patent check before anything is public: Open" vs docs/community/README.md G1 "Closed by the owner, 2026-11-19".
 
 ## Open work snapshot
-- Open PRs: 4 (#6 ready, #7 #8 #9 draft) · Open issues: 1 (#5 dev-dependency advisories)
-- Last push: 2026-12-12 (PR #9 branch)
+- Open PRs (2026-12-16): #15 Style tab (owner's draft, CI green). Open issues: 1 (#5: the Vitest part is fixed by #16; the electron-builder part stays open until electron-builder 27 is stable).
+- Last push: 2026-12-16.
 
 ## Standing order for agents
 > Before asking, test the question: does the answer change whether the project completes? If no, decide, record the decision and reason in the repo, and continue. Stop only for: deleting something vital, spending money, signing or filing, publishing unfiled IP, or a credential only Ron holds. Batch those into one list at the end, never mid-task.

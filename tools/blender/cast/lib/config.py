@@ -36,6 +36,10 @@ CAST_BONES = ['root', 'pelvis', 'spine', 'chest', 'neck', 'head',
               'shoulder_R', 'upperarm_R', 'forearm_R', 'hand_R', 'prop_R',
               'thigh_L', 'shin_L', 'foot_L', 'thigh_R', 'shin_R', 'foot_R']
 
+#: Bodies in the cast kit (src/shared/cast.ts CAST_BODY_IDS). A guard against a body silently going missing; adding a
+#: body is changing this number on purpose (25 Zombie Smash 2 bodies + Crimson, the owner's 2026-12-13 boss).
+CAST_KIT_SIZE = 26
+
 SIT_CLIPS = ('sit', 'sitEat', 'sitTalk', 'sitTV', 'sitComputer', 'sitRead', 'sitChess')
 
 
@@ -51,6 +55,6 @@ def parse_cast_bodies() -> list[dict]:
                            r"\s*height:\s*([0-9.]+)", src):
         bodies.append({'id': row.group(1), 'sourceId': row.group(2), 'name': row.group(3),
                        'category': row.group(4), 'height': float(row.group(5))})
-    if [b['id'] for b in bodies] != ids or len(ids) != 25:
+    if [b['id'] for b in bodies] != ids or len(ids) != CAST_KIT_SIZE:
         raise SystemExit(f'CAST_BODIES rows ({[b["id"] for b in bodies]}) do not match CAST_BODY_IDS ({ids})')
     return bodies

@@ -1,6 +1,45 @@
 /** Pure Create-a-Zombie helpers: trait picking rules, voice seeds, household summaries. */
 import type { TraitInfo } from './data';
 import { TRAITS_REQUIRED } from './data';
+import type { ZombieAppearance } from '../../shared/appearance';
+import { isPremiumBodyId, type PremiumBodyId } from '../../shared/premiumBodies';
+
+/**
+ * The look the Create-a-Zombie turntable draws: the member's own, or the same zombie with the premium body being
+ * previewed. A preview exists only here: it is never written to the household, so it cannot be started, saved or
+ * validated (the ownership rule in src/game/premiumAccess.ts is untouched). Anything that is not a premium body id
+ * gives the member's own look back, the same object.
+ */
+export function stageAppearance(app: ZombieAppearance, tryOn: unknown): ZombieAppearance {
+  return isPremiumBodyId(tryOn) ? ({ ...app, body: tryOn } as ZombieAppearance) : app;
+}
+
+/**
+ * The preview to keep after the editor changed: none once the player left the Body tab, switched to another
+ * member, or the household gained or lost a member (removing the active member leaves the index where it was but
+ * puts another zombie there, so the index alone cannot tell), and none for an id that is not a premium body.
+ * The two counts are optional so older callers keep their meaning; a count that is given must match.
+ */
+export function keptTryOn(tryOn: unknown, tab: string, member: number, startedOn: number, count?: number, startedCount?: number): PremiumBodyId | null {
+  if (count !== undefined || startedCount !== undefined) {
+    if (!Number.isInteger(count) || (count as number) < 1 || count !== startedCount) return null;
+  }
+  return isPremiumBodyId(tryOn) && tab === 'body' && member === startedOn ? tryOn : null;
+}
+
+/** What pressing a body tile does (CazBodyPicker). */
+export type BodyPress = { kind: 'preview'; body: string | null } | { kind: 'choose'; body: string } | { kind: 'endPreview' } | null;
+
+/**
+ * Pressing a locked body previews it (or ends its own preview); pressing a free body chooses it; pressing the body
+ * already chosen does nothing, except that it ends a preview that is showing, because the player has just said
+ * which zombie they want to see.
+ */
+export function bodyPress(id: string, value: string, locked: boolean, previewing: boolean, previewShowing: boolean): BodyPress {
+  if (locked) return { kind: 'preview', body: previewing ? null : id };
+  if (id !== value) return { kind: 'choose', body: id };
+  return previewShowing ? { kind: 'endPreview' } : null;
+}
 
 export type TraitBlock = { kind: 'conflict'; withId: string } | { kind: 'full' } | null;
 

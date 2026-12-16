@@ -35,7 +35,7 @@ change back.
 |---|---|---|---|
 | **Players** | Suggest ideas, report bugs, play drops and say what felt wrong | No | In-game reports work **on the device** (F8 → `.alreport` file). Sending them anywhere waits for privacy review ([§5](#5-gates-for-opening-the-project)). |
 | **Developers + their AI agents** | Fix bugs, build work items from the [workboard](../WORKBOARD.md) | Yes | Yes for the team: [GETTING_STARTED.md](GETTING_STARTED.md), [AGENTS.md](../../AGENTS.md), [STARTER_TASKS.md](STARTER_TASKS.md) |
-| **Artists** | Houses, furniture, zombies, pets, vehicles, animations | No (Blender or similar) | Rules are written ([ASSETS.md](ASSETS.md)). **House-brand skins** install today through the [Creator Kit](../contributors/CREATOR_KIT.md); 3D models go through art review into the repo. Asset Bank intake is W-040, **not built yet**. |
+| **Artists** | Houses, furniture, zombies, pets, vehicles, animations | No (Blender or similar) | Rules are written ([ASSETS.md](ASSETS.md)). **Characters** (zombies, townies, bosses) from any rigged humanoid: [ADD_A_CHARACTER.md](ADD_A_CHARACTER.md). **House-brand skins** install today through the [Creator Kit](../contributors/CREATOR_KIT.md); 3D models go through art review into the repo. Asset Bank intake is W-040, **not built yet**. |
 | **World builders** | Neighbourhoods, quests, activities | No (data + specs) | Specs and proposal forms only ([WORLD_BUILDING.md](WORLD_BUILDING.md)). Installable quest/lot packs need W-084, **not built yet**. |
 
 ## 3. You don't need to code

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Build the 25 Afterlife Lease cast bodies (src/shared/cast.ts) from the owner's Zombie Smash 2 models.
+"""Build the Afterlife Lease cast bodies (src/shared/cast.ts): the 25 from the owner's Zombie Smash 2 models, plus Crimson.
 
     /home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py [--only id[,id]] [--preview]
     /home/user/.venvs/blender/bin/python tools/blender/cast/build_cast.py --out-dir /tmp/castcheck   (reproducibility)

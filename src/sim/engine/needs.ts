@@ -17,6 +17,7 @@ import { guardSystem, recordFault } from './faults';
 import type { Engine } from './types';
 import { clamp, isNum, num } from './util';
 import { homeNeedGainMult, homeSkillGainMult } from './homeBonus';
+import { causePerkMult, causePerkNeedGain } from '../../shared/zombieBuild';
 
 const NEED_SET = new Set<string>(NEED_IDS);
 const SKILL_SET = new Set<string>(SKILL_IDS);
@@ -61,7 +62,9 @@ function multOver(eng: Engine, ids: readonly string[] | undefined, key: string):
 }
 
 export function traitMult(eng: Engine, agent: AgentState, key: string): number {
-  return multOver(eng, agent.traits, key) * multOver(eng, agent.rewardTraits, key);
+  const m = multOver(eng, agent.traits, key) * multOver(eng, agent.rewardTraits, key);
+  // build home perk (docs/CHARACTER_BUILD.md, phase 2); no build → no extra multiply, so old worlds stay byte-identical
+  return agent.build ? m * causePerkMult(agent.build, key) : m;
 }
 
 function gainOver(eng: Engine, ids: readonly string[] | undefined, need: NeedId, positive: boolean): number {
@@ -78,7 +81,8 @@ function gainOver(eng: Engine, ids: readonly string[] | undefined, need: NeedId,
 }
 
 function gainMult(eng: Engine, agent: AgentState, need: NeedId, positive: boolean): number {
-  const base = gainOver(eng, agent.traits, need, positive) * gainOver(eng, agent.rewardTraits, need, positive);
+  let base = gainOver(eng, agent.traits, need, positive) * gainOver(eng, agent.rewardTraits, need, positive);
+  if (positive && agent.build) base *= causePerkNeedGain(agent.build, need);
   // the home's LIFE bonuses (furniture sets, Hearth wards): faster Rest while asleep, more Fun
   return positive && (need === 'energy' || need === 'fun') ? base * homeNeedGainMult(eng.state, need, need === 'energy' && isSleepingRun(eng, agent)) : base;
 }

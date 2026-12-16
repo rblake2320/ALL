@@ -83,9 +83,9 @@ describe('premium body contract', () => {
     }
   });
 
-  it('a premium id is a valid body everywhere a cast id is, and the cast kit list is still exactly the 25', () => {
-    expect(CAST_BODY_IDS).toHaveLength(25);
-    expect(CAST_BODIES).toHaveLength(25);
+  it('a premium id is a valid body everywhere a cast id is, and the cast kit list is exactly the 26 (25 + Crimson)', () => {
+    expect(CAST_BODY_IDS).toHaveLength(26);
+    expect(CAST_BODIES).toHaveLength(26);
     expect(SCULPTED_BODY_IDS).toEqual([...CAST_BODY_IDS, ...PREMIUM_BODY_IDS]);
     for (const id of PREMIUM_BODY_IDS) {
       expect(isCastBodyId(id)).toBe(true);
@@ -121,7 +121,7 @@ describe('premium body contract', () => {
     const groups = castGroups();
     expect(groups[0].category).toBe('premium');
     expect(groups[0].bodies.map((b) => b.id)).toEqual([...PREMIUM_BODY_IDS]);
-    expect(groups.flatMap((g) => g.bodies).length).toBe(30);
+    expect(groups.flatMap((g) => g.bodies).length).toBe(31);
   });
 
   it('a premium body is never dealt at random: not to townies, not by the randomiser', () => {
@@ -433,5 +433,24 @@ describe('per-clip seated thigh lift', () => {
       }
       expect(Math.max(...ys) - Math.min(...ys), `${id} ${ys.map((y) => y.toFixed(3))}`).toBeLessThan(0.03);
     }
+  });
+});
+
+describe('dealt bodies (home-only determinism, AC-1)', () => {
+  it('the randomly dealt list is frozen: the original 25, in order, without bodies added later', async () => {
+    const { DEALT_BODY_IDS, CAST_BODY_IDS: ALL } = await import('../../../src/shared/cast');
+    expect(DEALT_BODY_IDS).toEqual(['walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield', 'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger', 'pizza', 'streamer', 'tourist']);
+    expect((DEALT_BODY_IDS as readonly string[]).includes('crimson')).toBe(false);
+    for (const id of DEALT_BODY_IDS) expect((ALL as readonly string[]).includes(id)).toBe(true);
+  });
+  it('the randomiser never deals a body outside the frozen list (100k keys)', async () => {
+    const { bodyForKey } = await import('../../../src/game/randomZombie');
+    const { DEALT_BODY_IDS } = await import('../../../src/shared/cast');
+    const seen = new Set<string>();
+    for (let k = 0; k < 100_000; k++) {
+      const b = bodyForKey(k * 2654435761);
+      if (b) seen.add(b);
+    }
+    expect([...seen].sort()).toEqual([...DEALT_BODY_IDS].sort());
   });
 });

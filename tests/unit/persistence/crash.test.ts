@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { SaveManagerImpl } from '../../../src/persistence/saveManager';
 import { createMemoryBackend } from '../../../src/persistence/backends/memory';
 import { canonicalJson } from '../../../src/persistence/canonicalJson';
-import { FaultyBackend, makeMeta, makeWorld, silentLogger } from './fixtures';
+import { FaultyBackend, makeMeta, makeWorld, silentLogger, withoutLineage } from './fixtures';
 
 const OLD = makeWorld(1);
 const NEW = makeWorld(2);
@@ -120,7 +120,7 @@ describe('crash during save — old or new, never neither', () => {
         for (const s of imported) {
           const l = await after.load(s.slotId);
           // only an atomicity-violating torn write may leave a damaged (but listed, deletable) import behind
-          if (l.ok) expect(canonicalJson(l.world)).toBe(NEW_C);
+          if (l.ok) expect(canonicalJson(withoutLineage(l.world))).toBe(NEW_C);
           else expect(mode).toBe('torn');
         }
       }

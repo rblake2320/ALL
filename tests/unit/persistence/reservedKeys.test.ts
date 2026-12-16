@@ -14,7 +14,7 @@ import { createProfileStore } from '../../../src/persistence';
 import { canonicalJson } from '../../../src/persistence/canonicalJson';
 import { validateWorld } from '../../../src/persistence/validation';
 import type { WorldState } from '../../../src/sim/types';
-import { makeMeta, makeWorld, silentLogger } from './fixtures';
+import { makeMeta, makeWorld, silentLogger, withoutLineage } from './fixtures';
 
 /** Define an OWN enumerable property (works for '__proto__' too, which plain assignment cannot create). */
 function setKey(o: object, key: string, value: unknown): void {
@@ -70,7 +70,7 @@ describe('reserved keys in a world save', () => {
     expect(exported).not.toBeNull();
     const imported = await m.importFile(exported!.data);
     expect(imported.ok, imported.ok ? '' : imported.error).toBe(true);
-    if (imported.ok) expect(canonicalJson(imported.world)).toBe(canonicalJson(clean(world)));
+    if (imported.ok) expect(canonicalJson(withoutLineage(imported.world))).toBe(canonicalJson(clean(world)));
   });
 });
 

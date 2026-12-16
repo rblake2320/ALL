@@ -82,6 +82,7 @@ import { jobsSchema } from './jobsSchema';
 import { petsSchema } from './petsSchema';
 import { homeServicesSchema } from './homeServicesSchema';
 import { homeBuildSchema } from './homeBuildSchema';
+import { LINEAGE_RE } from '../lineage';
 
 // ───────────────────────────── literal mirrors with exhaustiveness checks ─────────────────────────────
 
@@ -589,6 +590,18 @@ const rngSchema: Check<RngState> = obj<RngState>(
   },
 );
 
+/**
+ * WorldState.lineage (D-090): absent stays absent silently; a malformed value is dropped with a note (never fatal). A
+ * dropped lineage only means the world falls back to its seed slots; it cannot select another world's lineage slots,
+ * because the importer replaces every imported lineage with a fresh one.
+ */
+const lineageSchema: Check<string | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  if (typeof v === 'string' && LINEAGE_RE.test(v)) return v;
+  ctx.report('dropped', 'malformed import lineage removed');
+  return undefined;
+};
+
 export const worldShape = {
   schemaVersion: num({ int: true, min: 1, strict: true }),
   seed: num({ int: true, def: 0 }),
@@ -613,6 +626,7 @@ export const worldShape = {
   pets: petsSchema,
   homeBuild: homeBuildSchema,
   homeServices: homeServicesSchema,
+  lineage: lineageSchema,
 };
 
 /** Fields whose failure makes the whole world unusable (no safe default exists). */

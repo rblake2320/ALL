@@ -58,7 +58,7 @@ see `src/game/autosave.ts formatSaveLabel`), but the shell used to wrap it as `"
 phrase, or (better, localisable) add `lastSavedAt: number | null` (epoch ms) + `lastSaveFailed: boolean`.
 
 ### H2. "New save" vs. the world's manual slot (GAME) — [fyi / please confirm]
-`saveGame(undefined, name)` always writes the world's single manual slot (`save-<seed>` or the loaded slot), so a
+`saveGame(undefined, name)` always writes the world's single manual slot (`save-<seed>`, `save-<seed>-<lineage>` for an imported world (D-090), or the loaded slot), so a
 second "New save" silently overwrote the first. The Save dialog now mints a fresh id for "New save"
 (`newSaveSlotId()` → `save-<base36 time>`, valid per PLATFORM's rule) and passes it explicitly; "Overwrite" passes the
 row's id; F5 quick-save keeps the default slot. **Request:** confirm UI-supplied slot ids are supported long-term (or

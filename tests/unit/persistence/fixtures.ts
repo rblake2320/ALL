@@ -359,3 +359,13 @@ export function prng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/**
+ * An IMPORTED world minus the lineage the importer stamps on it (D-090, src/persistence/lineage.ts). Fails unless that
+ * lineage is a fresh 16-hex id, so a test comparing the rest of the world still proves the import kept it intact.
+ */
+export function withoutLineage<T>(world: T): T {
+  const { lineage, ...rest } = world as T & { lineage?: unknown };
+  if (typeof lineage !== 'string' || !/^[0-9a-f]{16}$/.test(lineage)) throw new Error(`imported world has no fresh lineage: ${String(lineage)}`);
+  return rest as T;
+}

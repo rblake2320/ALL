@@ -69,7 +69,8 @@ nothing is blocked.
   second `quitToMenu()` within 30 s leaves without saving (never silently loses progress, never traps the player).
   `continueLatest()` may load the `emergency` slot after a crash.
 - **[fyi] Saves.** Per-world slots: autosave `auto-<seed8hex>`, manual `save-<seed8hex>` (or the slot a game was
-  loaded from), crash `emergency`. All ids satisfy PLATFORM's `^[a-z0-9_-]{1,40}$` and avoid Windows device names.
+  loaded from), crash `emergency`. An imported world carries a lineage stamped by the importer (D-090) and uses
+  `auto-<seed8hex>-<lineage>` / `save-<seed8hex>-<lineage>` instead, so it never writes another world's slots. All ids satisfy PLATFORM's `^[a-z0-9_-]{1,40}$` and avoid Windows device names.
   Autosave is idempotent per world signature (`tick` + successful-command count, so paused build edits count).
 
 ## 3. RENDER

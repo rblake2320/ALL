@@ -8,6 +8,7 @@
 import type { LoadResult, ProfileStore, SaveManager, SaveMeta, SaveResult, SaveSlotInfo, StorageBackend } from '../persistence/contracts';
 import type { PreviewStage } from '../render/contracts';
 import type { WorldState } from '../sim/types';
+import { newWorldLineage } from '../persistence/lineage';
 
 export function noopPreviewStage(): PreviewStage {
   return {
@@ -111,10 +112,12 @@ export function createMemorySaveManager(now: () => number = () => Date.now()): S
           return { ok: false as const, error: 'Not an Afterlife Lease save file', code: 'invalid' as const };
         }
         const id = slotId ?? `import-${now().toString(36)}`;
+        // A fresh lineage on every imported world, as the real importer does (persistence/lineage.ts).
+        const world: WorldState = { ...parsed.payload, lineage: newWorldLineage() };
         const meta: SaveMeta = { householdName: String(parsed.name ?? 'Imported'), memberNames: [], day: 1, timeLabel: '', funds: 0, lotValue: 0, thumbnail: null };
-        const res = await mgr.save(id, String(parsed.name ?? 'Imported save'), parsed.payload, meta);
+        const res = await mgr.save(id, String(parsed.name ?? 'Imported save'), world, meta);
         if (!res.ok) return { ok: false as const, error: res.error, code: 'invalid' as const };
-        return { ok: true as const, world: deepCopy(parsed.payload), info: res.info, warnings: [], slotId: id };
+        return { ok: true as const, world: deepCopy(world), info: res.info, warnings: [], slotId: id };
       } catch (e) {
         return { ok: false as const, error: e instanceof Error ? e.message : 'Corrupt file', code: 'corrupt' as const };
       }

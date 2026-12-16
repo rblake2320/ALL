@@ -11,7 +11,8 @@
  *    `stream.active`), broken region records / snapshots are dropped (an unvisited region is regenerated from the
  *    seed, §1.11), and unknown keys are kept (forward compatibility, §1.10);
  *  - snapshots reuse the world's own lot / object checks, so a region snapshot is held to the same standard as the
- *    home lot.
+ *    home lot, and one stricter rule: a snapshot lot whose `floors` do not cover `width × depth` is dropped, not padded
+ *    (`snapshotLot` below), so validation never allocates more than the file holds.
  */
 import { LEVEL_IDS, type HearseTrip, type LevelId, type RegionRecord, type RegionSnapshot, type StartPick, type StreamState, type TownStateV2 } from '../../shared/world';
 import type { LotState, ObjectState } from '../../sim/types';
@@ -57,10 +58,35 @@ const startPickSchema: Check<StartPick> = obj<StartPick>({
 
 const jsonValue: Check<unknown> = (v) => v;
 
+/**
+ * A snapshot lot whose `floors` list does not cover `width × depth` exactly is INVALID (the snapshot is dropped and the
+ * region regenerated from the seed), never padded. The home lot's check repairs a short list by padding it with `null`
+ * up to 512 × 512 tiles; a town holds up to 2,000 snapshots, so reusing that repair here let a file of a few hundred
+ * kilobytes expand to ~524 million slots and exhaust memory (security review 2026-12-16). Checked on the RAW value,
+ * before the lot check runs, so nothing is allocated for a lot that is rejected. Same rule as the engine's thaw check
+ * (`lotUsable` in src/sim/engine/streaming.ts); the engine never writes a snapshot that breaks it.
+ */
+function snapshotLot(lot: Check<LotState>): Check<LotState> {
+  return (v, ctx) => {
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+      const l = v as { width?: unknown; depth?: unknown; floors?: unknown };
+      const want = typeof l.width === 'number' && typeof l.depth === 'number' ? l.width * l.depth : NaN;
+      const have = Array.isArray(l.floors) ? l.floors.length : -1;
+      if (have !== want) {
+        ctx.enter('floors');
+        ctx.fail(have < 0 ? 'floors missing from the snapshot lot' : `floors has ${have} tiles, the snapshot lot needs ${String(want)}`);
+        ctx.leave();
+        return INVALID;
+      }
+    }
+    return lot(v, ctx);
+  };
+}
+
 function snapshotSchema(lot: Check<LotState>, object: Check<ObjectState>): Check<RegionSnapshot> {
   return obj<RegionSnapshot>({
     savedTick: tick,
-    lot: lot as Check<unknown>,
+    lot: snapshotLot(lot) as Check<unknown>,
     objects: rec(object, { def: () => ({}), maxKeys: 50000 }) as Check<unknown>,
     data: rec(jsonValue, { def: () => ({}), maxKeys: TOWN_LIMITS.maxDataKeys }),
   });

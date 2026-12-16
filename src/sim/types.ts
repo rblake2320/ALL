@@ -471,6 +471,14 @@ export interface WorldState {
    * (the homeServices system creates it on init). Only the homeServices system writes it.
    */
   homeServices?: import('../shared/homeServices').HomeServicesState;
+  /**
+   * Import lineage (security review 2026-12-16; src/persistence/lineage.ts): a random id the save IMPORTER stamps on every
+   * imported world, replacing whatever the file carried. The game derives the autosave slot, the default manual slot and
+   * the journal namespace from (seed, lineage), so an imported world never writes another world's slots. OPTIONAL and
+   * additive (D-090): absent for every world made in-game, so their slots and payloads are exactly as before. The sim
+   * never reads or writes it.
+   */
+  lineage?: string;
 }
 
 // ───────────────────────────────────────────── Strays and pets (save format, W-013) ─────────────────────────────────────────────

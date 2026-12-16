@@ -38,7 +38,7 @@ import { JournalWriter, readJournal, type FlushOutcome, type JournalBase, type J
 import { savePayloadSha256 } from '../persistence/saveManager';
 import type { GameEnv } from './env';
 import type { GameSession, JournalSink } from './session';
-import { autosaveSlotFor, withResponsiveTimeout, withTimeout } from './saves';
+import { autosaveSlotFor, isWorldAutosaveSlot, withResponsiveTimeout, withTimeout } from './saves';
 import { describeError } from './diagnostics';
 
 export const JOURNAL_FLUSH_MS = 1000;
@@ -546,7 +546,7 @@ export class JournalFlow {
    */
   async discard(slotId: string): Promise<void> {
     const ns = typeof slotId === 'string' ? slotId.toLowerCase() : '';
-    if (!/^auto-[0-9a-f]{8}$/.test(ns) || this.writer?.ns === ns || this.pending?.writer?.ns === ns) return;
+    if (!isWorldAutosaveSlot(ns) || this.writer?.ns === ns || this.pending?.writer?.ns === ns) return;
     const backend = this.backend();
     if (!backend) return;
     const w = this.makeWriter(backend, ns);

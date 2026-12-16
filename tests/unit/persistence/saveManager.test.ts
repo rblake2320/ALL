@@ -7,7 +7,7 @@ import { decodeMetaRecord } from '../../../src/persistence/slotMeta';
 import type { WorldState } from '../../../src/sim/types';
 import { SAVE_SCHEMA_VERSION } from '../../../src/sim/types';
 import { MIGRATIONS } from '../../../src/persistence/migrations';
-import { makeMeta, makeWorld, silentLogger } from './fixtures';
+import { makeMeta, makeWorld, silentLogger, withoutLineage } from './fixtures';
 
 function manager(over: Partial<SaveManagerOptions> = {}) {
   const backend = over.backend ?? createMemoryBackend();
@@ -337,7 +337,7 @@ describe('SaveManager — export / import', () => {
     expect(imp.ok).toBe(true);
     if (!imp.ok) return;
     expect(imp.slotId).toMatch(/^import-\d{8}-\d{6}$/);
-    expect(canonicalJson(imp.world)).toBe(canonicalJson(makeWorld()));
+    expect(canonicalJson(withoutLineage(imp.world))).toBe(canonicalJson(makeWorld()));
     expect(imp.info.playMinutes).toBe(30);
     const again = await mgr.importFile(ex.data);
     expect(again.ok && again.slotId).not.toBe(imp.slotId);

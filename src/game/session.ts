@@ -77,7 +77,7 @@ export class GameSession {
     this.onError = onError;
     this.loadedFrom = origin.loadedFrom;
     this.playMinutesBase = Number.isFinite(origin.playMinutesBase) && origin.playMinutesBase > 0 ? origin.playMinutesBase : 0;
-    const world = { seed: sim.state?.seed ?? 0 };
+    const world = { seed: sim.state?.seed ?? 0, lineage: sim.state?.lineage };
     this.autosaveSlot = autosaveSlotFor(world);
     this.manualSlot = manualSlotFor(world, origin.loadedFrom);
     this.gameOver = sim.state?.gameOver === true;

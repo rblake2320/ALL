@@ -7,6 +7,7 @@ import {
   buildSaveMeta,
   captureThumbnail,
   isValidSlotId,
+  isWorldAutosaveSlot,
   manualSlotFor,
   sanitizeFilename,
   seedTag,
@@ -29,6 +30,28 @@ describe('slot naming', () => {
       expect(manualSlotFor({ seed: 0xabc }, from)).toBe('save-00000abc');
     }
     for (const id of ['auto-00000abc', 'save-ffffffff', EMERGENCY_SLOT]) expect(isValidSlotId(id)).toBe(true);
+  });
+
+  it('an imported world (lineage) gets its own autosave + manual slots; a malformed lineage falls back to the seed', () => {
+    const w = { seed: 0xabc, lineage: '0123456789abcdef' };
+    expect(autosaveSlotFor(w)).toBe('auto-00000abc-0123456789abcdef');
+    expect(manualSlotFor(w, null)).toBe('save-00000abc-0123456789abcdef');
+    expect(manualSlotFor(w, 'auto-00000abc-0123456789abcdef')).toBe('save-00000abc-0123456789abcdef');
+    expect(manualSlotFor(w, 'my-castle')).toBe('my-castle');
+    const longest = autosaveSlotFor({ seed: 0xffffffff, lineage: 'z'.repeat(20) });
+    expect(longest).toHaveLength(34);
+    for (const id of [autosaveSlotFor(w), manualSlotFor(w, null), longest]) expect(isValidSlotId(id)).toBe(true);
+    for (const lineage of [undefined, '', 'short', 'UPPERCASE1', '../../etc', 'a'.repeat(21), 'abcdefgh-ijk']) {
+      expect(autosaveSlotFor({ seed: 0xabc, lineage })).toBe('auto-00000abc');
+      expect(manualSlotFor({ seed: 0xabc, lineage }, null)).toBe('save-00000abc');
+    }
+  });
+
+  it('isWorldAutosaveSlot: the per-world autosave slots, nothing else', () => {
+    for (const id of ['auto-00000abc', 'auto-00000abc-0123456789abcdef', 'auto-ffffffff-zzzzzzzz']) expect(isWorldAutosaveSlot(id)).toBe(true);
+    for (const id of ['auto-abc', 'auto-00000abc-', 'auto-00000abc-short', 'auto-00000ABC', 'save-00000abc', EMERGENCY_SLOT, 'autosave', 'auto-00000abc-0123456789abcdef-x', 7, null]) {
+      expect(isWorldAutosaveSlot(id)).toBe(false);
+    }
   });
 
   it.each(['', 'a b', '../etc', 'x'.repeat(41), 'nul', 'COM1', 'lpt9', 'é', 7, null])('rejects slot id %j', (id) => {

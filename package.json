@@ -59,7 +59,8 @@
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vite": "7.3.7",
-    "vitest": "3.2.7",
+    "vite-node": "3.2.4",
+    "vitest": "4.1.12",
     "ws": "8.23.0"
   },
   "overrides": {

@@ -119,7 +119,7 @@ These run only on developer and CI machines. None of their code is in the shippe
 | esbuild (via Vite, and used directly to bundle the town server) | 0.28.2 | MIT |
 | ws (WebSocket library; bundled into `dist-server/town-server.mjs`, the optional shared-town server, never into the game) | 8.23.0 | MIT |
 | @types/ws | 8.18.2 | MIT |
-| Vitest | 3.2.7 | MIT |
+| Vitest | 4.1.12 | MIT |
 | electron-builder | 26.18.0 | MIT |
 | @types/three, @types/node | 0.180.0, 22.20.5 | MIT |
 | Playwright (dev drivers / CI e2e only; not a package.json dependency) | 1.63.0 | Apache-2.0 |

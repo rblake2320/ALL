@@ -64,6 +64,9 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 - W-063: shared cross-platform asset publish lock (`tools/blender/common/publish_lock.py`); `build_levels.py` no longer crashes on Windows.
 - L3 Downtown Rot Row art kit (W-053, Astra, PR #15) + integrity suite.
 
+### Security
+- Vitest 3.2.7 → 4.1.12 (development only; never shipped to players). Clears the two critical `tinypool` advisories and the `@vitest/mocker` advisories (issue #5). `npm audit fix` also took in-range patch updates of `cross-spawn`, `tar` and `semver`. `npm audit` falls from 17 findings (3 critical, 1 high, 13 moderate) to 13 (0 critical, 1 high, 12 moderate); the rest are inside electron-builder, which has no stable fixed release yet (docs/SECURITY.md §7). The Vitest pin in docs/CONTRACTS.md and its test move to 4.1.12.
+
 ### Fixed
 - Shared-town connections ignore buffered messages after disconnection, preventing ghost players from occupying rooms. The town page's CSP now uses Vite's resolved environment, including `.env.production`, so its permitted server matches the client configuration.
 - The performance test measured the whole test process, so other tests running in parallel threads counted against it (6.7 s alone, 13.3 s next to one other file). It now measures its own thread and scales its 20 s budget by a measured machine-speed factor, so it holds on slower machines and still fails on a real slowdown.

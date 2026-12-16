@@ -284,7 +284,7 @@ describe('package.json / config invariants', () => {
       three: '0.180.0',
       preact: '10.29.8',
       vite: '7.3.7',
-      vitest: '3.2.7',
+      vitest: '4.1.12',
       typescript: '5.9.3',
       '@types/three': '0.180.0',
       '@types/node': '22.20.5',

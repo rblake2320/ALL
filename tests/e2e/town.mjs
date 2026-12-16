@@ -3,7 +3,10 @@
  * Shared town, step 1, in real browsers: two people open the BUILT town page, each sees the other's zombie, and one
  * watches the other walk. Also proves the page can talk to its one server and to nothing else.
  *
- *   node tests/e2e/town.mjs [--shot=<file.png>]
+ *   node tests/e2e/town.mjs [--shot=<file.png>] [--cpu-throttle=<rate>]
+ *
+ * --cpu-throttle slows the walking page's CPU by that factor (Chrome DevTools CPU throttling), to check the walk
+ * holds up on a slow or loaded machine: the page then draws only a few frames a second.
  *
  * Builds the town server and a web build pointed at it (dist-town-e2e), starts both on this machine, and drives two
  * separate browser profiles. Exit 0 = every check passed.
@@ -20,6 +23,8 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = path.join(ROOT, 'dist-town-e2e');
 const shotArg = process.argv.find((a) => a.startsWith('--shot='));
+const cpuThrottle = Number(process.argv.find((a) => a.startsWith('--cpu-throttle='))?.slice(15) ?? 1);
+if (!(cpuThrottle >= 1)) throw new Error('--cpu-throttle must be a number of 1 or more');
 const log = (m) => console.log(`[town-e2e] ${m}`);
 const WALK_SPEED = 2.4; // tiles per second, src/shared/townNet/room.ts
 
@@ -104,25 +109,43 @@ try {
   check('each page shows two name tags, one marked "(you)"', (await a.page.locator('.town-label').count()) === 2 && (await a.page.locator('.town-label--me').count()) === 1 && /\(you\)$/.test(await b.page.locator('.town-label--me').textContent()));
 
   // ── A walks; B watches ──
+  if (cpuThrottle > 1) {
+    const cdp = await a.ctx.newCDPSession(a.page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuThrottle });
+    log(`A's CPU throttled ${cpuThrottle}x`);
+  }
   let sawWalking = false;
   const watch = setInterval(() => {
     b.page.evaluate(() => window.__town.others()[0]?.moving).then((m) => (sawWalking ||= m === true)).catch(() => {});
   }, 200);
-  const HOLD_MS = 3000;
+  // Hold the key for at least 3 s and until A has covered the distance, not for a fixed time. The page advances at
+  // most 250 ms per drawn frame (src/town/main.ts, a guard for tabs that were in the background), so a page drawing
+  // under 4 frames a second walks for less than the wall-clock time the key is down; a fixed 3 s hold then fails on a
+  // loaded machine. The 3 s floor keeps the walk long enough for the pace check below to catch a walk that is too fast.
+  const MIN_TILES = 2;
+  const MIN_HOLD_MS = 3000;
+  const HOLD_LIMIT_MS = 12_000;
+  const heldFrom = Date.now();
   await a.page.keyboard.down('ArrowRight');
-  await a.page.waitForTimeout(HOLD_MS);
+  // The limit is kept here, not in the page: a timer inside a throttled page runs late.
+  const distanceFromStart = () => a.page.evaluate(({ x, z }) => { const me = window.__town.self(); return Math.hypot(me.x - x, me.z - z); }, aSelf);
+  while ((Date.now() - heldFrom < MIN_HOLD_MS || (await distanceFromStart()) <= MIN_TILES) && Date.now() - heldFrom < HOLD_LIMIT_MS) {
+    await new Promise((r) => setTimeout(r, 100)); // polling interval; the check after the release decides pass or fail
+  }
   if (shotArg) {
     await b.page.screenshot({ path: path.resolve(ROOT, shotArg.slice(7)) });
     log(`saved ${shotArg.slice(7)}`);
   }
   await a.page.keyboard.up('ArrowRight');
+  const heldS = (Date.now() - heldFrom) / 1000; // the whole time the key was down, screenshot included
   await a.page.waitForTimeout(1200);
   clearInterval(watch);
   const aSelf1 = await a.page.evaluate(() => window.__town.self());
   const bSeesA1 = (await b.page.evaluate(() => window.__town.others()))[0];
   const walked = Math.hypot(aSelf1.x - aSelf.x, aSelf1.z - aSelf.z);
-  check('A moved', walked > 2, `${walked.toFixed(2)} tiles in ${HOLD_MS / 1000} s`);
-  check('A moved no faster than the walking pace', walked <= WALK_SPEED * (HOLD_MS / 1000 + 0.5), `limit ${(WALK_SPEED * (HOLD_MS / 1000 + 0.5)).toFixed(2)}`);
+  check('A moved', walked > MIN_TILES, `${walked.toFixed(2)} tiles with the key held ${heldS.toFixed(2)} s, limit ${HOLD_LIMIT_MS / 1000} s`);
+  // Wall-clock time held is never less than the walking time the page simulated, so this limit stays an upper bound.
+  check('A moved no faster than the walking pace', walked <= WALK_SPEED * (heldS + 0.5), `limit ${(WALK_SPEED * (heldS + 0.5)).toFixed(2)}`);
   check('B saw A arrive at the same place', Math.hypot(bSeesA1.x - aSelf1.x, bSeesA1.z - aSelf1.z) < 0.02, `off by ${Math.hypot(bSeesA1.x - aSelf1.x, bSeesA1.z - aSelf1.z).toFixed(3)} tiles`);
   check('B saw A walking on the way, and standing at the end', sawWalking && bSeesA1.moving === false);
   check("A's own picture never had to be corrected by the server", (await a.page.evaluate(() => window.__town.corrections())) === 0);

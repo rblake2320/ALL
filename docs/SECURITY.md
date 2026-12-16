@@ -62,7 +62,9 @@ the Save dialog opens in Documents. Anything else is cancelled.
 sub-frame), URL `app://game/…` (or the dev origin when unpackaged). Arguments are validated in main
 (`ipcHandlers.ts`), never trusted from the preload: exact argument count, types, byte payloads only
 (`Uint8Array`/`ArrayBuffer`/typed-array views — no strings or arrays), 64 MiB per value, 512 data files max and
-2 GiB of data in total (`electron/fileStore.ts`; a write past it fails with `quota`).
+2 GiB of data in total (`electron/fileStore.ts`; a write past it fails with `quota`). Both limits are checked and
+reserved before the write's first `await`, so concurrent writes cannot pass them together: a new key holds one of the
+512 file slots while its first write is in flight and releases it if that write fails (`fileStoreKeySlots.test.ts`).
 Storage keys use the grammar `[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*`, ≤ 120 chars, no Windows device name
 (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`, superscript-digit variants) in any segment — traversal (`..`,
 `/`, `\`, drive letters, NUL, `:` streams) is impossible by construction, and the derived file name is checked

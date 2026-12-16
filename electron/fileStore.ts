@@ -22,7 +22,10 @@
  * Disk-fill guard (renderer DoS): at most `maxKeys` data files AND at most `maxTotalBytes` (default 2 GiB) of data
  * in total (security review L-5: 512 keys × 64 MiB would otherwise allow 32 GiB). Sizes of existing files are indexed
  * by init(); a write is checked and its delta RESERVED synchronously before any await, so concurrent writes to
- * different keys cannot overshoot together. Overwrites are judged by the size change; shrinking always succeeds.
+ * different keys cannot overshoot together. Overwrites are judged by the size change; shrinking always succeeds. A new
+ * key's file slot is reserved the same way (pending new keys count against `maxKeys` until their write settles), so
+ * concurrent first writes cannot exceed the file count either; zero-byte values, which add nothing to the byte total,
+ * are bounded by that count.
  */
 import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
@@ -215,6 +218,12 @@ export class FileStore {
   private readonly isPidAlive: (pid: number) => boolean;
   private readonly locks = new KeyedMutex();
   private known: Set<string> | null = null;
+  /**
+   * New keys whose first write is in flight. Each holds one of the `maxKeys` slots from the synchronous check until
+   * the write settles (success → moved to `known`; failure → released), so concurrent writes to different new keys
+   * cannot all pass the count check before any of them lands (security review 2026-12-16, item 2).
+   */
+  private readonly pendingNew = new Set<string>();
   private initPromise: Promise<{ removedTemps: string[] }> | null = null;
 
   constructor(opts: FileStoreOptions) {
@@ -357,7 +366,9 @@ export class FileStore {
     if (data.byteLength > this.maxValueBytes) throw new FileStoreError('invalid', `value is too large (${data.byteLength} bytes, limit ${this.maxValueBytes})`);
     await this.init();
     return this.locks.run(name, async () => {
-      if (this.known && !this.known.has(name) && this.known.size >= this.maxKeys) {
+      // Key-count quota: check AND reserve a slot for a new key synchronously (no await in between), like the bytes.
+      const isNew = this.known !== null && !this.known.has(name);
+      if (isNew && this.known!.size + this.pendingNew.size >= this.maxKeys) {
         throw new FileStoreError('quota', `too many save files (limit ${this.maxKeys}); delete old saves`);
       }
       // Total-bytes quota: check AND reserve the delta synchronously (no await in between).
@@ -367,6 +378,7 @@ export class FileStore {
         throw new FileStoreError('quota', `the saves folder is full (limit ${Math.floor(this.maxTotalBytes / (1024 * 1024))} MiB); delete old saves`);
       }
       this.totalBytes += Math.max(0, delta);
+      if (isNew) this.pendingNew.add(name);
       let ok = false;
       try {
         await atomicWriteFile({
@@ -390,9 +402,11 @@ export class FileStore {
         if (ok) {
           this.totalBytes += delta;
           this.sizes.set(name, data.byteLength);
+          this.known?.add(name);
         }
+        // Settle the key slot: success → counted in `known` (added above); failure → released.
+        this.pendingNew.delete(name);
       }
-      this.known?.add(name);
     });
   }
 

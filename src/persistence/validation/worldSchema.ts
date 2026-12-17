@@ -78,6 +78,7 @@ import {
 import { questsSchema } from './questsSchema';
 import { makeTownSchema, optionalRegionId, optionalWelcome } from './townSchema';
 import { normalizeBuild, type ZombieBuild } from '../../shared/zombieBuild';
+import { isLineage } from '../../shared/lineage';
 import { jobsSchema } from './jobsSchema';
 import { petsSchema } from './petsSchema';
 import { homeServicesSchema } from './homeServicesSchema';
@@ -589,9 +590,21 @@ const rngSchema: Check<RngState> = obj<RngState>(
   },
 );
 
+/**
+ * WorldState.lineage (storage identity of an imported world): absent stays absent; a malformed value is dropped with
+ * a note, which only gives the world its seed-named slots back (never fatal).
+ */
+const optionalLineage: Check<string | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  if (isLineage(v)) return v;
+  ctx.report('dropped', 'malformed import lineage removed');
+  return undefined;
+};
+
 export const worldShape = {
   schemaVersion: num({ int: true, min: 1, strict: true }),
   seed: num({ int: true, def: 0 }),
+  lineage: optionalLineage,
   rng: rngSchema,
   tick: num({ int: true, min: 0, strict: true }),
   nextId: num({ int: true, min: 1, def: 1 }),

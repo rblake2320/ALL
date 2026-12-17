@@ -419,6 +419,12 @@ export interface WorldState {
   schemaVersion: number;
   /** Seed the world was created with (informational; live RNG state is `rng`). */
   seed: number;
+  /**
+   * Import lineage (src/shared/lineage.ts): set only by the importer, to a fresh random id for every imported world,
+   * so an imported copy never shares the autosave slot or crash journal of another world with the same seed. ABSENT
+   * for every world created in the game (their slots are unchanged). Not read by the simulation.
+   */
+  lineage?: string;
   rng: RngState;
   tick: number;
   /** Monotonic id counter for agents ('a'+n), objects ('o'+n), queue uids, notifications. */

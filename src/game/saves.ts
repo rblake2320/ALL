@@ -4,6 +4,7 @@
  * Nothing here may wait forever: queue jobs have a watchdog and thumbnail encoding has a deadline, so one hung
  * storage call (or image decode) can never block every later save for the rest of the session.
  */
+import { isLineage } from '../shared/lineage';
 import type { SaveMeta, SaveResult } from '../persistence/contracts';
 import type { SimulationAPI } from '../sim/contracts';
 import type { WorldState } from '../sim/types';
@@ -35,8 +36,17 @@ export function seedTag(seed: unknown): string {
   return n.toString(16).padStart(8, '0');
 }
 
-export function autosaveSlotFor(world: Pick<WorldState, 'seed'>): string {
-  return `${AUTOSAVE_PREFIX}${seedTag(world.seed)}`;
+/** `-<lineage>` for an imported world (src/shared/lineage.ts), '' for every world created in the game. */
+function lineageTag(lineage: unknown): string {
+  return isLineage(lineage) ? `-${lineage}` : '';
+}
+
+/**
+ * The world's own autosave slot, also its crash-journal namespace: from the seed, plus the import lineage of an
+ * imported world, so an imported copy never writes to (or purges the journal of) another world with the same seed.
+ */
+export function autosaveSlotFor(world: Pick<WorldState, 'seed' | 'lineage'>): string {
+  return `${AUTOSAVE_PREFIX}${seedTag(world.seed)}${lineageTag(world.lineage)}`;
 }
 
 export function isAutoOrEmergency(slotId: string | null | undefined): boolean {
@@ -51,9 +61,9 @@ export function isReservedSlot(slotId: string | null | undefined): boolean {
 }
 
 /** Manual "Save" target: the slot the game was loaded from, unless that was an autosave / emergency slot. */
-export function manualSlotFor(world: Pick<WorldState, 'seed'>, loadedFrom: string | null): string {
+export function manualSlotFor(world: Pick<WorldState, 'seed' | 'lineage'>, loadedFrom: string | null): string {
   if (loadedFrom && !isReservedSlot(loadedFrom) && isValidSlotId(loadedFrom)) return loadedFrom.toLowerCase();
-  return `${MANUAL_PREFIX}${seedTag(world.seed)}`;
+  return `${MANUAL_PREFIX}${seedTag(world.seed)}${lineageTag(world.lineage)}`;
 }
 
 /**

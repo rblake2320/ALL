@@ -9,6 +9,7 @@
  *  - latest() ("Continue") must never offer a slot that cannot be loaded.
  */
 import { describe, expect, it } from 'vitest';
+import { importedWorld } from './importedWorld';
 import { SaveManagerImpl } from '../../../src/persistence/saveManager';
 import { createMemoryBackend } from '../../../src/persistence/backends/memory';
 import { canonicalJson } from '../../../src/persistence/canonicalJson';
@@ -75,8 +76,8 @@ describe('imports racing each other', () => {
     const fresh = new SaveManagerImpl({ backend, logger: silentLogger });
     const la = await fresh.load(ra.slotId!);
     const lb = await fresh.load(rb.slotId!);
-    expect(la.ok && canonicalJson(la.world)).toBe(canonicalJson(makeWorld(1)));
-    expect(lb.ok && canonicalJson(lb.world)).toBe(canonicalJson(makeWorld(2)));
+    expect(la.ok && canonicalJson(importedWorld(la.world))).toBe(canonicalJson(makeWorld(1)));
+    expect(lb.ok && canonicalJson(importedWorld(lb.world))).toBe(canonicalJson(makeWorld(2)));
     expect((await fresh.listSlots()).length).toBe(2);
   });
 
@@ -93,7 +94,7 @@ describe('imports racing each other', () => {
     expect(ra.slotId).not.toBe(rb.slotId);
     const fresh = new SaveManagerImpl({ backend: backend.inner, logger: silentLogger });
     const worlds = await Promise.all([fresh.load(ra.slotId!), fresh.load(rb.slotId!)]);
-    expect(worlds.map((w) => w.ok && canonicalJson(w.world)).sort()).toEqual([canonicalJson(makeWorld(3)), canonicalJson(makeWorld(4))].sort());
+    expect(worlds.map((w) => w.ok && canonicalJson(importedWorld(w.world))).sort()).toEqual([canonicalJson(makeWorld(3)), canonicalJson(makeWorld(4))].sort());
   });
 
   it('an import never coalesces with an ordinary save that targets the same slot', async () => {
@@ -109,7 +110,7 @@ describe('imports racing each other', () => {
     expect(r1.ok && ri.ok && r2.ok).toBe(true);
     // the import really ran (its own world was returned and stored at some point), and the final state
     // is the LAST request in call order
-    expect(ri.ok && canonicalJson(ri.world)).toBe(canonicalJson(makeWorld(5)));
+    expect(ri.ok && canonicalJson(importedWorld(ri.world))).toBe(canonicalJson(makeWorld(5)));
     const l = await new SaveManagerImpl({ backend: backend.inner, logger: silentLogger }).load('target');
     expect(l.ok && canonicalJson(l.world)).toBe(canonicalJson(makeWorld(7)));
     expect(l.ok && l.info.name).toBe('later');

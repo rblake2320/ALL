@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SaveManagerImpl, type SaveManagerOptions } from '../../../src/persistence/saveManager';
+import { importedWorld } from './importedWorld';
 import { createMemoryBackend } from '../../../src/persistence/backends/memory';
 import { canonicalJson } from '../../../src/persistence/canonicalJson';
 import { utf8DecodeStrict, utf8Encode } from '../../../src/persistence/bytes';
@@ -337,7 +338,7 @@ describe('SaveManager — export / import', () => {
     expect(imp.ok).toBe(true);
     if (!imp.ok) return;
     expect(imp.slotId).toMatch(/^import-\d{8}-\d{6}$/);
-    expect(canonicalJson(imp.world)).toBe(canonicalJson(makeWorld()));
+    expect(canonicalJson(importedWorld(imp.world))).toBe(canonicalJson(makeWorld()));
     expect(imp.info.playMinutes).toBe(30);
     const again = await mgr.importFile(ex.data);
     expect(again.ok && again.slotId).not.toBe(imp.slotId);

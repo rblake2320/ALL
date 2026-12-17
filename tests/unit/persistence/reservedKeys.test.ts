@@ -8,6 +8,7 @@
  * sides, the rest of the data survives, nothing is polluted.
  */
 import { describe, expect, it } from 'vitest';
+import { importedWorld } from './importedWorld';
 import { SaveManagerImpl } from '../../../src/persistence/saveManager';
 import { createMemoryBackend } from '../../../src/persistence/backends/memory';
 import { createProfileStore } from '../../../src/persistence';
@@ -70,7 +71,7 @@ describe('reserved keys in a world save', () => {
     expect(exported).not.toBeNull();
     const imported = await m.importFile(exported!.data);
     expect(imported.ok, imported.ok ? '' : imported.error).toBe(true);
-    if (imported.ok) expect(canonicalJson(imported.world)).toBe(canonicalJson(clean(world)));
+    if (imported.ok) expect(canonicalJson(importedWorld(imported.world))).toBe(canonicalJson(clean(world)));
   });
 });
 

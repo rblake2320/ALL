@@ -19,6 +19,7 @@
  * same second never overwrite each other). Listing-record (meta) writes are a cache: loads and listings
  * never wait for another window's lock to refresh them.
  */
+import { newLineage } from '../shared/lineage';
 import type { LoadResult, SaveManager, SaveMeta, SaveResult, SaveSlotInfo, StorageBackend } from './contracts';
 import type { WorldState } from '../sim/types';
 import { SAVE_SCHEMA_VERSION } from '../sim/types';
@@ -425,6 +426,9 @@ export class SaveManagerImpl implements SaveManager {
     if (!d.ok) return { ok: false, code: d.code, error: d.error };
     const p = await prepareWorld(d.envelope, { migrations: this.migrations, targetSchemaVersion: this.schemaVersion, repair: this.repair });
     if (!p.ok) return { ok: false, code: p.code, error: p.error };
+    // A fresh storage identity for every imported world, whatever the file carries: its autosave slot and journal
+    // are then its own, never those of another world with the same seed (src/shared/lineage.ts).
+    p.world.lineage = newLineage();
     let payloadText: string;
     try {
       payloadText = canonicalJson(p.world, { dropKeys: RESERVED_KEYS });

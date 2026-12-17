@@ -155,6 +155,13 @@ exception):
    (exceptions contained) → validated again.
 9. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
+10. **Storage identity.** Before it is stored, every imported world gets a fresh random `lineage`
+    (`src/shared/lineage.ts`), whatever the file carries. A world's autosave slot, default manual slot and crash
+    journal are named from its seed **and** its lineage (`auto-<seed>-<lineage>`), so an imported file that claims
+    the seed of a world the player already has (or an older export of that same world) can never write to, rotate
+    the backup of, or purge the journal of that world's autosave. Worlds created in the game have no lineage and
+    keep their `auto-<seed>` slots. Worlds imported by a build before this rule have none either and keep the old
+    naming.
 
 **Writes** (desktop, `electron/fileStore.ts`): exclusive-create temp file → write → `fsync` → `rename` over the
 target (atomic on NTFS; retried ≤ ~2 s on Windows `EPERM`/`EACCES`/`EBUSY` from antivirus/indexer/sync tools; a

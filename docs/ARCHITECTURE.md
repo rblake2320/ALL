@@ -161,7 +161,7 @@ the journal holds only *inputs*: every dispatched player command with its tick, 
   `WorldState` that commands can see is BuildService's undo/redo history. A snapshot taken mid build-session followed
   by `undo` can replay differently, and the divergence check below catches that case.
 * **Format** (`src/persistence/journal.ts`). Keys look like `journal:<ns>:<epoch>:<seq8>`. `ns` is the world's
-  autosave slot id (`auto-<seed>`). Each flushed batch is a NEW key (append = new chunk, never a rewrite), written
+  autosave slot id (`auto-<seed>`, or `auto-<seed>-<lineage>` for an imported world: see docs/SECURITY.md §4, step 10). Each flushed batch is a NEW key (append = new chunk, never a rewrite), written
   through the `StorageBackend` (atomic per key on every backend, Electron included). An **epoch** is the journal of
   one snapshot. Its `base = { slotId, payloadSha256, tick }` names that snapshot exactly
   (`SaveResult/LoadResult.payloadSha256`), so a journal can only replay onto its own snapshot. Entries

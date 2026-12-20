@@ -152,10 +152,11 @@ exception):
    else become `null` with a warning.
 8. **Migration** (pure, defensive) → **structural validation/repair** of every WorldState field (types, ranges,
    ids, references; broken entries dropped, broken top-level structures fatal) → the engine's `repairWorld`
-   (exceptions contained) → validated again. A repair never allocates more than the file holds: the home lot's
-   short `floors` list is padded to `width × depth` (at most 512 × 512 tiles), but a region snapshot whose `floors` do
-   not cover its lot is dropped and the region regenerated from the seed, so 2,000 snapshots claiming 512 × 512 lots
-   cannot expand a small file into hundreds of millions of tiles (`regionSnapshotBudget.test.ts`).
+   (exceptions contained) → validated again. Floor-list repair is bounded: the home lot's short `floors` list is
+   padded to `width × depth`, at most 512 × 512 = 262,144 tiles once per save, whatever the file holds; a region
+   snapshot's `floors` are never padded: a snapshot whose `floors` do not cover its lot is dropped and the region
+   regenerated from the seed, so 2,000 snapshots claiming 512 × 512 lots cannot expand a small file into hundreds of
+   millions of tiles (`regionSnapshotBudget.test.ts`).
 9. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 

@@ -12,7 +12,8 @@
  *    seed, §1.11), and unknown keys are kept (forward compatibility, §1.10);
  *  - snapshots reuse the world's own lot / object checks, so a region snapshot is held to the same standard as the
  *    home lot, and one stricter rule: a snapshot lot whose `floors` do not cover `width × depth` is dropped, not padded
- *    (`snapshotLot` below), so validation never allocates more than the file holds.
+ *    (`snapshotLot` below), so snapshot floors never grow beyond what the file holds (only the single home lot is padded,
+ *    at most 512 × 512 tiles).
  */
 import { LEVEL_IDS, type HearseTrip, type LevelId, type RegionRecord, type RegionSnapshot, type StartPick, type StreamState, type TownStateV2 } from '../../shared/world';
 import type { LotState, ObjectState } from '../../sim/types';

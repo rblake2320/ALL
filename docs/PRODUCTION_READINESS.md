@@ -79,7 +79,7 @@ fix has a test that fails without it. The keyboard path to Store / Quests / Go w
 | Branch protection on `main` and `ship/final-phase` | Not set |
 | Windows code signing (W-036): certificate choice | Blocked on the decision; unsigned installers trigger SmartScreen |
 | Ratings and legal (W-095): E10+ rating, privacy policy, terms, EULA, COPPA/GDPR-K | Not started; needs counsel |
-| Patent check before anything is public (IP_NOTES) | Open |
+| Patent check before anything is public (IP_NOTES) | Closed by the owner, 2026-11-19, before the repository became public (docs/community/README.md gate G1; docs/IP_NOTES.md §4) |
 | Price model for the Steam build | Open |
 
 ## 5. Order of work to reach a first release candidate

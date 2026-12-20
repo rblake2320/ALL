@@ -200,11 +200,22 @@ authenticate who built it.
 
 * `npm audit --omit=dev`: **0 vulnerabilities** (re-checked 2026-11-06; it now examines the bundled runtime
   libraries `three` 0.180.0 and `preact` 10.29.8).
-* `npm audit` (dev tooling only, never shipped): `vitest` 3.2.7 / `tinypool` / `@vitest/mocker` advisories
-  (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr, GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8 — need an attacker who can
-  reach a running Vitest server or pass worker options; fixed in vitest 5.x, a major upgrade) and
-  `minimatch` ReDoS (GHSA-g3hv-75wg-m249) inside `electron-builder` (globs are ours). None of this code reaches
-  players.
+* `npm audit` (dev tooling only, never shipped; re-checked 2026-12-16): **0 critical, 1 high, 12 moderate**, all in
+  the `electron-builder` 26.18.0 chain. The Vitest advisories (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr in
+  `tinypool`; GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8 in `@vitest/mocker`) are fixed by Vitest 4.1.12, which no
+  longer uses `tinypool`. What remains, and why it does not reach players:
+  * `tar` 7.5.24 (high: archive extraction escapes and memory exhaustion), used by `app-builder-lib` to unpack the
+    tools and Electron archives it downloads from their publishers; it checks a SHA-256 or SHA-512 first when it
+    knows one (`app-builder-lib/out/util/electronGet.js`), not in every case. Patched only in
+    `tar` 8.0.2+, outside the `^7.5.7` range electron-builder asks for.
+  * `minimatch` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), `glob` (GHSA-c6wh-w8c3-cv3g) and `semver`
+    (GHSA-rfgr-cjwv-66j6) ReDoS and pattern bugs, on globs and version ranges that are ours, plus `rimraf`, `temp`,
+    `@electron/asar`, `@electron/universal`, `electron-winstaller`, `dmg-builder` and `electron-builder` itself,
+    flagged only for depending on those.
+  * No stable electron-builder release is outside the affected range (26.18.0 is the latest; npm offers a downgrade
+    to 24.13.3 or the 27.0.0 alphas). Forcing newer majors under it with `overrides` is not done because the
+    Windows installer could not then be trusted without a full packaging check. Revisit when electron-builder 27
+    is released as stable.
 * Bundled into the game: `three` 0.180.0 (MIT), `preact` 10.29.8 (MIT). Shipped runtime: Electron 44.9.3 (MIT;
   electron-builder adds Electron's `LICENSE` and `LICENSES.chromium.html` next to the exe). Minification strips
   licence comments, so every build emits **`THIRD_PARTY_LICENSES.md`** next to `index.html` (Vite

@@ -35,7 +35,7 @@ then work around it locally (adapter/shim inside your own files) so you are not 
 | GAME | `src/game/**` except `contracts.ts`; `src/main.tsx`; `index.html`; `tests/unit/game/**` |
 
 `package.json` / `vite.config.ts` / `tsconfig.json` are PLATFORM-owned (others: contract request). Each module also owns `dev/<module>.*`.
-Preemption: the preexisting entries in `package.json` (three 0.180.0, preact 10.29.8, vite 7.3.7, vitest 3.2.7, typescript 5.9.3) are pinned — do not upgrade.
+Preemption: the preexisting entries in `package.json` (three 0.180.0, preact 10.29.8, vite 7.3.7, vitest 4.1.12, typescript 5.9.3) are pinned — do not upgrade. Vitest moved from 3.2.7 to 4.1.12 on 2026-12-16 for its critical advisories (issue #5; docs/SECURITY.md §7).
 
 Also source-of-truth: `src/sim/vocabulary.ts` (engine-guaranteed effect/requirement/interaction/behaviour ids + priorities).
 

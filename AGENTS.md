@@ -64,6 +64,10 @@ the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)
 11. **No secrets** in code, logs, issues or PRs. Never commit `node_modules`.
 12. **Report honestly.** State the exact commands and the pass/fail counts. A skipped check is reported as skipped.
 13. **Quiet.** One comment when the PR opens and one when it is ready for review. No per-step updates.
+14. **Your name on your commits.** A commit may not carry an AI assistant's identity or session data: no
+    `@anthropic.com` author or committer, no AI `Co-Authored-By` or session trailer, no session link, no model id.
+    If an assistant writes your commits, set `git config user.name` and `user.email` to your own and strip its
+    trailers. CI checks every pull request (`.github/workflows/commit-hygiene.yml`).
 
 ## Before you open the PR
 

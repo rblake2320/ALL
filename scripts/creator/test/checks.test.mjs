@@ -150,3 +150,23 @@ test('repository child output scrubs its temp directory, by the path it was give
   assert.ok(!output.includes('PRIVATEUSER') && !output.includes('PRIVA~1'), `temp root leaked: ${output}`);
   assert.ok(output.includes('[temp]') && output.includes('/verify-local/unit.log'), output);
 });
+
+test('diagnostic text after a Windows profile path survives redaction (Codex review on #22)', () => {
+  const known = pathRedactor([{ path: 'C:\\Users\\Alice', label: 'home' }]);
+  assert.equal(known.redact('C:\\Users\\Alice does not exist (ENOENT)'), '[home] does not exist (ENOENT)');
+  const generic = pathRedactor([]);
+  assert.equal(generic.redact('open C:\\Users\\Bob failed: EPERM'), 'open [home] failed: EPERM');
+  assert.equal(generic.redact('C:\\Users\\ALEXAN~1 (short) missing'), '[home] (short) missing');
+  // A profile folder with spaces is still fully redacted when a path continues after it.
+  assert.equal(generic.redact('at C:\\Users\\Alexandra Q. Private\\AppData\\x.log (line 3)'), 'at [home]\\AppData\\x.log (line 3)');
+  assert.equal(generic.redact('"C:\\\\Users\\\\Alexandra Q. Private\\\\x"'), '"[home]\\\\x"');
+  assert.equal(generic.redact(encodeURI('C:\\Users\\Alexandra Q. Private\\x')), '[home]%5Cx');
+  // Streaming keeps the same result at every split, lookahead included.
+  const bytes = Buffer.from('open C:\\Users\\Alexandra Q. Private\\a.log and C:\\Users\\Bob failed: EPERM');
+  const expected = 'open [home]\\a.log and [home] failed: EPERM';
+  for (let split = 0; split <= bytes.length; split++) {
+    let output = ''; const scrub = pathScrubber([], s => { output += s; });
+    scrub.write(bytes.subarray(0, split)); scrub.write(bytes.subarray(split)); scrub.end();
+    assert.equal(output, expected, `split ${split}`);
+  }
+});

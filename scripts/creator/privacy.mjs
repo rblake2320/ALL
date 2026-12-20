@@ -8,8 +8,14 @@ const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // user segment is bounded so the streaming scrubber can hold back enough text to never emit part of it.
 const SEP = String.raw`(?:\\\\|\\|/|%5C|%2F)`;
 const PROFILE_SEGMENT_MAX = 128;
-const PROFILE_SOURCE = String.raw`\b[A-Za-z](?::|%3A)${SEP}Users${SEP}(?:(?!%5C|%2F)[^\\/\r\n\t"'<>|?*:]){1,${PROFILE_SEGMENT_MAX}}`;
-const PROFILE_MAX_LENGTH = 1 + 3 + 3 + 'Users'.length + 3 + PROFILE_SEGMENT_MAX;
+// The user segment may contain spaces ('Alexandra Q. Private') only when a path separator follows it; otherwise it ends at
+// the first space, so diagnostics after a bare profile path ('C:\Users\Alice does not exist (ENOENT)') survive.
+const SEG_CHAR = String.raw`(?:(?!%5C|%2F)[^\\/\r\n\t"'<>|?*:])`;
+const SEG_WORD = String.raw`(?:(?!%5C|%2F)[^\\/\r\n\t"'<>|?*: ])`;
+const SEGMENT = String.raw`${SEG_WORD}(?:${SEG_CHAR}{0,${PROFILE_SEGMENT_MAX - 1}}(?=${SEP})|${SEG_WORD}{0,${PROFILE_SEGMENT_MAX - 1}})`;
+const PROFILE_SOURCE = String.raw`\b[A-Za-z](?::|%3A)${SEP}Users${SEP}${SEGMENT}`;
+// Longest match plus the separator its lookahead reads, so the streaming scrubber holds back enough text.
+const PROFILE_MAX_LENGTH = 1 + 3 + 3 + 'Users'.length + 3 + PROFILE_SEGMENT_MAX + 3;
 function rules(roots) {
   const seen=new Set(),result=[];
   for(const {path,label} of roots) {

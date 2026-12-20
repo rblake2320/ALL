@@ -1,6 +1,7 @@
-// Commit hygiene (AGENTS.md rule 14): adversarial suite. Proves each AI marker is caught in the places it hides
-// (author, committer, trailer, body, odd case and spacing), that ordinary contributors and ordinary words pass,
-// and that the CLI reads a real git range: only the pull request's own commits, merges included.
+// Commit hygiene (AGENTS.md rule 14): adversarial suite. Proves each AI marker, Claude's and other assistants', is
+// caught in the places it hides (author, committer, trailer, body, odd case and spacing); that ordinary contributors,
+// people who share an assistant's name and ordinary words pass; that separator bytes in a message cannot split or
+// forge a commit; and that the CLI reads a real git range: only the pull request's own commits, merges included.
 import { describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -9,9 +10,9 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const lib = await import(pathToFileURL(path.resolve('scripts/lib/commitHygiene.mjs')).href);
-const { checkCommits, parseLog } = lib as {
+const { checkCommits, parseCommitObject } = lib as {
   checkCommits: (c: unknown) => { sha: string; rule: string; why: string }[];
-  parseLog: (t: string) => Record<string, string>[];
+  parseCommitObject: (sha: string, raw: string) => Record<string, string> | null;
 };
 const CLI = path.resolve('scripts/check-commit-hygiene.mjs');
 
@@ -55,13 +56,39 @@ describe('checkCommits', () => {
   });
 });
 
-describe('parseLog', () => {
-  it('keeps multi-line messages and fields apart', () => {
-    const t = ['s1', 'A', 'a@x', 'C', 'c@x', 'subject\n\nbody line\nCo-authored-by: Z <z@x>\n'].join('\x1f') + '\x1e\n' + ['s2', 'B', 'b@x', 'B', 'b@x', 'two\n'].join('\x1f') + '\x1e\n';
-    const c = parseLog(t);
-    expect(c.map((x) => x.sha)).toEqual(['s1', 's2']);
-    expect(c[0].message).toContain('body line\nCo-authored-by');
-    expect(c[1].authorEmail).toBe('b@x');
+describe('other AI assistants and the people who share their names', () => {
+  it('catches non-Claude assistants: author, bot address, co-author, session link, model id', () => {
+    expect(rules({ message: 'x\n\nCo-Authored-By: Codex <codex@openai.com>' })).toContain('ai-coauthor');
+    expect(rules({ message: 'x\n\nCo-authored-by: Copilot <198982749+Copilot@users.noreply.github.com>' })).toContain('ai-coauthor');
+    expect(rules({ authorName: 'Copilot', authorEmail: '198982749+Copilot@users.noreply.github.com' })).toContain('ai-author');
+    expect(rules({ authorName: 'Cursor Agent', authorEmail: 'cursoragent@cursor.com' })).toContain('ai-author');
+    expect(rules({ committerName: 'Ada', committerEmail: 'bot@openai.com' })).toEqual(['ai-committer']);
+    expect(rules({ message: 'see https://chatgpt.com/codex/tasks/task_e_abc123' })).toContain('session-link');
+    for (const message of ['tuned with gpt-5.3', 'ran on gemini-2.5-pro', 'used o3-mini for this', 'GPT-6.3 Astra wrote it', 'Gemini 2.5 Pro wrote it'])
+      expect(rules({ message }).length, message).toBeGreaterThan(0);
+  });
+  it('passes people who share a name with an assistant (control)', () => {
+    expect(rules({ authorName: 'Claude Smith', authorEmail: 'claude@gmail.com' })).toEqual([]);
+    expect(rules({ authorName: 'Devin', authorEmail: 'devin@example.org' })).toEqual([]);
+    expect(rules({ authorName: 'Cody', authorEmail: 'cody@example.org' })).toEqual([]);
+    expect(rules({ message: 'x\n\nCo-authored-by: Claude Smith <cs@example.org>' })).toEqual([]);
+    expect(rules({ message: 'the copilot seat in the hearse is now red' })).toEqual([]);
+  });
+});
+
+describe('parseCommitObject', () => {
+  const raw = (msg: string) => `tree ${'1'.repeat(40)}\nparent ${'2'.repeat(40)}\nauthor Ada L <ada@x.org> 1700000000 +0000\ncommitter Bo <bo@x.org> 1700000000 -0500\n\n${msg}`;
+  it('reads author, committer and the message verbatim, separator bytes included', () => {
+    const c = parseCommitObject('s1', raw('subject\x1e\nClaude-Session: bad\x1f\n'))!;
+    expect(c.authorName).toBe('Ada L');
+    expect(c.committerEmail).toBe('bo@x.org');
+    expect(c.message).toBe('subject\x1e\nClaude-Session: bad\x1f\n');
+    expect(checkCommits([c]).map((f) => f.rule)).toContain('session-trailer');
+  });
+  it('returns null (never clean) for an object without author or committer', () => {
+    expect(parseCommitObject('s', 'tree x\n\nmsg')).toBeNull();
+    expect(parseCommitObject('s', '')).toBeNull();
+    expect(parseCommitObject('s', 'author broken line\ncommitter Bo <bo@x.org> 1 +0000\n\nm')).toBeNull();
   });
 });
 
@@ -106,6 +133,25 @@ describe('the CLI on a real git range', () => {
       const merged = run(dir, 'main', 'feature');
       expect(merged.status).toBe(1);
       expect(merged.stdout).toMatch(/ai-author/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('a message with separator bytes cannot hide a trailer (the reported bypass)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hygiene-sep-'));
+    try {
+      git(dir, ['init', '-q', '-b', 'main']);
+      fs.writeFileSync(path.join(dir, 'a'), '1');
+      git(dir, ['add', '.']);
+      git(dir, ['commit', '-q', '-m', 'base'], who('Ada', 'ada@example.org'));
+      git(dir, ['checkout', '-q', '-b', 'feature']);
+      fs.writeFileSync(path.join(dir, 'b'), '2');
+      git(dir, ['add', '.']);
+      git(dir, ['commit', '-q', '--cleanup=verbatim', '-m', 'change\x1e\nClaude-Session: bad'], who('Ada', 'ada@example.org'));
+      const r = run(dir, 'main', 'feature');
+      expect(r.status, r.stdout).toBe(1);
+      expect(r.stdout).toMatch(/session-trailer/);
+      expect(r.stdout).toMatch(/in 1 commit\(s\)/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

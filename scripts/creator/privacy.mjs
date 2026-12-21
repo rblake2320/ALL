@@ -2,6 +2,20 @@
 import { StringDecoder } from 'node:string_decoder';
 
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// Any Windows user-profile folder, in every spelling a log or receipt can carry: back or forward slashes, doubled
+// backslashes (JSON), URI-encoded separators and colon, any letter case, and 8.3 short names (C:\Users\ALEXAN~1,
+// as Windows often spells TEMP/TMP) that match no configured root (security review 2026-12-16, item 3). The
+// user segment is bounded so the streaming scrubber can hold back enough text to never emit part of it.
+const SEP = String.raw`(?:\\\\|\\|/|%5C|%2F)`;
+const PROFILE_SEGMENT_MAX = 128;
+// The user segment may contain spaces ('Alexandra Q. Private') only when a path separator follows it; otherwise it ends at
+// the first space, so diagnostics after a bare profile path ('C:\Users\Alice does not exist (ENOENT)') survive.
+const SEG_CHAR = String.raw`(?:(?!%5C|%2F)[^\\/\r\n\t"'<>|?*:])`;
+const SEG_WORD = String.raw`(?:(?!%5C|%2F)[^\\/\r\n\t"'<>|?*: ])`;
+const SEGMENT = String.raw`${SEG_WORD}(?:${SEG_CHAR}{0,${PROFILE_SEGMENT_MAX - 1}}(?=${SEP})|${SEG_WORD}{0,${PROFILE_SEGMENT_MAX - 1}})`;
+const PROFILE_SOURCE = String.raw`\b[A-Za-z](?::|%3A)${SEP}Users${SEP}${SEGMENT}`;
+// Longest match plus the separator its lookahead reads, so the streaming scrubber holds back enough text.
+const PROFILE_MAX_LENGTH = 1 + 3 + 3 + 'Users'.length + 3 + PROFILE_SEGMENT_MAX + 3;
 function rules(roots) {
   const seen=new Set(),result=[];
   for(const {path,label} of roots) {
@@ -23,6 +37,7 @@ export function pathRedactor(roots) {
   const entries=rules(roots);
   // Separate flags keep POSIX paths case-sensitive, Windows drive/UNC paths insensitive.
   const patterns=entries.map(e=>({...e,re:new RegExp(escape(e.value),e.windows?'gi':'g')}));
+  patterns.push({label:'home',re:new RegExp(PROFILE_SOURCE,'gi')});
   const prefix=(text,limit)=>{
     const spans=[];
     for(const {re,label} of patterns) {re.lastIndex=0;let m;while((m=re.exec(text)))if(m.index<limit)spans.push({start:m.index,end:m.index+m[0].length,label});}
@@ -37,7 +52,7 @@ export function pathRedactor(roots) {
     return {output,rest:text.slice(through)};
   };
   const redact=value=>{const text=String(value);return prefix(text,text.length).output;};
-  return {redact,maxLength:Math.max(1,...entries.map(e=>e.value.length)),prefix};
+  return {redact,maxLength:Math.max(PROFILE_MAX_LENGTH,...entries.map(e=>e.value.length)),prefix};
 }
 export function pathScrubber(roots,emit) {
   const {maxLength,prefix}=pathRedactor(roots),decoder=new StringDecoder('utf8');

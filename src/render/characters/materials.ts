@@ -1,6 +1,7 @@
 /**
  * Per-rig material patching: decay blotches on Skin (procedural 3D noise in bind-pose space, biased by the
- * baked `_rot` vertex mask) and a fresnel rim tint on every material for hover/selection highlights.
+ * baked `_rot` vertex mask), a soft sky-lit edge plus light wrapping round the terminator (warm through skin), a gloss
+ * floor for textured cloth, and a fresnel rim tint on every material for hover/selection highlights.
  * Programs are shared across rigs (stable customProgramCacheKey); uniforms are per rig.
  */
 import * as THREE from 'three';
@@ -38,6 +39,34 @@ float zNoise(vec3 x) {
 }
 `;
 
+/**
+ * Textured bodies carry generated roughness maps that make cloth read as wet glass. Non-metal texels are never glossier
+ * than this; metal (crowns, buckles) keeps its polish.
+ */
+const GLOSS_FLOOR = /* glsl */ `
+#ifdef USE_ROUGHNESSMAP
+  roughnessFactor = max(roughnessFactor, mix(0.62, 0.0, smoothstep(0.55, 0.9, metalnessFactor)));
+#endif
+`;
+
+/** Added after three.js has lit the surface; uses only the scene's own key and sky light, so it follows day and night. */
+function softLight(skin: boolean): string {
+  return /* glsl */ `
+  {
+    vec3 sN = normalize(normal);
+    float sEdge = pow(1.0 - clamp(dot(sN, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+  #if NUM_HEMI_LIGHTS > 0
+    float sUp = 0.5 + 0.5 * dot(sN, hemisphereLights[0].direction);
+    reflectedLight.indirectDiffuse += hemisphereLights[0].skyColor * (diffuseColor.rgb * 0.7 + 0.12) * (sEdge * sUp * 0.55 * RECIPROCAL_PI);
+  #endif
+  #if NUM_DIR_LIGHTS > 0
+    float sL = dot(sN, directionalLights[0].direction);
+    float sWrap = clamp((sL + 0.45) / 1.45, 0.0, 1.0) - clamp(sL, 0.0, 1.0);
+    reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * ${skin ? 'vec3(0.62, 0.34, 0.24)' : 'vec3(0.2)'} * (max(sWrap, 0.0) * RECIPROCAL_PI);
+  #endif
+  }`;
+}
+
 const SKIN_KEY = 'zombie-skin-v1';
 const STD_KEY = 'zombie-std-v1';
 
@@ -74,13 +103,15 @@ export function patchMaterial(mat: THREE.Material, u: RigUniforms, skin: boolean
         );
     }
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${GLOSS_FLOOR}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${softLight(skin)}`)
       .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;')
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
   if (uRimStrength > 0.001) {
     float rimF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
-    totalEmissiveRadiance += uRimColor * (pow(rimF, 2.2) * uRimStrength);
+    totalEmissiveRadiance += uRimColor * (pow(rimF, 3.2) * uRimStrength);
   }`,
       );
   };

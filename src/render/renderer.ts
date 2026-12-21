@@ -40,6 +40,7 @@ import { WindowGlow } from './lighting/windowGlow';
 import { WorldDressing } from './world/dressing';
 import { CarpoolHearse } from './world/carpool';
 import { FloorLayer } from './build/floors';
+import { LawnLayer } from './world/lawn';
 import { WallLayer } from './build/walls';
 import { RoofLayer } from './roofs/roofLayer';
 import { ObjectManager, type ObjectsContext } from './objects/objects';
@@ -113,6 +114,7 @@ export class Renderer implements RendererAPI, RendererDebug {
   private dressing: WorldDressing | null = null;
   private carpool: CarpoolHearse | null = null;
   private floors = new FloorLayer();
+  private readonly lawn = new LawnLayer();
   private walls = new WallLayer();
   private roofs = new RoofLayer();
   private objects: ObjectManager | null = null;
@@ -340,7 +342,7 @@ export class Renderer implements RendererAPI, RendererDebug {
     this.agents.regionFrames = lookup;
     this.objects.regionFrames = lookup;
     scene.add(this.world.group);
-    scene.add(this.dressing.group, this.carpool.group, this.floors.group, this.walls.group, this.roofs.group, this.objects.group, this.agents.group);
+    scene.add(this.dressing.group, this.carpool.group, this.floors.group, this.lawn.group, this.walls.group, this.roofs.group, this.objects.group, this.agents.group);
     // floor patches live beside (not inside) the object and agent groups, which hold only objects and rigs
     scene.add(this.objects.contactShadows.mesh, this.agents.contactShadows.mesh);
     if (this.petLib) {
@@ -579,12 +581,21 @@ export class Renderer implements RendererAPI, RendererDebug {
     // lot content
     const objects = this.objects!;
     const agents = this.agents!;
+    const lawnForced = this.forceFloors;
     if (state && this.texturesReady) {
       try {
         this.floors.sync(state.lot, this.forceFloors);
         this.forceFloors = false;
       } catch (e) {
         this.warn.warn('floors', 'floor sync failed', e);
+      }
+    }
+    if (state) {
+      try {
+        this.lawn.sync(state.lot, this.quality.lawnPerTile, lawnForced);
+        this.lawn.update(t, markerReducedMotion(this.reduceMotionSetting, this.osReducedMotion));
+      } catch (e) {
+        this.warn.warn('lawn', 'lawn sync failed', e);
       }
     }
     if (state && this.assetsReady) {
@@ -1547,6 +1558,7 @@ export class Renderer implements RendererAPI, RendererDebug {
       this.grid?.dispose();
       this.snapMarkers?.dispose();
       this.floors.dispose();
+      this.lawn.dispose();
       this.walls.dispose();
       this.roofs.dispose();
       this.dressing?.dispose();

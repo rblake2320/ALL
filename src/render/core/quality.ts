@@ -1,6 +1,6 @@
 /**
  * Quality presets (pure). low: no shadow maps (soft contact patches instead, core/contactBlobs.ts), no bloom, pixel ratio 1 · medium: 1024 PCF shadows · high: 2048 PCFSoft
- * shadows + bloom + vignette + miniature look (core/diorama.ts) · ultra: 4096 shadows + supersampled pixel ratio.
+ * shadows + bloom + vignette + miniature look (core/diorama.ts) + contact shading + 3D lawn · ultra: 4096 shadows + supersampled pixel ratio.
  */
 import type { QualityLevel } from '../contracts';
 
@@ -15,6 +15,10 @@ export interface QualitySettings {
   vignette: boolean;
   /** Miniature-set look: tilt-shift focus + split-tone (core/diorama.ts). Needs `post`. */
   diorama: boolean;
+  /** Contact shading in corners and under things (core/ambientOcclusion.ts). Needs `post`. */
+  ao: boolean;
+  /** 3D grass tufts per open lawn tile on the home lot (world/lawn.ts); 0 = painted grass only. */
+  lawnPerTile: number;
   /** Max render pixel ratio (applied to devicePixelRatio), min for ultra supersampling. */
   pixelRatioMin: number;
   pixelRatioMax: number;
@@ -42,6 +46,8 @@ const PRESETS: Record<QualityLevel, QualitySettings> = {
     bloom: false,
     vignette: false,
     diorama: false,
+    ao: false,
+    lawnPerTile: 0,
     pixelRatioMin: 1,
     pixelRatioMax: 1,
     msaa: 0,
@@ -60,6 +66,8 @@ const PRESETS: Record<QualityLevel, QualitySettings> = {
     bloom: false,
     vignette: false,
     diorama: false,
+    ao: false,
+    lawnPerTile: 0,
     pixelRatioMin: 1,
     pixelRatioMax: 1.5,
     msaa: 0,
@@ -78,6 +86,8 @@ const PRESETS: Record<QualityLevel, QualitySettings> = {
     bloom: true,
     vignette: true,
     diorama: true,
+    ao: true,
+    lawnPerTile: 14,
     pixelRatioMin: 1,
     pixelRatioMax: 2,
     msaa: 4,
@@ -96,6 +106,8 @@ const PRESETS: Record<QualityLevel, QualitySettings> = {
     bloom: true,
     vignette: true,
     diorama: true,
+    ao: true,
+    lawnPerTile: 22,
     pixelRatioMin: 1.5,
     pixelRatioMax: 2.5,
     msaa: 4,

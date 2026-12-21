@@ -13,8 +13,8 @@ import type { QualitySettings } from '../core/quality';
 import type { ThrottledWarn } from '../core/diagnostics';
 
 /** Global intensity calibration (three.js physical light units → the diorama look). */
-const KEY_SCALE = 1.35;
-const HEMI_SCALE = 1.25;
+const KEY_SCALE = 1.85;
+const HEMI_SCALE = 0.95;
 /** Dim neutral environment for metals (binding decision #14b): ≈0.35 by day → 0.12 at night. */
 const ENV_DAY = 0.35;
 const ENV_NIGHT = 0.12;

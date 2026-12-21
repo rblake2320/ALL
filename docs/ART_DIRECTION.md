@@ -41,6 +41,8 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
   a big pale moon, warm interior lamps, emissive windows glowing at night. Full-moon nights tint everything slightly green.
 - Ground: muted moss grass with subtle noise, cracked sidewalk, dark road with faded lines, neighbouring crooked houses,
   dead trees and an iron fence fading into fog.
+- Home lawn on High/Ultra: instanced 3D tufts (`src/render/world/lawn.ts`), one draw call, open tiles only, thinning at the lot edge.
+- Contact shading on High/Ultra: screen-space, from the scene pass's own depth (`src/render/core/ambientOcclusion.ts`), plum-tinted.
 - Post: ACES tonemapping, subtle bloom on emissives, gentle vignette. No heavy grain/chromatic aberration.
 - **Miniature-set look (signature, High/Ultra; `src/render/core/diorama.ts`):** tilt-shift focus keeps the middle
   60 % of the view sharp and softens the top and bottom edges (max 4.5 px at 720p, scaled with view height), so the

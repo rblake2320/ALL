@@ -78,6 +78,7 @@ import {
 import { questsSchema } from './questsSchema';
 import { makeTownSchema, optionalRegionId, optionalWelcome } from './townSchema';
 import { normalizeBuild, type ZombieBuild } from '../../shared/zombieBuild';
+import { DEFAULT_STYLE, normalizeStyle, type ZombieStyle } from '../../shared/zombieStyle';
 import { jobsSchema } from './jobsSchema';
 import { petsSchema } from './petsSchema';
 import { homeServicesSchema } from './homeServicesSchema';
@@ -408,12 +409,29 @@ const optionalBuild: Check<ZombieBuild | undefined> = (v, ctx) => {
   return undefined;
 };
 
+/**
+ * AgentState.style (cosmetic): absent stays absent; unknown slots and values are dropped with a note, and a style that
+ * keeps nothing but defaults is not written (never fatal: the zombie draws with the default look).
+ */
+const optionalStyle: Check<ZombieStyle | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  const s = normalizeStyle(v);
+  const raw = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  const keys = raw ? Object.keys(raw) : [];
+  const kept = s ? Object.keys(s).length : 0;
+  // defaults written explicitly are not an error: they are only folded away
+  const defaults = keys.filter((k) => (k === 'walk' || k === 'idle' || k === 'stance') && raw !== null && Object.getOwnPropertyDescriptor(raw, k)?.value === DEFAULT_STYLE[k]).length;
+  if (!raw || kept + defaults !== keys.length) ctx.report('dropped', 'zombie style had unknown choices; those were reset to the default');
+  return s ?? undefined;
+};
+
 const agentSchema: Check<AgentState> = obj<AgentState>(
   {
     id,
     regionId: optionalRegionId,
     welcome: optionalWelcome,
     build: optionalBuild,
+    style: optionalStyle,
     role: lit(AGENT_ROLES, 'townie'),
     presence: lit(PRESENCES, 'offLot'),
     firstName: str({ max: LIMITS.maxName, def: 'Unnamed' }),

@@ -269,6 +269,12 @@ export interface AgentState {
    * townies, older saves and zombies made without one; never written as null, so worlds without builds are unchanged.
    */
   build?: import('../shared/zombieBuild').ZombieBuild;
+  /**
+   * The Style chosen in Create-a-Zombie (walk, idle, stance; src/shared/zombieStyle.ts). COSMETIC: only the renderer
+   * reads it, no sim system does. Only non-default slots are stored and the field is absent when every slot is the
+   * default, so older saves and zombies made without one are unchanged.
+   */
+  style?: import('../shared/zombieStyle').ZombieStyle;
   presence: Presence;
   firstName: string;
   lastName: string;

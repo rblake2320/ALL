@@ -6,6 +6,7 @@ import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AnimState, ZombieAppearance } from '../../../../shared/appearance';
 import { intactLimbs } from '../../../../shared/appearance';
+import type { ZombieStyle } from '../../../../shared/zombieStyle';
 import type { PreviewBodyStatus, PreviewStage } from '../../../../render/contracts';
 import { castBody, isCastBodyId } from '../../../../shared/cast';
 import { t } from '../../../../i18n';
@@ -32,7 +33,7 @@ function safe(fn: () => void) {
   }
 }
 
-export function CazStage({ appearance, memberKey, tryOnName = '' }: { appearance: ZombieAppearance; memberKey: number; /** Name of the premium body shown as a preview ('' = none). */ tryOnName?: string }) {
+export function CazStage({ appearance, memberKey, style, tryOnName = '' }: { appearance: ZombieAppearance; memberKey: number; style?: ZombieStyle; /** Name of the premium body shown as a preview ('' = none). */ tryOnName?: string }) {
   const game = useGameController();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -75,6 +76,8 @@ export function CazStage({ appearance, memberKey, tryOnName = '' }: { appearance
   const compactPoses = size.width > 0 && size.width < remPx * 31;
   const appRef = useRef(appearance);
   appRef.current = appearance;
+  const styleRef = useRef(style);
+  styleRef.current = style;
   const poseRef = useRef(pose);
   poseRef.current = pose;
 
@@ -92,6 +95,7 @@ export function CazStage({ appearance, memberKey, tryOnName = '' }: { appearance
       const s = stage;
       safe(() => s.setLimbs(intactLimbs()));
       safe(() => s.setAppearance(appRef.current));
+      safe(() => s.setStyle?.(styleRef.current));
       safe(() => s.setAnim(poseRef.current));
       safe(() => s.setExpression(poseExpression(poseRef.current)));
       safe(() => s.setYaw(yawRef.current));
@@ -110,6 +114,13 @@ export function CazStage({ appearance, memberKey, tryOnName = '' }: { appearance
     const s = stageRef.current;
     if (s) safe(() => s.setAppearance(appearance));
   }, [appearance]);
+
+  // the Style tab's walk / idle / stance on the turntable (the Shuffle pose shows the walk)
+  const styleSig = `${style?.walk ?? ''}|${style?.idle ?? ''}|${style?.stance ?? ''}`;
+  useEffect(() => {
+    const s = stageRef.current;
+    if (s) safe(() => s.setStyle?.(styleRef.current));
+  }, [styleSig]);
 
   // A fresh zombie greets you.
   useEffect(() => {

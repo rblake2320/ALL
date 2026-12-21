@@ -9,6 +9,7 @@ import type { SimulationAPI } from '../sim/contracts';
 import type { WorldState } from '../sim/types';
 import type { RendererAPI } from '../render/contracts';
 import type { GameEnv, TimerHandle } from './env';
+import { worldLineage } from '../persistence/lineage';
 
 export const AUTOSAVE_PREFIX = 'auto-';
 export const MANUAL_PREFIX = 'save-';
@@ -35,8 +36,26 @@ export function seedTag(seed: unknown): string {
   return n.toString(16).padStart(8, '0');
 }
 
-export function autosaveSlotFor(world: Pick<WorldState, 'seed'>): string {
-  return `${AUTOSAVE_PREFIX}${seedTag(world.seed)}`;
+/** The part of a world's slot names that identifies the world (persistence/lineage.ts). */
+export type WorldIdentity = Pick<WorldState, 'seed' | 'lineage'>;
+
+/**
+ * `<seed8>` for a world made in-game (no lineage: the names every save before the lineage field used), `<seed8>-<lineage>`
+ * for an imported one. The lineage is stamped by the importer, never taken from a file, so an imported world can never
+ * name another world's slots — even one with the same seed, and even after "Save as" and a reload.
+ */
+export function worldTag(world: WorldIdentity): string {
+  const lineage = worldLineage(world);
+  return lineage ? `${seedTag(world.seed)}-${lineage}` : seedTag(world.seed);
+}
+
+export function autosaveSlotFor(world: WorldIdentity): string {
+  return `${AUTOSAVE_PREFIX}${worldTag(world)}`;
+}
+
+/** A per-world autosave slot as autosaveSlotFor makes them (`auto-<seed8>` or `auto-<seed8>-<lineage>`). */
+export function isWorldAutosaveSlot(slotId: unknown): slotId is string {
+  return typeof slotId === 'string' && /^auto-[0-9a-f]{8}(-[a-z0-9]{8,20})?$/.test(slotId);
 }
 
 export function isAutoOrEmergency(slotId: string | null | undefined): boolean {
@@ -51,9 +70,9 @@ export function isReservedSlot(slotId: string | null | undefined): boolean {
 }
 
 /** Manual "Save" target: the slot the game was loaded from, unless that was an autosave / emergency slot. */
-export function manualSlotFor(world: Pick<WorldState, 'seed'>, loadedFrom: string | null): string {
+export function manualSlotFor(world: WorldIdentity, loadedFrom: string | null): string {
   if (loadedFrom && !isReservedSlot(loadedFrom) && isValidSlotId(loadedFrom)) return loadedFrom.toLowerCase();
-  return `${MANUAL_PREFIX}${seedTag(world.seed)}`;
+  return `${MANUAL_PREFIX}${worldTag(world)}`;
 }
 
 /**

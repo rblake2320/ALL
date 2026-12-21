@@ -36,6 +36,7 @@ import { MAX_SAVE_BYTES, RESERVED_KEYS } from './sanitize';
 import type { RepairHook } from './semanticRepair';
 import { sha256Hex, sha256HexSync } from './sha256';
 import { decodeMetaRecord, encodeMetaRecord } from './slotMeta';
+import { newWorldLineage } from './lineage';
 import { canonicalSlotId, isAutosaveId, parseSlotKey, SLOT_PREFIX, slotKeys, type SlotRole } from './slotKeys';
 import { GAME_VERSION } from './version';
 
@@ -425,6 +426,9 @@ export class SaveManagerImpl implements SaveManager {
     if (!d.ok) return { ok: false, code: d.code, error: d.error };
     const p = await prepareWorld(d.envelope, { migrations: this.migrations, targetSchemaVersion: this.schemaVersion, repair: this.repair });
     if (!p.ok) return { ok: false, code: p.code, error: p.error };
+    // Every imported world gets a FRESH lineage, whatever the file says (lineage.ts): the game derives its autosave slot,
+    // default manual slot and journal namespace from it, so an imported world can never write another world's slots.
+    p.world.lineage = newWorldLineage();
     let payloadText: string;
     try {
       payloadText = canonicalJson(p.world, { dropKeys: RESERVED_KEYS });

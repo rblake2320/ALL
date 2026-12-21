@@ -131,7 +131,8 @@ object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-
 
 Code: `src/persistence/loadPipeline.ts`, `sanitize.ts`, `envelope.ts`, `canonicalJson.ts`, `meta.ts`,
 `gzip.ts`, `validation/**`, `saveManager.ts`; `electron/fileStore.ts`. Tests: `tests/unit/persistence/**`, in
-particular `untrustedImport.test.ts` (re-sealed hostile files), `sanitize.test.ts`, `reservedKeys.test.ts`,
+particular `untrustedImport.test.ts` (re-sealed hostile files), `importLineage.test.ts` (and its game-level twin in
+`tests/unit/game/`: an imported file with another world's seed never touches that world's saves or journal), `sanitize.test.ts`, `reservedKeys.test.ts`,
 `validation.test.ts`, `regionSnapshotBudget.test.ts`, `crash.test.ts`; `tests/unit/electron/fileStore.test.ts`, `windowsQuirks.test.ts`.
 
 Load order for a stored save or an imported file, every stage total (a failure is a typed result, never an
@@ -159,7 +160,15 @@ exception):
    snapshot's `floors` are never padded: a snapshot whose `floors` do not cover its lot is dropped and the region
    regenerated from the seed, so 2,000 snapshots claiming 512 × 512 lots cannot expand a small file into hundreds of
    millions of tiles (`regionSnapshotBudget.test.ts`).
-9. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
+9. **Lineage** (imports only, `src/persistence/lineage.ts`, D-090): the importer replaces the world's `lineage`
+   with a fresh random one (16 hex chars from `crypto.getRandomValues`), whatever the file carried. The game names a
+   world's autosave slot, default manual slot and crash-journal namespace after its seed AND lineage
+   (`auto-<seed8>-<lineage>`; a world made in-game has no lineage and keeps `auto-<seed8>`), so a file can never
+   select another world's slots: its seed, and every other field, is attacker-chosen (§5), its lineage is not.
+   Before this (security review 2026-12-16), a file with the victim's seed, once imported and played, autosaved
+   over the victim's world and its backup and purged its crash journal. Validation keeps a well-formed lineage
+   (`[a-z0-9]{8,20}`) of a stored world and drops anything else (the world then falls back to its seed slots).
+10. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 
 **Writes** (desktop, `electron/fileStore.ts`): exclusive-create temp file → write → `fsync` → `rename` over the

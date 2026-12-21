@@ -62,7 +62,9 @@ the Save dialog opens in Documents. Anything else is cancelled.
 sub-frame), URL `app://game/…` (or the dev origin when unpackaged). Arguments are validated in main
 (`ipcHandlers.ts`), never trusted from the preload: exact argument count, types, byte payloads only
 (`Uint8Array`/`ArrayBuffer`/typed-array views — no strings or arrays), 64 MiB per value, 512 data files max and
-2 GiB of data in total (`electron/fileStore.ts`; a write past it fails with `quota`).
+2 GiB of data in total (`electron/fileStore.ts`; a write past it fails with `quota`). Both limits are checked and
+reserved before the write's first `await`, so concurrent writes cannot pass them together: a new key holds one of the
+512 file slots while its first write is in flight and releases it if that write fails (`fileStoreKeySlots.test.ts`).
 Storage keys use the grammar `[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*`, ≤ 120 chars, no Windows device name
 (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`, superscript-digit variants) in any segment — traversal (`..`,
 `/`, `\`, drive letters, NUL, `:` streams) is impossible by construction, and the derived file name is checked
@@ -131,7 +133,7 @@ Code: `src/persistence/loadPipeline.ts`, `sanitize.ts`, `envelope.ts`, `canonica
 `gzip.ts`, `validation/**`, `saveManager.ts`; `electron/fileStore.ts`. Tests: `tests/unit/persistence/**`, in
 particular `untrustedImport.test.ts` (re-sealed hostile files), `importLineage.test.ts` (and its game-level twin in
 `tests/unit/game/`: an imported file with another world's seed never touches that world's saves or journal), `sanitize.test.ts`, `reservedKeys.test.ts`,
-`validation.test.ts`, `crash.test.ts`; `tests/unit/electron/fileStore.test.ts`, `windowsQuirks.test.ts`.
+`validation.test.ts`, `regionSnapshotBudget.test.ts`, `crash.test.ts`; `tests/unit/electron/fileStore.test.ts`, `windowsQuirks.test.ts`.
 
 Load order for a stored save or an imported file, every stage total (a failure is a typed result, never an
 exception):
@@ -153,7 +155,11 @@ exception):
    else become `null` with a warning.
 8. **Migration** (pure, defensive) → **structural validation/repair** of every WorldState field (types, ranges,
    ids, references; broken entries dropped, broken top-level structures fatal) → the engine's `repairWorld`
-   (exceptions contained) → validated again.
+   (exceptions contained) → validated again. Floor-list repair is bounded: the home lot's short `floors` list is
+   padded to `width × depth`, at most 512 × 512 = 262,144 tiles once per save, whatever the file holds; a region
+   snapshot's `floors` are never padded: a snapshot whose `floors` do not cover its lot is dropped and the region
+   regenerated from the seed, so 2,000 snapshots claiming 512 × 512 lots cannot expand a small file into hundreds of
+   millions of tiles (`regionSnapshotBudget.test.ts`).
 9. **Lineage** (imports only, `src/persistence/lineage.ts`, D-090): the importer replaces the world's `lineage`
    with a fresh random one (16 hex chars from `crypto.getRandomValues`), whatever the file carried. The game names a
    world's autosave slot, default manual slot and crash-journal namespace after its seed AND lineage

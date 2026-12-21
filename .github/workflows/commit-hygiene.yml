@@ -1,0 +1,26 @@
+# Commits in a pull request may not carry an AI assistant's identity or session data (AGENTS.md rule 14).
+# Runs on every pull request, docs-only ones included, and needs nothing installed.
+name: Commit hygiene
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    name: Commit hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check the pull request's commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-commit-hygiene.mjs "$BASE" "$HEAD"

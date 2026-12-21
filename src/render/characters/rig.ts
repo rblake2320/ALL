@@ -443,9 +443,10 @@ export class GltfRig implements RigImpl {
     return (LOCOMOTION_ANIMS.has(plan.clip) ? this.speed : 1) * plan.timeScale;
   }
 
-  /** The Style (walk, idle, stance; resolved by the handle). A new walk re-plans the current clip (its gait). */
+  /** The Style (walk, idle, stance, resting face; resolved by the handle). A new walk re-plans the current clip (its gait). */
   setStyle(style: FullZombieStyle): void {
     this.styleLayer.setStyle(style);
+    this.face.setRestingFace(style.face);
     if (style.walk === this.walkStyle) return;
     this.walkStyle = style.walk;
     this.play(resolveAnim(this.requested, this.limbs, this.hasClip, this.walkStyle), false);
@@ -593,6 +594,8 @@ export class GltfRig implements RigImpl {
       this.heldSide = this.hand;
     }
     // mood carriage over the clip (chest / neck / head / shoulders; disjoint from the hold layer's arm bones)
+    const rest = this.face.resting;
+    this.posture.setResting(rest ? rest.carriage : null, rest ? rest.weight : 0);
     this.posture.apply(dt, postureW);
     // the chosen Style over the clip, after the posture layer (walk motion fades out while a walker stands still)
     styleW.loco *= Math.min(1, this.speed * 4);

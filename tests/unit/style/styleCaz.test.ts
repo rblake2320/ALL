@@ -32,7 +32,7 @@ describe('sanitizeMemberPatch: style', () => {
     const getter = {};
     Object.defineProperty(getter, 'style', { enumerable: true, get: () => ({ walk: 'march' }) });
     for (const p of [inherited, getter]) expect('style' in sanitizeMemberPatch(base(), p)).toBe(false);
-    const m = sanitizeMemberPatch(base(), { style: { __proto__: { walk: 'march' }, idle: 'scratch', groan: 'howl', walk2: 'x' } });
+    const m = sanitizeMemberPatch(base(), { style: { __proto__: { walk: 'march' }, idle: 'scratch', groan: 'yodel', walk2: 'x' } });
     expect(m.style).toEqual({ idle: 'scratch' });
     expect(Object.getPrototypeOf(m.style)).toBe(Object.prototype);
   });

@@ -31,7 +31,7 @@ Later, **armories** save whole builds (role, gear, styles, colours, loadout) and
 |---|---|---|
 | Side | not used: everyone is a zombie lodger; the fight side is Frontier opt-in (`combat-power.md`) | n/a |
 | Mentor and origin | **Cause of death**: Plague, Graveyard, Swamp, Lab, Curse | Build tab, step 1 |
-| Personality | Traits and aspiration (exist) plus **Style**: walk, idle, stance (built, §5); groan set, expressions, emotes, signature pose (later) | Personality tab; Style tab |
+| Personality | Traits and aspiration (exist) plus **Style**: walk, idle, stance, resting face, groan set (built, §5); emotes, signature pose (later) | Personality tab; Style tab |
 | Body | Classic body sliders or one of the sculpted bodies | Body tab |
 | Power set and role | **Rot power** with its two roles: Pestilence, Bone, Bog, Fungal, Grave Call, Voltage | Build tab, step 2 |
 | Weapon | **Weapon style**: Claws, Club, Blade, Polearm, Thrown, Launcher, Chains, Contraption | Build tab, step 3 |
@@ -133,11 +133,30 @@ default style draws nothing: the layer then edits no bone (a test compares every
   `src/ui/shell/screens/caz/CazStyle.tsx`, `src/game/cazState.ts`, `src/sim/engine/world.ts`,
   `src/persistence/validation/worldSchema.ts`, `heldProps.ts` (`WELDED_PROP_HANDS`). Tests: `tests/unit/style/` (6 files).
 
+### Step 2 (2026-12-21): resting face and groan set
+
+Two more slots of `AgentState.style`, under the same rules as step 1 (cosmetic, only non-default slots stored, no schema
+version change, nothing in the simulation reads them). All choices are free for now.
+
+| Slot | Choices | Where chosen | How it is drawn or heard |
+|---|---|---|---|
+| `face` | mood (default), laugh, angry, smug | Style tab | `RESTING_FACES` in `src/render/characters/face.ts`: face morphs at 0.75 to 0.9 (smug uses the flirty morph) plus the matching mood carriage at 0.4 to 0.5. Shown only while the agent's expression is neutral and the clip acts no face of its own, so a real feeling, crying, sleeping and so on look exactly as before |
+| `groan` | mumble (default), rasp, gurgle, howl | Voice tab, beside the pitch | `applyGroanSet` in `src/audio/voice/groanish.ts`, over the finished voice plan: same words, timing and pitch setting, no random number drawn. Rasp adds air, fast roughness and drive; gurgle a slow bubbling pulse and a darker throat; howl round vowels that swoop up. A howled scream keeps its pitch and vowels |
+
+- **Limit: sculpted bodies.** Cast and premium bodies have one carved face with no morphs. A resting face shows there
+  only as the head and shoulder carriage, plus the eye tint on bodies that expose an eye material. The tab says so.
+- **Not covered.** The HUD portraits keep showing mood. The capsule stand-in draws no resting face. Household sounds that use
+  the voice synth without an agent (radio, TV, ambience) keep the plain voice.
+- **Loudness.** Measured offline in Chromium over 12 emotions, 3 pitches and 2 seeds: each set averages within 0.1 dB of
+  mumble; single utterances differ by up to about 7 dB.
+- Code: also `posture.ts` (`setResting`), `rig.ts`, `castRig.ts`, `src/audio/engine.ts` (`voice`, last argument),
+  `src/game/events.ts`, `CazVoice.tsx`. Tests: `tests/unit/style/restingFace.test.ts`, `tests/unit/audio/groan-sets.test.ts`.
+
 ## 6. Next phases
 
 | Phase | What | Notes |
 |---|---|---|
-| 3 (rest) | **Style**: groan set, expressions, emotes, signature pose; unlock rules (§3.6 "how unlocked") | Keyframed walk and idle variant clips on the shared rig once Blender work is possible, replacing or deepening the runtime layer of step 1 |
+| 3 (rest) | **Style**: emotes, signature pose; unlock rules (§3.6 "how unlocked") | Keyframed walk and idle variant clips on the shared rig once Blender work is possible, replacing or deepening the runtime layer of step 1 |
 | 4 | **Rot-power life abilities** (three per power) and skill points | Pest Control, Bone Craft, Ghoul Helper, ... |
 | 5 | **Saved builds** (armories) and the **Zombie Card** showing the build in play | |
 | 6 | **Frontier fight use**: abilities, combo strings, movement dodges, gear and sets | With the combat system (`combat-power.md`) |

@@ -5,6 +5,7 @@
  */
 import type { VoiceEmotion } from '../../shared/audioIds';
 import { VOICE_EMOTIONS } from '../../shared/audioIds';
+import { isGroanSetId, type GroanSetId } from '../../shared/zombieStyle';
 import { createRng, hashSeed, type Rng } from '../prng';
 
 export type VowelId = 'a' | 'e' | 'i' | 'o' | 'u' | 'ae' | 'uh' | 'schwa';
@@ -203,11 +204,74 @@ function semis(f: number, st: number): number {
   return Math.min(1000, Math.max(45, f * Math.pow(2, st / 12)));
 }
 
+const GROAN_LEVEL: Readonly<Record<GroanSetId, number>> = { mumble: 1, rasp: 1, gurgle: 1.24, howl: 0.74 };
+const HOWL_VOWELS: Partial<Record<VowelId, VowelId>> = { a: 'o', ae: 'o', uh: 'o', schwa: 'u', e: 'o', i: 'u' };
+
+/**
+ * The Style's groan set (shared/zombieStyle.ts) laid over a finished plan. It keeps the words, the timing and the
+ * emotion's melody and draws no random number, so 'mumble' (and anything unknown) is the plan exactly as it was.
+ * GROAN_LEVEL keeps the sets about as loud as each other (measured offline in Chromium). The source wave (`buzz`) is
+ * left alone: render.ts swaps saw for pulse at 0.3, which would make some zombies jump in loudness.
+ */
+function applyGroanSet(plan: VoicePlan, set: GroanSetId): VoicePlan {
+  const tb = plan.timbre;
+  const pitch = (s: VoiceSyllable, st: number): VoiceSyllable => {
+    const o = { ...s, f0Start: semis(s.f0Start, st), f0End: semis(s.f0End, st) };
+    if (s.f0Mid !== undefined) o.f0Mid = semis(s.f0Mid, st);
+    return o;
+  };
+  switch (set) {
+    case 'rasp': // dry and scratchy: fast deep roughness, air, a hard edge, hardly any vibrato
+      return {
+        ...plan,
+        level: plan.level * GROAN_LEVEL[set],
+        timbre: { ...tb, roughRate: 62 + tb.roughRate * 0.3, jitter: tb.jitter * 2.2, bright: tb.bright * 1.15 },
+        roughness: Math.min(0.9, plan.roughness + 0.4),
+        breath: Math.min(0.8, plan.breath + 0.3),
+        drive: Math.min(1, plan.drive + 0.35),
+        vibDepth: plan.vibDepth * 0.3,
+        syllables: plan.syllables.map((s) => pitch(s, -1.5)),
+      };
+    case 'gurgle': // wet: a slow bubbling pulse, a dark closed throat, wobbling pitch
+      return {
+        ...plan,
+        level: plan.level * GROAN_LEVEL[set],
+        timbre: { ...tb, roughRate: 11 + tb.roughRate * 0.1, jitter: tb.jitter * 3, formantScale: tb.formantScale * 0.88, bright: tb.bright * 0.6 },
+        roughness: 0.9,
+        nasal: Math.min(1, plan.nasal + 0.25),
+        vibRate: plan.vibRate * 1.4,
+        vibDepth: plan.vibDepth * 2.2,
+        syllables: plan.syllables.map((s) => pitch(s, -2.5)),
+      };
+    case 'howl': // long round vowels that swoop up in the middle, clean, with a wide slow vibrato
+      return {
+        ...plan,
+        level: plan.level * GROAN_LEVEL[set],
+        timbre: { ...tb, bright: tb.bright * 0.85 },
+        roughness: plan.roughness * 0.35,
+        drive: plan.drive * 0.5,
+        vibRate: plan.vibRate * 0.85,
+        vibDepth: plan.vibDepth * 2.6,
+        syllables: plan.syllables.map((s) => {
+          if (plan.emotion === 'scream') return { ...s, coda: 'none' as const }; // already a howl, and higher would shriek
+          const o = pitch(s, 2);
+          o.f0Mid = semis(Math.max(o.f0Start, o.f0End, o.f0Mid ?? 0), 4);
+          o.vowel = HOWL_VOWELS[s.vowel] ?? s.vowel;
+          o.vowelEnd = 'u';
+          o.coda = 'none';
+          return o;
+        }),
+      };
+    default:
+      return plan;
+  }
+}
+
 /**
  * Plan an utterance. Deterministic for identical inputs. `variant` picks different "words" for the same
- * zombie/emotion (the engine passes an utterance counter).
+ * zombie/emotion (the engine passes an utterance counter); `groan` is the zombie's groan set (default: mumble).
  */
-export function planVoice(seed: unknown, pitch01: unknown, emotionIn: unknown, durationMs: unknown, variant: number = 0): VoicePlan {
+export function planVoice(seed: unknown, pitch01: unknown, emotionIn: unknown, durationMs: unknown, variant: number = 0, groan?: unknown): VoicePlan {
   const emotion = sanitizeEmotion(emotionIn);
   const pros = PROSODY[emotion];
   const timbre = timbreFromSeed(seed, pitch01);
@@ -277,7 +341,7 @@ export function planVoice(seed: unknown, pitch01: unknown, emotionIn: unknown, d
     }
   }
 
-  return {
+  const plan: VoicePlan = {
     emotion,
     duration: dur,
     timbre,
@@ -290,4 +354,5 @@ export function planVoice(seed: unknown, pitch01: unknown, emotionIn: unknown, d
     level: pros.level,
     syllables,
   };
+  return isGroanSetId(groan) ? applyGroanSet(plan, groan) : plan;
 }

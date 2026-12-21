@@ -25,6 +25,9 @@
 import * as THREE from 'three';
 import type { AnyAnimState, LimbState } from '../../shared/appearance';
 import { DEFAULT_STYLE, type FullZombieStyle, type IdleStyleId, type StanceId, type WalkStyleId } from '../../shared/zombieStyle';
+
+/** The slots this layer draws (the resting face is the face's and the posture layer's job, the groan the audio's). */
+export type MotionStyle = Pick<FullZombieStyle, 'walk' | 'idle' | 'stance'>;
 import { HANDS_DOWN_PRONE_ANIMS, OFF_FEET_ANIMS } from './plan';
 
 export const STYLE_BONES = [
@@ -247,7 +250,7 @@ export interface StyleWeights {
  */
 const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
-export function styleFrame(style: FullZombieStyle, wts: StyleWeights, walkT: number, walkPhase: number, idleT: number, seed: number, arm: 'L' | 'R' | null, out: Float32Array): Float32Array {
+export function styleFrame(style: MotionStyle, wts: StyleWeights, walkT: number, walkPhase: number, idleT: number, seed: number, arm: 'L' | 'R' | null, out: Float32Array): Float32Array {
   out.fill(0);
   addStance(style.stance, clamp01(wts.stand), out);
   addWalk(style.walk, walkT, walkPhase, clamp01(wts.loco), out);
@@ -269,7 +272,7 @@ export class StyleLayer {
   private readonly frame = new Float32Array(STYLE_SIZE);
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
-  private style: FullZombieStyle = { ...DEFAULT_STYLE };
+  private style: MotionStyle = { ...DEFAULT_STYLE };
   private plain = true;
   private idleT = 0;
   private walkT = 0;
@@ -294,7 +297,7 @@ export class StyleLayer {
   }
 
   /** The style to draw (already resolved: every slot filled). */
-  setStyle(style: FullZombieStyle): void {
+  setStyle(style: MotionStyle): void {
     this.style = { walk: style.walk, idle: style.idle, stance: style.stance };
     this.plain = style.walk === DEFAULT_STYLE.walk && style.idle === DEFAULT_STYLE.idle && style.stance === DEFAULT_STYLE.stance;
   }

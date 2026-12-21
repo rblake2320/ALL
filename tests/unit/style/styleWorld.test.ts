@@ -90,7 +90,9 @@ describe('style -> game -> save', () => {
       [[], undefined],
       [null, undefined],
       [{ ...PICK, stance: 'crouched' }, { walk: 'stagger', idle: 'twitch' }],
-      [{ ...PICK, groan: 'howl' }, PICK],
+      [{ ...PICK, emote: 'bow' }, PICK],
+      [{ face: 'smug', groan: 'yodel' }, { face: 'smug' }],
+      [{ face: 'happy', groan: 'howl' }, { groan: 'howl' }],
       [JSON.parse('{"__proto__":{"walk":"march"},"idle":"hum"}'), { idle: 'hum' }],
     ];
     for (const [bad, want] of cases) {
@@ -103,7 +105,7 @@ describe('style -> game -> save', () => {
       expect(v.warnings.some((m) => /zombie style/.test(m)), JSON.stringify(bad)).toBe(true);
     }
     // control: a valid style is kept with no note; explicit defaults are folded away with no note
-    w.agents[id].style = { walk: 'march', idle: 'sway', stance: 'hunched' };
+    w.agents[id].style = { walk: 'march', idle: 'sway', stance: 'hunched', face: 'mood', groan: 'mumble' };
     const v = validateWorld(JSON.parse(JSON.stringify(w)));
     expect(v.ok && v.world.agents[id].style).toEqual({ walk: 'march' });
     expect(v.ok && v.warnings).toEqual([]);

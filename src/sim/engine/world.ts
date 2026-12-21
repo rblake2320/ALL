@@ -234,7 +234,7 @@ export function createNewWorldWith(opts: NewGameOptions, deps: WorldDeps): World
     // the Create-a-Zombie build: kept only when complete and valid; no rng is drawn (seeded worlds stay identical)
     const build = normalizeBuild(spec ? (spec as { build?: unknown }).build : undefined);
     if (build) a.build = build;
-    // the cosmetic Style (walk, idle, stance): renderer-only, no rng drawn, absent when every slot is the default
+    // the cosmetic Style (walk, idle, stance, face, groan): renderer and audio only, no rng drawn, absent when every slot is the default
     const style = normalizeStyle(spec ? (spec as { style?: unknown }).style : undefined);
     if (style) a.style = style;
     for (const s of SKILL_IDS) a.skills[s] = { level: 0, xp: eng.rng.int(0, 40) };

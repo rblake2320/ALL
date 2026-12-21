@@ -366,8 +366,8 @@ export class FakeAudio implements AudioAPI {
   stopAllLoops(): void {
     this.rec('stopAllLoops', []);
   }
-  voice(seed: number, pitch: number, emotion: string, ms: number, spatial?: SpatialHint): void {
-    this.rec('voice', [seed, pitch, emotion, ms, spatial]);
+  voice(seed: number, pitch: number, emotion: string, ms: number, spatial?: SpatialHint, groan?: string): void {
+    this.rec('voice', groan === undefined ? [seed, pitch, emotion, ms, spatial] : [seed, pitch, emotion, ms, spatial, groan]);
   }
   music(mood: string): void {
     this.rec('music', [mood]);

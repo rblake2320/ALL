@@ -1,11 +1,12 @@
 /**
- * Style tab (phase 3 step 1, docs/CHARACTER_BUILD.md §5): walk, idle and stance from the approved lists of
+ * Style tab (phase 3, docs/CHARACTER_BUILD.md §5): walk, idle, stance and resting face from the approved lists of
  * zombie-build-system.md §3.6. Style is cosmetic: it is saved with the zombie and drawn by the renderer's style layer,
- * and never changes a number. The turntable shows the choices (Shuffle pose for the walk). Groan set, expressions,
- * emotes and the signature pose are named as later updates, never offered.
+ * and never changes a number. The turntable shows the choices (Shuffle pose for the walk). The groan set is
+ * chosen on the Voice tab, beside the pitch. Emotes and the signature pose are named as later updates, never offered.
  */
 import { t } from '../../../../i18n';
 import {
+  FACE_STYLE_IDS,
   IDLE_STYLE_IDS,
   STANCE_IDS,
   WALK_STYLE_IDS,
@@ -23,7 +24,7 @@ const label = (slot: Slot, id: string): string => {
   return DEFAULT_STYLE[slot] === id ? t('style.default', { name }) : name;
 };
 
-function Section({ slot, ids, value, onChange }: { slot: Slot; ids: readonly string[]; value: string; onChange: (v: string) => void }) {
+export function StyleSection({ slot, ids, value, onChange }: { slot: Slot; ids: readonly string[]; value: string; onChange: (v: string) => void }) {
   const id = `caz-style-${slot}`;
   return (
     <section class="sh-build__step" aria-labelledby={id}>
@@ -53,9 +54,10 @@ export function StyleTab({ member, update }: MemberEditorProps) {
     <div class="sh-tab sh-tab--style" data-testid="caz-style">
       <p class="sh-hint">{t('style.intro')}</p>
       <p class="sh-hint">{t('style.previewHint')}</p>
-      <Section slot="walk" ids={WALK_STYLE_IDS} value={style.walk} onChange={(v) => set('walk', v)} />
-      <Section slot="idle" ids={IDLE_STYLE_IDS} value={style.idle} onChange={(v) => set('idle', v)} />
-      <Section slot="stance" ids={STANCE_IDS} value={style.stance} onChange={(v) => set('stance', v)} />
+      <StyleSection slot="walk" ids={WALK_STYLE_IDS} value={style.walk} onChange={(v) => set('walk', v)} />
+      <StyleSection slot="idle" ids={IDLE_STYLE_IDS} value={style.idle} onChange={(v) => set('idle', v)} />
+      <StyleSection slot="stance" ids={STANCE_IDS} value={style.stance} onChange={(v) => set('stance', v)} />
+      <StyleSection slot="face" ids={FACE_STYLE_IDS} value={style.face} onChange={(v) => set('face', v)} />
       <p class="sh-hint sh-build__phase">{t('style.phaseNote')}</p>
     </div>
   );

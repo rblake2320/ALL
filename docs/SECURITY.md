@@ -130,7 +130,7 @@ object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-
 Code: `src/persistence/loadPipeline.ts`, `sanitize.ts`, `envelope.ts`, `canonicalJson.ts`, `meta.ts`,
 `gzip.ts`, `validation/**`, `saveManager.ts`; `electron/fileStore.ts`. Tests: `tests/unit/persistence/**`, in
 particular `untrustedImport.test.ts` (re-sealed hostile files), `sanitize.test.ts`, `reservedKeys.test.ts`,
-`validation.test.ts`, `crash.test.ts`; `tests/unit/electron/fileStore.test.ts`, `windowsQuirks.test.ts`.
+`validation.test.ts`, `regionSnapshotBudget.test.ts`, `crash.test.ts`; `tests/unit/electron/fileStore.test.ts`, `windowsQuirks.test.ts`.
 
 Load order for a stored save or an imported file, every stage total (a failure is a typed result, never an
 exception):
@@ -152,7 +152,11 @@ exception):
    else become `null` with a warning.
 8. **Migration** (pure, defensive) → **structural validation/repair** of every WorldState field (types, ranges,
    ids, references; broken entries dropped, broken top-level structures fatal) → the engine's `repairWorld`
-   (exceptions contained) → validated again.
+   (exceptions contained) → validated again. Floor-list repair is bounded: the home lot's short `floors` list is
+   padded to `width × depth`, at most 512 × 512 = 262,144 tiles once per save, whatever the file holds; a region
+   snapshot's `floors` are never padded: a snapshot whose `floors` do not cover its lot is dropped and the region
+   regenerated from the seed, so 2,000 snapshots claiming 512 × 512 lots cannot expand a small file into hundreds of
+   millions of tiles (`regionSnapshotBudget.test.ts`).
 9. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 

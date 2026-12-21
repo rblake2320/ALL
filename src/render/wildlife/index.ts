@@ -1,8 +1,10 @@
 /**
  * Ambient wildlife renderer (W-075 render part). The sim recomputes the lot's critters from the seed and the clock
  * (src/sim/systems/wildlife, nothing is saved); this layer reads that list a few times a second and draws it with the
- * wildlife rigs (songbird, pigeon, squirrel, bat, frog; fireflies have no model). Like the pets, a species' model is
- * only fetched when one of its critters is inside the camera's view, and everything is released on dispose.
+ * wildlife rigs (songbird, pigeon, squirrel, bat, frog; fireflies have no model). A species' model is fetched when one
+ * of its critters first comes into the camera's view, and the rest are fetched in the background WARM_AFTER_SEC after
+ * the world starts drawing, so an animal that first shows up after the network has gone can still be drawn. A failed
+ * download is tried again after a pause. Everything is released on dispose.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -20,6 +22,11 @@ const FALLBACK_CLIPS = ['idle', 'idle-tail', 'perch-idle', 'fly', 'walk'];
 const READ_EVERY_SEC = 0.1;
 const EASE_PER_SEC = 14;
 const SNAP_TILES = 6;
+/** Seconds of drawing before the species not seen yet are fetched, so they do not compete with the world's own models. */
+export const WARM_AFTER_SEC = 5;
+/** Pause before a failed download may be tried again; doubles with each failure in a row, up to the maximum. */
+export const RETRY_FIRST_MS = 30_000;
+export const RETRY_MAX_MS = 600_000;
 export const WILDLIFE_VIEW_MARGIN = 3;
 
 interface Template {
@@ -126,9 +133,11 @@ export class WildRig {
 }
 
 export interface WildlifeLibrary {
-  /** Start loading one species (idempotent); nothing loads until asked. */
+  /** Start loading one species (a no-op while it is loading or loaded; a failed one is tried again). */
   load(species: string): Promise<void>;
-  /** A rig for a LOADED species; otherwise starts the load and returns null. */
+  /** Load every species in the manifest. */
+  loadAll(): Promise<void>;
+  /** A rig for a LOADED species; otherwise starts the load (unless a failure is too recent) and returns null. */
   create(species: string): WildRig | null;
   species(): string[];
   dispose(): void;
@@ -145,12 +154,14 @@ export function parseWildlifeManifest(json: unknown): Map<string, string> {
   return out;
 }
 
-export function createWildlifeLibrary(opts: { baseUrl: string; fetch?: FetchLike }): WildlifeLibrary {
+export function createWildlifeLibrary(opts: { baseUrl: string; fetch?: FetchLike; now?: () => number }): WildlifeLibrary {
   const base = opts.baseUrl ?? '';
   const join = (f: string) => (!base ? f : base.endsWith('/') ? base + f : `${base}/${f}`);
   const fetchFn = opts.fetch ?? defaultFetch();
   const templates = new Map<string, Template>();
-  const failed = new Set<string>();
+  const now = opts.now ?? (() => performance.now());
+  /** Species whose last download failed: how many times in a row, and when `create` may try again. */
+  const failed = new Map<string, { count: number; retryAt: number }>();
   const loading = new Map<string, Promise<void>>();
   const queue = new TaskQueue(2);
   const loader = new GLTFLoader();
@@ -163,17 +174,26 @@ export function createWildlifeLibrary(opts: { baseUrl: string; fetch?: FetchLike
         if (!fetchFn) throw new Error('no fetch implementation');
         return parseWildlifeManifest(await fetchJson(fetchFn, join(WILDLIFE_MANIFEST_FILE), TIMEOUT_MS));
       } catch (e) {
-        console.warn('[wildlife] manifest failed to load; wildlife will not be drawn', e);
+        console.warn('[wildlife] manifest failed to load; wildlife will not be drawn until it does', e);
+        manifest = null; // let a later load ask again
         return null;
       }
     })());
+  const fail = (name: string) => {
+    const count = (failed.get(name)?.count ?? 0) + 1;
+    failed.set(name, { count, retryAt: now() + Math.min(RETRY_FIRST_MS * 2 ** (count - 1), RETRY_MAX_MS) });
+    loading.delete(name);
+  };
   const load = (name: string): Promise<void> => {
     const have = loading.get(name);
     if (have) return have;
     const p = (async () => {
       if (disposed) return;
-      const file = (await getManifest())?.get(name);
-      if (!file || !fetchFn || disposed) return;
+      const files = await getManifest();
+      if (disposed) return;
+      if (!files) return fail(name);
+      const file = files.get(name);
+      if (!file || !fetchFn) return; // not a species we have a model for: asking again would not help
       await queue.run(async () => {
         if (disposed) return;
         try {
@@ -184,9 +204,13 @@ export function createWildlifeLibrary(opts: { baseUrl: string; fetch?: FetchLike
           for (const c of gltf.animations ?? []) clips.set(c.name, c);
           // disposed while it was parsing: the finished scene belongs to nobody, release it
           if (disposed) disposeSceneResources(gltf.scene);
-          else templates.set(name, { scene: gltf.scene, clips });
+          else {
+            templates.set(name, { scene: gltf.scene, clips });
+            failed.delete(name);
+          }
         } catch (e) {
-          failed.add(name);
+          if (disposed) return;
+          fail(name);
           console.warn(`[wildlife] ${name} failed to load`, e);
         }
       });
@@ -196,10 +220,14 @@ export function createWildlifeLibrary(opts: { baseUrl: string; fetch?: FetchLike
   };
   return {
     load,
+    async loadAll() {
+      const files = await getManifest();
+      if (files) await Promise.all([...files.keys()].map(load));
+    },
     create(species) {
       const tpl = templates.get(species);
       if (!tpl) {
-        if (!disposed && !failed.has(species)) void load(species);
+        if (!disposed && now() >= (failed.get(species)?.retryAt ?? -Infinity)) void load(species);
         return null;
       }
       return new WildRig(tpl, species);
@@ -232,6 +260,8 @@ export class WildlifeLayer {
   private readAt = -Infinity;
   private readTick = -1;
   private renderRevision = 0;
+  private firstSync: number | null = null;
+  private warmed = false;
 
   constructor(private readonly lib: WildlifeLibrary) {
     this.group.name = 'wildlife';
@@ -253,6 +283,11 @@ export class WildlifeLayer {
     inView?: (x: number, z: number) => boolean,
     indoor?: (x: number, z: number) => boolean,
   ): void {
+    this.firstSync ??= timeSec;
+    if (!this.warmed && timeSec - this.firstSync >= WARM_AFTER_SEC) {
+      this.warmed = true;
+      void this.lib.loadAll();
+    }
     if (this.readTick !== world.tick && (timeSec - this.readAt >= READ_EVERY_SEC || timeSec < this.readAt)) {
       this.readAt = timeSec;
       this.readTick = world.tick;

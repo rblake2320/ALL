@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ambientWildlife } from '../../../src/sim/systems/wildlife';
-import { createWildlifeLibrary, WildlifeLayer } from '../../../src/render/wildlife';
+import { createWildlifeLibrary, RETRY_FIRST_MS, RETRY_MAX_MS, WARM_AFTER_SEC, WildlifeLayer } from '../../../src/render/wildlife';
 import type { FetchLike } from '../../../src/render/models/loader';
 
 const ASSETS = join(__dirname, '..', '..', '..', 'public', 'assets');
@@ -153,5 +153,121 @@ describe('wildlife rig disposal and a disposed library (review F2 / F3)', () => 
     for (const s of spies) expect(s).toHaveBeenCalledTimes(1);
     expect(l2.create('songbird')).toBeNull();
     parse.mockRestore();
+  });
+});
+
+describe('wildlife when the network drops', () => {
+  /** The real files, behind a network that can be switched off; keeps every address asked for. */
+  function network() {
+    const net = { on: true, asked: [] as string[], fetch: null as unknown as FetchLike };
+    net.fetch = (u, i) => {
+      net.asked.push(u);
+      return net.on ? fsFetch(u, i) : Promise.reject(new TypeError('Failed to fetch'));
+    };
+    return net;
+  }
+  const SPECIES = ['bat', 'frog', 'pigeon', 'songbird', 'squirrel'];
+  const glbs = (asked: string[]) => asked.filter((u) => u.endsWith('.glb')).length;
+  const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  it('fetches every species shortly after the world starts drawing, once, so none is needed offline', async () => {
+    const net = network();
+    const lib = createWildlifeLibrary({ baseUrl: 'assets/', fetch: net.fetch });
+    const layer = new WildlifeLayer(lib);
+    const nothingInView = () => false;
+    layer.sync(world(0), 100, 0.016, nothingInView); // the clock does not start at 0
+    layer.sync(world(0), 100 + WARM_AFTER_SEC - 0.1, 0.016, nothingInView);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(net.asked).toEqual([]);
+    layer.sync(world(0), 100 + WARM_AFTER_SEC, 0.016, nothingInView);
+    layer.sync(world(0), 101 + WARM_AFTER_SEC, 0.016, nothingInView);
+    await vi.waitFor(() => expect([...lib.species()].sort()).toEqual(SPECIES), { timeout: 5000 });
+    expect(glbs(net.asked)).toBe(SPECIES.length);
+    net.on = false;
+    const before = net.asked.length;
+    for (const s of SPECIES) {
+      const rig = lib.create(s);
+      expect(rig, s).not.toBeNull();
+      rig!.dispose();
+    }
+    expect(net.asked.length).toBe(before);
+    layer.dispose();
+    lib.dispose();
+  });
+
+  it('a failed model is not asked for on every frame, and comes back once the network does', async () => {
+    const warn = quiet();
+    const net = network();
+    let now = 0;
+    const lib = createWildlifeLibrary({ baseUrl: 'assets/', fetch: net.fetch, now: () => now });
+    await lib.load('songbird'); // the list of files is in
+    net.on = false;
+    await lib.load('squirrel');
+    const after = glbs(net.asked);
+    for (let i = 0; i < 100; i++) expect(lib.create('squirrel')).toBeNull();
+    now = RETRY_FIRST_MS - 1;
+    expect(lib.create('squirrel')).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(glbs(net.asked)).toBe(after);
+    net.on = true;
+    now = RETRY_FIRST_MS;
+    expect(lib.create('squirrel')).toBeNull(); // starts the retry
+    await vi.waitFor(() => expect(lib.species()).toContain('squirrel'), { timeout: 5000 });
+    lib.dispose();
+    warn.mockRestore();
+  });
+
+  it('the pause doubles with each failure and stops growing at the maximum', async () => {
+    const warn = quiet();
+    const net = network();
+    let now = 0;
+    const lib = createWildlifeLibrary({ baseUrl: 'assets/', fetch: net.fetch, now: () => now });
+    await lib.load('songbird');
+    net.on = false;
+    let pause = RETRY_FIRST_MS;
+    await lib.load('squirrel');
+    for (let i = 0; i < 8; i++) {
+      const n = glbs(net.asked);
+      now += pause - 1;
+      lib.create('squirrel');
+      await new Promise((r) => setTimeout(r, 5));
+      expect(glbs(net.asked), `failure ${i + 1}: too early`).toBe(n);
+      now += 1;
+      lib.create('squirrel');
+      await new Promise((r) => setTimeout(r, 5));
+      expect(glbs(net.asked), `failure ${i + 1}: due`).toBe(n + 1);
+      pause = Math.min(pause * 2, RETRY_MAX_MS);
+    }
+    expect(pause).toBe(RETRY_MAX_MS);
+    lib.dispose();
+    warn.mockRestore();
+  });
+
+  it('a failed file list is asked for again too', async () => {
+    const warn = quiet();
+    const net = network();
+    net.on = false;
+    let now = 0;
+    const lib = createWildlifeLibrary({ baseUrl: 'assets/', fetch: net.fetch, now: () => now });
+    await lib.load('frog');
+    await lib.loadAll();
+    expect(lib.species()).toEqual([]);
+    net.on = true;
+    now = RETRY_FIRST_MS;
+    expect(lib.create('frog')).toBeNull();
+    await vi.waitFor(() => expect(lib.species()).toEqual(['frog']), { timeout: 5000 });
+    lib.dispose();
+    warn.mockRestore();
+  });
+
+  it('a species with no model is not asked for again and again', async () => {
+    const net = network();
+    const lib = createWildlifeLibrary({ baseUrl: 'assets/', fetch: net.fetch });
+    await lib.load('dragon');
+    const n = net.asked.length;
+    for (let i = 0; i < 20; i++) expect(lib.create('dragon')).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(net.asked.length).toBe(n);
+    lib.dispose();
   });
 });

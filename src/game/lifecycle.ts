@@ -26,7 +26,7 @@ import { disposePreviews, validateCaz } from './cazFlow';
 import { freeTextNamesForBracket, isPresetHouseholdName } from './names';
 import { readOwnData } from './settings';
 import { checkPersistentStorage } from './storageGuard';
-import { unownedPremiumBody } from './premiumAccess';
+import { unownedPetLook, unownedPremiumBody } from './premiumAccess';
 
 const SCREENS: readonly Screen[] = ['boot', 'menu', 'newGame', 'caz', 'loading', 'game', 'gameOver'];
 export const ASSET_TIMEOUT_MS = 90_000;
@@ -572,9 +572,11 @@ export function startGame(c: Core): Promise<void> {
       try {
         const world = c.simModule.createNewWorld(c.settings.snapBuilding ? { ...opts, homeBuild: true } : opts);
         if (unownedPremiumBody(world, c.economy)) throw new Error('A generated premium body is not owned by this profile.');
+        if (unownedPetLook(world, c.economy)) throw new Error('A generated undead pet look is not owned by this profile.');
         c.setLoading(0.45, 'Furnishing the crypt…');
         sim = c.simModule.createSimulation(world);
         if (unownedPremiumBody(sim.state, c.economy)) throw new Error('A generated premium body is not owned by this profile.');
+        if (unownedPetLook(sim.state, c.economy)) throw new Error('A generated undead pet look is not owned by this profile.');
         // The profile economy only ever reconciles recorded grants of worlds created HERE (security review H-1).
         const created = sim;
         if (c.economy) c.guard('economy.registerWorld', () => c.economy?.registerNewWorld(created.state));
@@ -644,13 +646,18 @@ export function loadGame(c: Core, slotId: string): Promise<LoadResult> {
         c.sfx('uiError');
         return res;
       }
-      const denyUnowned = (): LoadResult => {
+      // Premium content the profile does not own (bodies, undead pet looks) refuses the load; the save is never changed.
+      const unowned = (world: Parameters<typeof unownedPremiumBody>[0] & Parameters<typeof unownedPetLook>[0]): 'body' | 'petLook' | null =>
+        unownedPremiumBody(world, c.economy) ? 'body' : unownedPetLook(world, c.economy) ? 'petLook' : null;
+      const denyUnowned = (what: 'body' | 'petLook'): LoadResult => {
         restoreScreen(c, from);
-        const fail: LoadResult = { ok: false, error: 'This save contains a premium body that this profile does not own. The save was not changed.', code: 'invalid' };
+        const item = what === 'body' ? 'a premium body' : 'an undead pet look';
+        const fail: LoadResult = { ok: false, error: `This save contains ${item} that this profile does not own. The save was not changed.`, code: 'invalid' };
         c.toast('warning', "Couldn't load that save", fail.error, { mergeKey: 'loadFail' });
         return fail;
       };
-      if (unownedPremiumBody(res.world, c.economy)) return denyUnowned();
+      const before = unowned(res.world);
+      if (before) return denyUnowned(before);
       c.setLoading(0.6, 'Shaking off the grave dirt…');
       let sim: SimulationAPI;
       try {
@@ -666,9 +673,10 @@ export function loadGame(c: Core, slotId: string): Promise<LoadResult> {
       const replayed = await c.saveFlow.recoverJournal(res, sim, (w) => c.simModule.createSimulation(w), (f) => c.setLoading(0.62 + 0.3 * f, 'Replaying your last moments…'));
       sim = replayed.sim;
       if (c.disposed) return busy();
-      if (unownedPremiumBody(sim.state, c.economy)) {
+      const after = unowned(sim.state);
+      if (after) {
         c.saveFlow.cancelRecovery();
-        return denyUnowned();
+        return denyUnowned(after);
       }
       if (!tryEnterSession(c, sim, { loadedFrom: res.info.slotId, playMinutesBase: res.info.playMinutes }, res.info)) {
         restoreScreen(c, from);

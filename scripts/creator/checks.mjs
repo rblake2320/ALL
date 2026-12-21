@@ -14,14 +14,34 @@ export function minimalEnvironment(source = process.env) {
   return { ...env, CI: 'true' };
 }
 
+/**
+ * Temporary directories the child sees (TEMP, TMP, TMPDIR as passed to it, and this process's os.tmpdir()), each also
+ * by its real path. On Windows these are often 8.3 short forms (C:\Users\ALEXAN~1\AppData\Local\Temp) that match
+ * neither the long home root nor the repository, and suites print absolute temp log paths even on passing runs, so
+ * they are scrub roots of their own (security review 2026-12-16, item 3).
+ */
+export function temporaryRoots(env) {
+  const names = new Set(['temp', 'tmp', 'tmpdir']);
+  const given = [os.tmpdir(), ...Object.entries(env).filter(([key]) => names.has(key.toLowerCase())).map(([, value]) => value)];
+  const roots = new Set();
+  for (const p of given) {
+    if (typeof p !== 'string' || p === '') continue;
+    roots.add(p);
+    try { roots.add(fs.realpathSync.native(p)); } catch { /* missing directory: nothing more to scrub */ }
+  }
+  return [...roots];
+}
+
 export async function runRepositoryCommand(argv, fd, timeoutMs = 60 * 60 * 1000, workspaces = []) {
   return new Promise(resolve => {
     let error = null, timedOut = false;
-    const roots=[{path:repo,label:'repo'},...workspaces.map(path=>({path,label:'workspace'})),{path:os.homedir(),label:'home'}];
+    const env = minimalEnvironment();
+    const roots=[{path:repo,label:'repo'},...workspaces.map(path=>({path,label:'workspace'})),{path:os.homedir(),label:'home'},
+      ...temporaryRoots(env).map(path=>({path,label:'temp'}))];
     const emit=text=>fs.writeFileSync(fd,text,{encoding:'utf8'});
     const stdout=pathScrubber(roots,emit),stderr=pathScrubber(roots,emit);
     const child = spawn(process.execPath, argv, { cwd: repo, shell: false, windowsHide: true,
-      env: minimalEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+      env, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
     const consume=(sink,chunk)=>{if(error==='LOG_WRITE_FAILED')return;try{sink.write(chunk);}catch{error='LOG_WRITE_FAILED';child.kill();}};
     child.stdout.on('data',chunk=>consume(stdout,chunk));child.stderr.on('data',chunk=>consume(stderr,chunk));

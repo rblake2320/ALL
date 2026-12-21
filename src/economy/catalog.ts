@@ -26,7 +26,10 @@ export const BODY_PREFIX = 'body:';
  * Undead pet looks (docs/DESIGN_SURVIVAL_PETS_SAVES.md §3: "undead-style variants (stitched cat, glowing-eyed dog) via
  * the store"): one premium (Grave Gold) unlock per species, cosmetic only. Like the premium cast bodies they are
  * declared and shown in the store as "coming soon" until `PET_VARIANTS_LIVE`; unlike the bodies they are NOT usable
- * for free meanwhile: a pet wears the undead look only with the entitlement (`isUsable`).
+ * for free meanwhile: a pet wears the undead look only with the entitlement (`isUsable`). Checked when the Look command
+ * picks it (src/game/gameplay.ts `pet`) and, like premium bodies, when a save is opened (before and after journal
+ * replay) and when a new world starts (src/game/premiumAccess.ts `unownedPetLook`): a save holding an unowned look is
+ * refused and left unchanged.
  */
 export const PET_VARIANT_PREFIX = 'petvariant:';
 export const PET_VARIANT_SPECIES = ['cat', 'dog', 'raccoon', 'crow'] as const;

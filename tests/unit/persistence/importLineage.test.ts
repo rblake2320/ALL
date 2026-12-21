@@ -185,3 +185,17 @@ describe('journal namespaces of a seed and of its imported lineage never purge e
     expect((await readJournal(m, other, kb))!.entries).toHaveLength(2);
   });
 });
+
+describe('in-memory fallback import slot ids', () => {
+  it('two imports in the same millisecond land in two slots (the second never overwrites the first)', async () => {
+    const bytes = await exportOf(makeWorld() as never);
+    const m = createMemorySaveManager(() => 1_700_000_000_000);
+    const r1 = await m.importFile(bytes);
+    const r2 = await m.importFile(bytes);
+    if (!r1.ok || !r2.ok) throw new Error('import failed');
+    expect(r1.info.slotId).not.toBe(r2.info.slotId);
+    expect((await m.listSlots()).length).toBe(2);
+    const l1 = await m.load(r1.info.slotId);
+    expect(l1.ok && l1.world.lineage).toBe(r1.world.lineage);
+  });
+});

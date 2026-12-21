@@ -111,7 +111,13 @@ export function createMemorySaveManager(now: () => number = () => Date.now()): S
         if (!parsed || typeof parsed !== 'object' || !parsed.payload || typeof parsed.payload !== 'object') {
           return { ok: false as const, error: 'Not an Afterlife Lease save file', code: 'invalid' as const };
         }
-        const id = slotId ?? `import-${now().toString(36)}`;
+        // Never reuse a taken slot: two imports in the same millisecond must not overwrite each other.
+        let id = slotId;
+        if (id === undefined) {
+          const base = `import-${now().toString(36)}`;
+          id = base;
+          for (let n = 2; slots.has(id); n++) id = `${base}-${n}`;
+        }
         // A fresh lineage on every imported world, as the real importer does (persistence/lineage.ts).
         const world: WorldState = { ...parsed.payload, lineage: newWorldLineage() };
         const meta: SaveMeta = { householdName: String(parsed.name ?? 'Imported'), memberNames: [], day: 1, timeLabel: '', funds: 0, lotValue: 0, thumbnail: null };

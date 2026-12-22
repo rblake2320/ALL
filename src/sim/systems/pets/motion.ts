@@ -11,6 +11,7 @@
  * (src/render/pets/rig.ts); `facing` is yaw in radians, 0 = nose toward +Z (the agents' convention).
  */
 import type { SimContext } from '../../contracts';
+import { crossesWall, touchesWall } from '../wildlife';
 import { timeInfo } from '../../time';
 import type { PetAnim, PetBody, PetState, StrayPlace, StrayState, Vec2 } from '../../types';
 import { TICK_MINUTES } from '../../types';
@@ -99,12 +100,19 @@ export function strayArrivalPoint(ctx: SimContext, key: string, place: StrayPlac
   return outdoorPointIn(ctx, key, 0, zoneOf(ctx, place)) ?? outdoorPointIn(ctx, key, 0, zoneOf(ctx, 'street')) ?? pointIn(ctx, key, 0, zoneOf(ctx, place));
 }
 
-/** Like stepToward, but a stray stops at the edge rather than step onto an indoor tile (it never walks into a home). */
+/** True when a stray's body may not go from `a` to `b`: into a home, into a wall, or through one. */
+function strayBarred(ctx: SimContext, a: Vec2, b: Vec2): boolean {
+  const walls = ctx.state.lot?.walls ?? {};
+  // one that already touches a wall (it was built beside the animal) may still walk away from it
+  return indoorAt(ctx, b) || crossesWall(walls, a, b) || (touchesWall(walls, b.x, b.z) && !touchesWall(walls, a.x, a.z));
+}
+
+/** Like stepToward, but a stray stops at a wall and never steps onto an indoor tile (it never walks into a home). */
 function strayStep(ctx: SimContext, s: StrayState, to: Vec2, speed: number): 'arrived' | 'walking' | 'blocked' {
   const before = { x: s.pos.x, z: s.pos.z };
   const facing = s.facing;
   const done = stepToward(s, to, speed);
-  if (indoorAt(ctx, s.pos) && !indoorAt(ctx, before)) {
+  if (strayBarred(ctx, before, s.pos)) {
     s.pos = before;
     s.facing = facing;
     return 'blocked';
@@ -179,6 +187,14 @@ export function holdStill(ctx: SimContext, b: PetBody & { trust?: number }): voi
 /** One tick of a stray's life. */
 export function stepStray(ctx: SimContext, s: StrayState): void {
   const tick = ctx.state.tick;
+  if (indoorAt(ctx, s.pos)) {
+    // a room was built around it: it is let out, not left to walk about the house
+    const out = strayArrivalPoint(ctx, s.id, s.place);
+    if (!indoorAt(ctx, out)) {
+      s.pos = { x: round3(out.x), z: round3(out.z) };
+      s.goal = null;
+    }
+  }
   if (s.busyUntil > tick) {
     if (s.anim === 'flee' && s.goal) {
       if (strayStep(ctx, s, s.goal, RUN_PER_TICK) !== 'walking') {

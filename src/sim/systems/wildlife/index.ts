@@ -15,7 +15,8 @@
 import type { MoodletDef } from '../../contracts';
 import { createRng, seedRngState } from '../../rng';
 import { timeInfo } from '../../time';
-import type { Vec2 } from '../../types';
+import type { SpatialAPI } from '../../contracts';
+import type { LotState, Vec2 } from '../../types';
 
 export const WILDLIFE_SPECIES = ['songbird', 'pigeon', 'squirrel', 'bat', 'frog', 'firefly'] as const;
 export type WildlifeSpecies = (typeof WILDLIFE_SPECIES)[number];
@@ -40,17 +41,68 @@ export interface WildlifeLotLayout {
   /** Water points (ponds, bayou edge); frogs and fireflies appear only within 3 m of one. */
   water?: readonly Vec2[];
   /**
-   * True where (x, z) is inside a building (a room tile). Wild animals never enter a home: a critter whose path in its
-   * slot would cross indoor ground below INDOOR_CLEAR_Y is re-rolled, then dropped. Absent = no buildings known.
+   * True where (x, z) is inside a building (a room tile). No wild animal is ever over one, at any height: the roof is
+   * hidden while you play, so a bird above the house looks like a bird in the house. Absent = no buildings known.
    */
   indoor?: (x: number, z: number) => boolean;
+  /** True where an animal's body at (x, z) would touch a wall or stand in an object; applies below WALL_CLEAR_Y. */
+  solid?: (x: number, z: number) => boolean;
+  /** Routes already chosen for this exact lot (a speed-up only; never changes the result). Drop it when the lot changes. */
+  routes?: Map<string, string | null>;
 }
 
-/** Height (m) below which a point over a room tile counts as inside the building (ceilings and roofs sit below it). */
-export const INDOOR_CLEAR_Y = 4.5;
-/** Points checked along a critter's path within its slot, and alternative paths tried before the critter is dropped. */
-const PATH_SAMPLES = 96;
-const PATH_RETRIES = 6;
+/** Height (m) above which an animal is clear of walls and furniture. */
+export const WALL_CLEAR_Y = 3;
+/** Half the width of an animal's body: how close (m) its centre may come to a wall or an object. */
+export const BODY_RADIUS = 0.3;
+/** Points checked along each species' path in one slot: close enough together that none can step over a wall. */
+const PATH_SAMPLES: Readonly<Record<WildlifeSpecies, number>> = { songbird: 400, pigeon: 160, squirrel: 500, bat: 1000, frog: 100, firefly: 200 };
+/** Alternative paths tried before the critter is dropped. */
+const PATH_RETRIES = 24;
+
+/** Would a body centred on (x, z) touch a wall of the lot (doors and windows included)? */
+export function touchesWall(walls: Readonly<Record<string, unknown>>, x: number, z: number, radius = BODY_RADIUS): boolean {
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(walls, k);
+  const tx = Math.floor(x);
+  const tz = Math.floor(z);
+  for (let i = -1; i <= 1; i++) {
+    for (let j = 0; j <= 1; j++) {
+      // 'h' walls run along X from (wx, wz), 'v' walls along Z
+      const hx = tx + i;
+      const hz = tz + j;
+      if (Math.hypot(x - Math.min(hx + 1, Math.max(hx, x)), z - hz) < radius && has(`h:${hx}:${hz}`)) return true;
+      const vx = tx + j;
+      const vz = tz + i;
+      if (Math.hypot(x - vx, z - Math.min(vz + 1, Math.max(vz, z))) < radius && has(`v:${vx}:${vz}`)) return true;
+    }
+  }
+  return false;
+}
+
+/** Does the straight step from `a` to `b` go through a wall of the lot? */
+export function crossesWall(walls: Readonly<Record<string, unknown>>, a: Vec2, b: Vec2): boolean {
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(walls, k);
+  for (let x = Math.floor(Math.min(a.x, b.x)) + 1; x <= Math.max(a.x, b.x); x++) {
+    if (a.x !== b.x && has(`v:${x}:${Math.floor(a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x))}`)) return true;
+  }
+  for (let z = Math.floor(Math.min(a.z, b.z)) + 1; z <= Math.max(a.z, b.z); z++) {
+    if (a.z !== b.z && has(`h:${Math.floor(a.x + ((b.x - a.x) * (z - a.z)) / (b.z - a.z))}:${z}`)) return true;
+  }
+  return false;
+}
+
+/** The lot as wild animals must respect it. The renderer and the pets' hunting use this same rule, so a pet does not chase an animal nobody can see. */
+export function wildlifeLayout(lot: Pick<LotState, 'width' | 'depth' | 'walls'>, spatial: Pick<SpatialAPI, 'roomAt' | 'inBounds' | 'isWalkable'>): WildlifeLotLayout {
+  const inObject = (x: number, z: number) => spatial.inBounds(Math.floor(x), Math.floor(z)) && !spatial.isWalkable(Math.floor(x), Math.floor(z));
+  const r = BODY_RADIUS;
+  return {
+    width: lot.width,
+    depth: lot.depth,
+    indoor: (x, z) => spatial.roomAt(Math.floor(x), Math.floor(z)) > 0,
+    solid: (x, z) => touchesWall(lot.walls ?? {}, x, z) || inObject(x, z) || inObject(x - r, z) || inObject(x + r, z) || inObject(x, z - r) || inObject(x, z + r),
+    routes: new Map(),
+  };
+}
 
 export interface Vec3 {
   x: number;
@@ -187,36 +239,37 @@ export function ambientWildlife(seed: number, lotId: string, tick: number, layou
         return place(sp, id, crng, ff, layout, w);
       };
       const base = `${lotId}|${slot}|${sp}|${i}`;
-      const indoor = layout.indoor;
-      let key: string | null = base;
-      if (indoor) {
-        // Wild animals stay outside: the whole path this slot (not just this moment) must stay out of buildings.
+      const { indoor, solid, routes } = layout;
+      const barred = (c: Critter) => (!!indoor && isBarred(indoor, c)) || (!!solid && c.pos.y < WALL_CLEAR_Y && isBarred(solid, c));
+      let key: string | null | undefined = routes?.get(base);
+      if (key === undefined) key = base;
+      if ((indoor || solid) && !routes?.has(base)) {
+        // Wild animals stay outside: the whole path this slot (not just this moment) must stay clear of buildings,
+        // walls and objects.
+        const samples = PATH_SAMPLES[sp];
         key = null;
         for (let r = 0; r <= PATH_RETRIES && key === null; r++) {
           const k = r === 0 ? base : `${base}|r${r}`;
           let ok = true;
-          for (let s = 0; s <= PATH_SAMPLES && ok; s++) {
-            const c = at(k, s / PATH_SAMPLES);
-            if (c.pos.y < INDOOR_CLEAR_Y && safeIndoor(indoor, c.pos.x, c.pos.z)) ok = false;
-          }
+          for (let s = 0; s <= samples && ok; s++) if (barred(at(k, s / samples))) ok = false;
           if (ok) key = k;
         }
-        if (key === null) continue;
+        routes?.set(base, key);
       }
+      if (key === null) continue;
       const now = at(key, f);
-      // belt and braces: whatever the sampling missed, a critter is never drawn inside a building at this moment
-      if (indoor && now.pos.y < INDOOR_CLEAR_Y && safeIndoor(indoor, now.pos.x, now.pos.z)) continue;
+      if (barred(now)) continue; // belt and braces: whatever the sampling missed is not drawn at this moment
       out.push(now);
     }
   }
   return Object.freeze(out);
 }
 
-function safeIndoor(indoor: (x: number, z: number) => boolean, x: number, z: number): boolean {
+function isBarred(test: (x: number, z: number) => boolean, c: Critter): boolean {
   try {
-    return indoor(x, z) === true;
+    return test(c.pos.x, c.pos.z) === true;
   } catch {
-    return true; // unknown counts as inside: never draw a critter where it might be in a home
+    return true; // unknown counts as barred: never draw a critter where it might be in a home
   }
 }
 

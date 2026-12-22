@@ -59,7 +59,9 @@ export function readPetViews(world: unknown): PetView[] {
 export const PET_PICK_RADIUS = 0.6;
 export const PET_VIEW_MARGIN = 2;
 const EASE_PER_SEC = 12;
-const SNAP_TILES = 4;
+/** The drawn animal follows the sim's own steps; a longer jump between two frames (fast speed, a teleport) is not walked. */
+const SNAP_TILES = 1;
+const TRAIL_MAX = 32;
 
 interface Live {
   rig: PetRig;
@@ -67,6 +69,34 @@ interface Live {
   x: number;
   z: number;
   facing: number;
+  /** Sim positions not yet walked to, oldest first: easing along them keeps to the route and never cuts through a wall. */
+  trail: { x: number; z: number }[];
+}
+
+/** Move `l` the fraction `k` of the way along its trail. */
+function follow(l: Live, k: number): void {
+  let left = 0;
+  let px = l.x;
+  let pz = l.z;
+  for (const p of l.trail) {
+    left += Math.hypot(p.x - px, p.z - pz);
+    px = p.x;
+    pz = p.z;
+  }
+  let go = left * k;
+  while (l.trail.length) {
+    const p = l.trail[0];
+    const d = Math.hypot(p.x - l.x, p.z - l.z);
+    if (d > go) {
+      l.x += ((p.x - l.x) / d) * go;
+      l.z += ((p.z - l.z) / d) * go;
+      return;
+    }
+    go -= d;
+    l.x = p.x;
+    l.z = p.z;
+    l.trail.shift();
+  }
 }
 
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -114,19 +144,22 @@ export class PetLayer {
         if (inView && !inView(v.pos.x, v.pos.z)) continue;
         const made = this.lib.create(v.species, v.variant);
         if (!made) continue; // not loaded yet: the library is fetching it, try again next frame
-        l = { rig: made, kind: v.kind, x: v.pos.x, z: v.pos.z, facing: v.facing };
+        l = { rig: made, kind: v.kind, x: v.pos.x, z: v.pos.z, facing: v.facing, trail: [] };
         this.live.set(v.id, l);
         this.renderRevision++;
         this.group.add(made.root);
       }
       l.kind = v.kind;
-      if (Math.hypot(v.pos.x - l.x, v.pos.z - l.z) > SNAP_TILES) {
+      const last = l.trail[l.trail.length - 1] ?? l;
+      const step = Math.hypot(v.pos.x - last.x, v.pos.z - last.z);
+      if (step > SNAP_TILES || l.trail.length >= TRAIL_MAX) {
         l.x = v.pos.x;
         l.z = v.pos.z;
         l.facing = v.facing;
+        l.trail.length = 0;
       } else {
-        l.x += (v.pos.x - l.x) * k;
-        l.z += (v.pos.z - l.z) * k;
+        if (step > 1e-6) l.trail.push({ x: v.pos.x, z: v.pos.z });
+        follow(l, k);
         l.facing += angleDiff(v.facing, l.facing) * k;
       }
       l.rig.setPose(l.x, 0, l.z, l.facing);

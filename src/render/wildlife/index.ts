@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { ambientWildlife, type Critter } from '../../sim/systems/wildlife';
+import { ambientWildlife, type Critter, type WildlifeLotLayout } from '../../sim/systems/wildlife';
 import { defaultFetch, fetchBytes, fetchJson, TaskQueue, type FetchLike } from '../models/loader';
 import { disposeSceneResources } from '../pets/rig';
 
@@ -281,7 +281,7 @@ export class WildlifeLayer {
     timeSec: number,
     dt: number,
     inView?: (x: number, z: number) => boolean,
-    indoor?: (x: number, z: number) => boolean,
+    layout?: WildlifeLotLayout | null,
   ): void {
     this.firstSync ??= timeSec;
     if (!this.warmed && timeSec - this.firstSync >= WARM_AFTER_SEC) {
@@ -291,7 +291,7 @@ export class WildlifeLayer {
     if (this.readTick !== world.tick && (timeSec - this.readAt >= READ_EVERY_SEC || timeSec < this.readAt)) {
       this.readAt = timeSec;
       this.readTick = world.tick;
-      this.critters = ambientWildlife(world.seed, 'home', world.tick, { width: world.lot.width, depth: world.lot.depth, indoor });
+      this.critters = ambientWildlife(world.seed, 'home', world.tick, layout ?? { width: world.lot.width, depth: world.lot.depth });
     }
     const k = 1 - Math.exp(-EASE_PER_SEC * Math.min(Math.max(dt, 0), 0.25));
     const seen = new Set<string>();

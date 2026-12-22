@@ -45,6 +45,7 @@ import { RoofLayer } from './roofs/roofLayer';
 import { ObjectManager, type ObjectsContext } from './objects/objects';
 import { AgentManager, AGENT_FULL_DETAIL_MAX, AGENT_FULL_DETAIL_MAX_PHONE } from './agents/agents';
 import { PetLayer, PET_VIEW_MARGIN, type PetLibrary } from './pets';
+import { wildlifeLayout, type WildlifeLotLayout } from '../sim/systems/wildlife';
 import { WildlifeLayer, WILDLIFE_VIEW_MARGIN, type WildlifeLibrary } from './wildlife';
 import { FxSystem } from './fx/fx';
 import { fxAnchor, type FxAnchorSources } from './fx/fxEvents';
@@ -121,6 +122,8 @@ export class Renderer implements RendererAPI, RendererDebug {
   private pets: PetLayer | null = null;
   private readonly wildLib: WildlifeLibrary | null;
   private wildlife: WildlifeLayer | null = null;
+  /** The lot as wild animals must respect it; rebuilt when the world or the lot changes. */
+  private wildLot: { lot: unknown; version: number; layout: WildlifeLotLayout } | null = null;
   private readonly viewFrustum = new THREE.Frustum();
   private readonly viewMatrix = new THREE.Matrix4();
   private readonly viewSphere = new THREE.Sphere();
@@ -448,6 +451,7 @@ export class Renderer implements RendererAPI, RendererDebug {
           }
         : null;
       this.lotKey = '';
+      this.wildLot = null;
       this.forceWalls = true;
       this.roofs.invalidate();
       this.forceFloors = true;
@@ -614,8 +618,11 @@ export class Renderer implements RendererAPI, RendererDebug {
           this.viewFrustum.setFromProjectionMatrix(this.viewMatrix);
           const seeing = (margin: number) => (x: number, z: number) => this.viewFrustum.intersectsSphere(this.viewSphere.set(this.tmpV2.set(x, 0.5, z), margin));
           this.pets?.sync(state, dt, seeing(PET_VIEW_MARGIN));
-          const roomAt = this.roomAt;
-          this.wildlife?.sync(state, t, dt, seeing(WILDLIFE_VIEW_MARGIN), roomAt ? (x: number, z: number) => roomAt(Math.floor(x), Math.floor(z)) > 0 : undefined);
+          const spatial = this.sim?.spatial;
+          if (spatial && (this.wildLot?.lot !== state.lot || this.wildLot.version !== state.lot.version)) {
+            this.wildLot = { lot: state.lot, version: state.lot.version, layout: wildlifeLayout(state.lot, spatial) };
+          }
+          this.wildlife?.sync(state, t, dt, seeing(WILDLIFE_VIEW_MARGIN), spatial ? this.wildLot?.layout : null);
         } catch (e) {
           this.warn.warn('pets', 'pet / wildlife sync failed', e);
         }

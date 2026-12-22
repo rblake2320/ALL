@@ -184,8 +184,25 @@ describe('steam', () => {
     shower(w, true);
     run(l, w, 3);
     const before = l.stateOf('s1');
-    for (let i = 0; i < 50; i++) run(l, w, 0);
-    expect(l.stateOf('s1')).toEqual(before);
+    const m = find(l, 'shower-steam')[0].material as THREE.ShaderMaterial;
+    const blur = find(l, 'shower-blur')[0].material as THREE.ShaderMaterial;
+    const draw = (minutes: number, sec: number) => {
+      w.tick += minutes / TICK_MINUTES;
+      l.sync(w, w.tick * TICK_MINUTES, sec, 1, 1, roomAt);
+    };
+    draw(0.01, 100);
+    const drift = m.uniforms.uTime.value as number;
+    // paused: real time runs on, the game does not
+    for (let i = 1; i <= 50; i++) draw(0, 100 + i / 60);
+    expect(l.stateOf('s1')!.curtain).toBe(before!.curtain);
+    expect(m.uniforms.uTime.value).toBe(drift);
+    expect(blur.uniforms.uTime.value).toBe(drift);
+    draw(0.01, 101);
+    expect(m.uniforms.uTime.value).toBeGreaterThan(drift);
+    // Reduce motion (no time given) holds the drift while the shower goes on
+    const held = m.uniforms.uTime.value as number;
+    for (let i = 0; i < 10; i++) draw(0.01, NaN);
+    expect(m.uniforms.uTime.value).toBe(held);
   });
 
   it('stays in the room: every puff starts on its tiles and is cut off at its walls', () => {

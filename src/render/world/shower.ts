@@ -5,7 +5,8 @@
  * Nothing is ever undressed: once the curtain has closed, the zombie's body is not drawn at all (`concealed`, honoured
  * by AgentLayer) and a soft, featureless blur stands in its place. So no camera angle, quality level or gap in the
  * steam can show more than the blur. Read-only: it looks at each agent's animation and target and never writes to the
- * sim. Every speed is in game minutes, so it keeps up with the game's speed and stops with a pause.
+ * sim. The curtain and the steam run on game minutes, so they keep up with the game's speed. The gentle drift of the steam
+ * and the blur runs at one speed (at 30x it would be a blizzard). Everything stops with a pause.
  */
 import * as THREE from 'three';
 import { SKIN_TONES } from '../../shared/appearance';
@@ -237,6 +238,7 @@ export class ShowerLayer {
   private blurGeo: THREE.InstancedBufferGeometry | null = null;
   private curtainMat: THREE.MeshStandardMaterial | null = null;
   private lastMinute = NaN;
+  private lastTime = NaN;
   /**
    * Contact shading is on: the steam writes its cover into the frame's alpha. Only then, because without that pass the
    * frame goes straight to the canvas, whose alpha must stay 1 or the page behind it shines through.
@@ -269,12 +271,15 @@ export class ShowerLayer {
       this.clear();
       return;
     }
-    if (Number.isFinite(timeSec)) this.uTime.value = timeSec;
     this.uLight.value.setScalar(Number.isFinite(light) ? Math.min(1, Math.max(0.1, light)) : 1);
     if (minute < this.lastMinute) this.clear(); // the clock ran backwards: another save
     const fresh = !Number.isFinite(this.lastMinute);
     const passed = fresh ? 0 : minute - this.lastMinute;
     this.lastMinute = minute;
+    // drift only while the game itself moves on
+    const drift = timeSec - this.lastTime;
+    this.lastTime = timeSec;
+    if (passed > 0 && drift > 0) this.uTime.value += Math.min(drift, 0.25);
     for (const l of this.live.values()) l.seen = false;
     for (const id in world.agents) {
       const a = world.agents[id];
@@ -465,6 +470,7 @@ export class ShowerLayer {
     for (const [id, l] of this.live) this.drop(id, l);
     this.concealed.clear();
     this.lastMinute = NaN;
+    this.lastTime = NaN;
   }
 
   dispose(): void {

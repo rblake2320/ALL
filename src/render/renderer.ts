@@ -445,6 +445,7 @@ export class Renderer implements RendererAPI, RendererDebug {
       this.objects?.clear();
       this.agents?.clear();
       this.fx?.clear();
+      this.showers.clear();
       const s = this.sim;
       this.roomAt = s
         ? (x: number, z: number) => {
@@ -453,7 +454,6 @@ export class Renderer implements RendererAPI, RendererDebug {
           }
         : null;
       this.lotKey = '';
-      this.showers.clear();
       this.forceWalls = true;
       this.roofs.invalidate();
       this.forceFloors = true;

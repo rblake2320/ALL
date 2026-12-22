@@ -55,8 +55,8 @@ export function factoryInto(ctx: BaseAudioContext, dest: AudioNode, factory: Loo
   voice.stop(seconds);
 }
 
-export function voiceInto(ctx: BaseAudioContext, dest: AudioNode, seed: number, pitch: number, emotion: VoiceEmotion, ms: number, variant = 0): number {
-  const plan = planVoice(seed, pitch, emotion, ms, variant);
+export function voiceInto(ctx: BaseAudioContext, dest: AudioNode, seed: number, pitch: number, emotion: VoiceEmotion, ms: number, variant = 0, groan?: string): number {
+  const plan = planVoice(seed, pitch, emotion, ms, variant, groan);
   return renderVoice(sxOf(ctx, dest, seed), plan, 1).end;
 }
 

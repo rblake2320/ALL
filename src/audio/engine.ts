@@ -6,6 +6,7 @@
  */
 import type { AudioAPI, AudioVolumes } from './contracts';
 import { SFX_IDS, type MusicMood, type SfxId, type VoiceEmotion } from '../shared/audioIds';
+import type { GroanSetId } from '../shared/zombieStyle';
 import { Ambience, sanitizeAmbience, type AmbienceState } from './ambience';
 import { armGestureRetry, resumeWithin, stateOf, tryResume, trySuspend, watchContextState } from './contextWatch';
 import { buildGraph, radioDuckFor, type MixGraph } from './graph';
@@ -657,14 +658,14 @@ export class AudioEngine implements AudioAPI {
 
   // ───────────────────────────── voice ─────────────────────────────
 
-  voice(seed: number, pitch: number, emotion: VoiceEmotion, durationMs: number, spatial?: { pan: number; gain: number }): void {
+  voice(seed: number, pitch: number, emotion: VoiceEmotion, durationMs: number, spatial?: { pan: number; gain: number }, groan?: GroanSetId): void {
     try {
       if (!this.playable()) return;
       const ctx = this.ctx as BaseAudioContext;
       const graph = this.graph as MixGraph;
       readSpatial(spatial, this.spatial);
       if (!(this.spatial.gain > 0.002)) return;
-      const plan = planVoice(seed, pitch, emotion, durationMs, this.utterance++);
+      const plan = planVoice(seed, pitch, emotion, durationMs, this.utterance++, groan);
       const group = toSeed(seed);
       this.speechPool.stopGroup(group);
       const t = ctx.currentTime + START_OFFSET;

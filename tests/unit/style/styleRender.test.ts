@@ -9,9 +9,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ANIM_STATES, EXTRA_ANIM_STATES, defaultAppearance, intactLimbs } from '../../../src/shared/appearance';
 import type { AnimState, AnyAnimState, LimbState, ZombieAppearance } from '../../../src/shared/appearance';
-import { DEFAULT_STYLE, IDLE_STYLE_IDS, STANCE_IDS, WALK_STYLE_IDS, type FullZombieStyle } from '../../../src/shared/zombieStyle';
+import { DEFAULT_STYLE, IDLE_STYLE_IDS, STANCE_IDS, WALK_STYLE_IDS } from '../../../src/shared/zombieStyle';
 import {
   STYLE_BONES, STYLE_MAX_ARM_DEG, STYLE_MAX_BODY_DEG, STYLE_SIZE, isStyleWalkClip, phasePulse, styleFrame, styleStandGain,
+  type MotionStyle,
 } from '../../../src/render/characters/style';
 import { HANDS_DOWN_PRONE_ANIMS, OFF_FEET_ANIMS, WALK_TIME_SCALE, effectiveAnim, resolveAnim } from '../../../src/render/characters/plan';
 import { createCharacterFactory } from '../../../src/render/characters/index';
@@ -25,7 +26,7 @@ import type { AgentState, WorldState } from '../../../src/sim/types';
 import { loadGltf } from '../characters/helpers';
 import { castGltf } from '../characters/castFixture';
 
-const ALL: FullZombieStyle[] = [];
+const ALL: MotionStyle[] = [];
 for (const walk of WALK_STYLE_IDS) for (const idle of IDLE_STYLE_IDS) for (const stance of STANCE_IDS) ALL.push({ walk, idle, stance });
 const TIMES = [0, 0.013, 0.26, 0.5, 0.77, 1.1, 2.3, 4.9, 7.7, 123.4, 1e5, -3, NaN, Infinity];
 const FULL = { stand: 1, loco: 1, idle: 1 };
@@ -58,7 +59,7 @@ describe('style offsets (pure)', () => {
     expect(moved).toBeGreaterThan(0);
   });
   it('every non-default choice moves something on its own slot (no dead labels)', () => {
-    const peak = (s: FullZombieStyle, w: typeof FULL) => {
+    const peak = (s: MotionStyle, w: typeof FULL) => {
       let m = 0;
       for (let t = 0; t < 12; t += 0.05) {
         styleFrame(s, w, t, (t * 0.37) % 1, t, 3, 'L', buf);

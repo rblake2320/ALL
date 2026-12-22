@@ -412,7 +412,7 @@ export class AgentManager {
         rig.setAppearance(a.appearance);
       }
     }
-    // cosmetic Style (walk, idle, stance): drawn by the rig's style layer; absent = the default look, no call at all
+    // cosmetic Style (walk, idle, stance, resting face): drawn by the rig; absent = the default look, no call at all
     if (a.style !== e.styleRef) {
       e.styleRef = a.style;
       const sk = styleKey(a.style);

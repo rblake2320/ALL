@@ -84,7 +84,7 @@ export interface ZombieRig {
   /** Walk-cycle speed scale (1 = default shuffle at 1.3 tiles/game-minute at 1x). */
   setMoveSpeed(scale: number): void;
   /**
-   * The zombie's cosmetic Style (walk, idle, stance; src/shared/zombieStyle.ts), drawn on the shared rig by the
+   * The zombie's cosmetic Style (walk, idle, stance, resting face; src/shared/zombieStyle.ts), drawn on the shared rig by the
    * style layer. Any input is accepted: unknown or missing slots draw the default (today's look). Optional so test
    * doubles need not implement it; the character library's rigs always do.
    */

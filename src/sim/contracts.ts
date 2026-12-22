@@ -1310,7 +1310,7 @@ export interface NewMemberSpec {
   voiceSeed?: number;
   /** The MMO-style build (src/shared/zombieBuild.ts). Partial while being chosen; only a complete one is kept. */
   build?: import('../shared/zombieBuild').BuildDraft;
-  /** The cosmetic Style (src/shared/zombieStyle.ts): walk, idle, stance. Only non-default slots are kept. */
+  /** The cosmetic Style (src/shared/zombieStyle.ts): walk, idle, stance, face, groan. Only non-default slots are kept. */
   style?: import('../shared/zombieStyle').ZombieStyle;
 }
 

@@ -6,7 +6,7 @@ import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AnimState, ZombieAppearance } from '../../../../shared/appearance';
 import { intactLimbs } from '../../../../shared/appearance';
-import type { ZombieStyle } from '../../../../shared/zombieStyle';
+import { styleKey, type ZombieStyle } from '../../../../shared/zombieStyle';
 import type { PreviewBodyStatus, PreviewStage } from '../../../../render/contracts';
 import { castBody, isCastBodyId } from '../../../../shared/cast';
 import { t } from '../../../../i18n';
@@ -115,8 +115,8 @@ export function CazStage({ appearance, memberKey, style, tryOnName = '' }: { app
     if (s) safe(() => s.setAppearance(appearance));
   }, [appearance]);
 
-  // the Style tab's walk / idle / stance on the turntable (the Shuffle pose shows the walk)
-  const styleSig = `${style?.walk ?? ''}|${style?.idle ?? ''}|${style?.stance ?? ''}`;
+  // the Style tab's walk / idle / stance / resting face on the turntable (the Shuffle pose shows the walk)
+  const styleSig = styleKey(style);
   useEffect(() => {
     const s = stageRef.current;
     if (s) safe(() => s.setStyle?.(styleRef.current));

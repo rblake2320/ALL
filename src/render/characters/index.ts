@@ -301,7 +301,7 @@ class ZombieRigHandle implements ZombieRigDebug {
 
   setStyle(style: unknown): void {
     const next = resolveStyle(style); // own listed slots only; anything else draws the default
-    if (next.walk === this.style.walk && next.idle === this.style.idle && next.stance === this.style.stance) return;
+    if (next.walk === this.style.walk && next.idle === this.style.idle && next.stance === this.style.stance && next.face === this.style.face) return;
     this.style = next;
     this.safe('setStyle', () => this._impl.setStyle?.(this.style));
   }

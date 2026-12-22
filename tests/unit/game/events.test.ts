@@ -234,6 +234,7 @@ describe('EventRouter', () => {
     const [seed, pitch, emotion, ms] = s.audio.named('voice')[0].args;
     expect([seed, pitch, emotion, ms]).toEqual([4242, 0.8, 'happy', 6000]);
     s.sim.state.agents.a2.presence = 'atWork';
+    expect(s.audio.named('voice')[0].args[5]).toBeUndefined(); // no style: the plain voice
     s.route([{ type: 'voice', agentId: 'a2', emotion: 'sad', durationMs: 500 }]);
     expect(s.audio.named('voice').length).toBe(1); // off-lot agents are silent
   });
@@ -346,6 +347,14 @@ describe('spatial audio math', () => {
 });
 
 describe('spatial audio: the listener\'s own sounds', () => {
+  it('a voice carries the zombie\'s groan set; a broken style gives the plain voice', () => {
+    for (const [style, want] of [[{ groan: 'howl' }, 'howl'], [{ groan: 'yodel' }, undefined], ['howl', undefined], [{ face: 'smug' }, undefined]] as const) {
+      const s = setup();
+      (s.sim.state.agents.a1 as { style?: unknown }).style = style;
+      s.route([{ type: 'voice', agentId: 'a1', emotion: 'happy', durationMs: 500 }]);
+      expect(s.audio.named('voice')[0].args[5]).toBe(want);
+    }
+  });
   it('a first-person zombie\'s own voice is centred, not panned by a projection from behind the lens', () => {
     const vp = { width: 1280, height: 720 };
     const getCamera = () => ({ target: { x: 5, z: 5 }, yaw: 0, pitch: 0.7, distance: 40 });

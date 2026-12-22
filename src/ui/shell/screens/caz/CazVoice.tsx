@@ -1,4 +1,4 @@
-/** Voice tab: pitch slider + Groanish samples through game.audio.voice() with a little live waveform. */
+/** Voice tab: pitch slider, groan set (the Style's voice, docs/CHARACTER_BUILD.md §5) + Groanish samples through game.audio.voice() with a little live waveform. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { VoiceEmotion } from '../../../../shared/audioIds';
 import { t } from '../../../../i18n';
@@ -7,7 +7,9 @@ import { Button } from '../../../common/Button';
 import { Slider } from '../../../common/Slider';
 import { cx } from '../../../common/cx';
 import { voiceSeed } from '../../cazLogic';
+import { GROAN_SET_IDS, resolveStyle, type GroanSetId } from '../../../../shared/zombieStyle';
 import type { MemberEditorProps } from './CazLookTabs';
+import { StyleSection } from './CazStyle';
 
 const SAMPLES: { emotion: VoiceEmotion; key: string; ms: number }[] = [
   { emotion: 'happy', key: 'happy', ms: 1100 },
@@ -22,18 +24,19 @@ export function VoiceTab({ member, index, update, updateLook }: MemberEditorProp
   const [playing, setPlaying] = useState<VoiceEmotion | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pitch = member.appearance.voicePitch;
+  const style = resolveStyle(member.style);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  const play = (emotion: VoiceEmotion, ms: number, p = pitch) => {
+  const play = (emotion: VoiceEmotion, ms: number, p = pitch, groan: GroanSetId = style.groan) => {
     // Use the member's own seed (the sim honours NewMemberSpec.voiceSeed) so the preview matches the in-game voice.
     const known = member.voiceSeed;
     const seed = typeof known === 'number' && Number.isFinite(known) ? known : voiceSeed(member.firstName, member.lastName, index);
     if (known !== seed) update({ voiceSeed: seed });
     const go = () => {
       try {
-        game.audio.voice(seed, Math.min(1, Math.max(0, Number.isFinite(p) ? p : 0.5)), emotion, ms);
+        game.audio.voice(seed, Math.min(1, Math.max(0, Number.isFinite(p) ? p : 0.5)), emotion, ms, undefined, groan);
       } catch (err) {
         console.warn('[caz] voice failed', err);
       }
@@ -66,6 +69,16 @@ export function VoiceTab({ member, index, update, updateLook }: MemberEditorProp
         maxLabel={t('caz.pitchMax')}
         onChange={(v) => updateLook({ voicePitch: v })}
         onCommit={(v) => play('neutral', 700, v)}
+      />
+      <StyleSection
+        slot="groan"
+        ids={GROAN_SET_IDS}
+        value={style.groan}
+        onChange={(v) => {
+          const groan = v as GroanSetId;
+          update({ style: { ...style, groan } });
+          play('groan', 1400, pitch, groan);
+        }}
       />
       <div class="sh-voice">
         <Button variant="primary" size="lg" icon="voice" onClick={() => play('groan', 1400)} aria-describedby="caz-voice-wave">

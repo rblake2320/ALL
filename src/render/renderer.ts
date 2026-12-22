@@ -41,6 +41,7 @@ import { WorldDressing } from './world/dressing';
 import { CarpoolHearse } from './world/carpool';
 import { FloorLayer } from './build/floors';
 import { LawnLayer } from './world/lawn';
+import { ShowerLayer } from './world/shower';
 import { WallLayer } from './build/walls';
 import { RoofLayer } from './roofs/roofLayer';
 import { ObjectManager, type ObjectsContext } from './objects/objects';
@@ -115,6 +116,7 @@ export class Renderer implements RendererAPI, RendererDebug {
   private carpool: CarpoolHearse | null = null;
   private floors = new FloorLayer();
   private readonly lawn = new LawnLayer();
+  private readonly showers = new ShowerLayer();
   private walls = new WallLayer();
   private roofs = new RoofLayer();
   private objects: ObjectManager | null = null;
@@ -341,8 +343,9 @@ export class Renderer implements RendererAPI, RendererDebug {
     const lookup = (id: string) => (this.worldOn && this.world ? this.world.contentFrame(id) : 'home');
     this.agents.regionFrames = lookup;
     this.objects.regionFrames = lookup;
+    this.showers.regionFrames = lookup;
     scene.add(this.world.group);
-    scene.add(this.dressing.group, this.carpool.group, this.floors.group, this.lawn.group, this.walls.group, this.roofs.group, this.objects.group, this.agents.group);
+    scene.add(this.dressing.group, this.carpool.group, this.floors.group, this.lawn.group, this.walls.group, this.roofs.group, this.objects.group, this.agents.group, this.showers.group);
     // floor patches live beside (not inside) the object and agent groups, which hold only objects and rigs
     scene.add(this.objects.contactShadows.mesh, this.agents.contactShadows.mesh);
     if (this.petLib) {
@@ -450,6 +453,7 @@ export class Renderer implements RendererAPI, RendererDebug {
           }
         : null;
       this.lotKey = '';
+      this.showers.clear();
       this.forceWalls = true;
       this.roofs.invalidate();
       this.forceFloors = true;
@@ -615,6 +619,15 @@ export class Renderer implements RendererAPI, RendererDebug {
       agents.fullCap = Math.min(this.cssWidth, this.cssHeight) <= PHONE_PROFILE_MAX_SIDE ? AGENT_FULL_DETAIL_MAX_PHONE : AGENT_FULL_DETAIL_MAX;
       this.lodFocus.x = this.cam.current.targetX;
       this.lodFocus.z = this.cam.current.targetZ;
+      try {
+        this.showers.coverInAlpha = this.post?.aoActive === true;
+        this.showers.insideId = this.cam.insideSubject() ? this.perspectiveAgent : null;
+        const light = lighting.lampsOn ? 0.3 : 1;
+        this.showers.sync(state, (state.tick + a) * TICK_MINUTES, markerReducedMotion(this.reduceMotionSetting, this.osReducedMotion) ? NaN : t, this.quality.particleScale, light, this.roomAt);
+      } catch (e) {
+        this.warn.warn('showers', 'shower sync failed', e);
+      }
+      agents.setConcealed(this.showers.concealed);
       agents.sync(state, a, dt);
       if (this.pets || this.wildlife) {
         try {
@@ -1559,6 +1572,7 @@ export class Renderer implements RendererAPI, RendererDebug {
       this.snapMarkers?.dispose();
       this.floors.dispose();
       this.lawn.dispose();
+      this.showers.dispose();
       this.walls.dispose();
       this.roofs.dispose();
       this.dressing?.dispose();

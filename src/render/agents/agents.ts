@@ -138,6 +138,7 @@ export class AgentManager {
   private selectedId: string | null = null;
   private hoverId: string | null = null;
   private hiddenId: string | null = null;
+  private concealed: ReadonlySet<string> = new Set();
   private readonly drawnPose = { x: 0, y: 0, z: 0, facing: 0 };
   private readonly pendingTalk = new Map<string, number>();
   private sys: SysFn | null = null;
@@ -232,6 +233,11 @@ export class AgentManager {
   /** W-136: one rig that is never drawn (the zombie whose eyes the camera is in); null = none. */
   setHidden(id: string | null): void {
     this.hiddenId = typeof id === 'string' ? id : null;
+  }
+
+  /** Zombies whose body is never drawn while they are in the set (behind a shower curtain); they can still be clicked. */
+  setConcealed(ids: ReadonlySet<string>): void {
+    this.concealed = ids;
   }
 
   /** Head-top world position (bubbles / FX anchors). */
@@ -379,7 +385,7 @@ export class AgentManager {
     if (blobs.active) {
       for (const e of this.entries.values()) {
         const r = e.rig.root;
-        if (!r.visible) continue;
+        if (!r.visible || this.concealed.has(e.id)) continue;
         blobs.push(r.position.x, r.position.y - e.seatLift - e.offY, r.position.z, r.rotation.y, AGENT_BLOB);
       }
     }
@@ -628,7 +634,7 @@ export class AgentManager {
     const hidden = this.hiddenId ? this.entries.get(this.hiddenId) : undefined;
     for (const e of this.entries.values()) {
       if (!e.pose.valid) continue;
-      if (e === hidden) {
+      if (e === hidden || this.concealed.has(e.id)) {
         e.rig.root.visible = false;
         continue;
       }
@@ -651,7 +657,7 @@ export class AgentManager {
     const o = ray.origin;
     const d = ray.direction;
     for (const e of this.entries.values()) {
-      if (!e.pose.valid || !e.rig.root.visible) continue;
+      if (!e.pose.valid || (!e.rig.root.visible && !this.concealed.has(e.id))) continue;
       const px = e.pose.x;
       const py = e.pose.y;
       const pz = e.pose.z;

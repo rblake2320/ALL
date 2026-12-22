@@ -4,7 +4,8 @@
  * from depth, spiral samples in a world-space radius), then a depth-aware blur that darkens the frame.
  *
  * Things that do not write depth (glows, selection rings, particles, lane marks) neither cast nor break the shading.
- * Occlusion fades out with distance so it never fights the fog.
+ * Occlusion fades out with distance so it never fights the fog. Shower steam lowers the frame's alpha by how much it
+ * covers, and the shading fades with it: otherwise the corners behind thick steam would be drawn on top of it.
  */
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -104,7 +105,8 @@ const APPLY_FRAG = /* glsl */ `
     float occ = (1.0 - sum / w) * uStrength;
     // lamps, windows and sun-bleached surfaces keep their light
     occ *= 1.0 - 0.6 * smoothstep(0.7, 1.6, max(c.r, max(c.g, c.b)));
-    gl_FragColor = vec4(c.rgb * mix(vec3(1.0), uTint, occ), c.a);
+    occ *= clamp(c.a, 0.0, 1.0);
+    gl_FragColor = vec4(c.rgb * mix(vec3(1.0), uTint, occ), 1.0);
   }
 `;
 

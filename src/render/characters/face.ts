@@ -4,6 +4,7 @@
  * (every 2-6 s, seeded) and talk flaps.
  */
 import type { AnyAnimState, Expression } from '../../shared/appearance';
+import type { FaceStyleId } from '../../shared/zombieStyle';
 import { FACE_MORPHS } from './names';
 import type { FaceMorph } from './names';
 
@@ -85,12 +86,27 @@ const ANIM_HINTS: Partial<Record<AnyAnimState, Hint>> = {
   djScratch: { expr: 'happy', weight: 0.8, mouth: 0.3, flap: 2, eyesClosed: false },
 };
 
+/** A resting face: morph weights, plus the mood carriage (and cast eye tint) that goes with it at a reduced weight. */
+export interface RestingFace {
+  morphs: Partial<Record<FaceMorph, number>>;
+  carriage: Expression;
+  weight: number;
+}
+/** The Style's resting faces ('mood' has none). Weaker than a real expression, so a real one still reads as a change. */
+export const RESTING_FACES: Readonly<Record<FaceStyleId, RestingFace | null>> = {
+  mood: null,
+  laugh: { morphs: { happy: 0.75 }, carriage: 'happy', weight: 0.4 },
+  angry: { morphs: { angry: 0.75 }, carriage: 'angry', weight: 0.5 },
+  smug: { morphs: { flirty: 0.9 }, carriage: 'flirty', weight: 0.5 },
+};
+
 export class FaceController {
   /** Current morph weights, indexed like FACE_MORPHS. */
   readonly weights = new Float32Array(FACE_MORPHS.length);
   private readonly target = new Float32Array(FACE_MORPHS.length);
   private expr: Expression = 'neutral';
   private hint: Hint = NO_HINT;
+  private rest: RestingFace | null = null;
   private talking = false;
   private talkPhase = 0;
   private blinkTimer: number;
@@ -136,6 +152,16 @@ export class FaceController {
     this.expr = e;
   }
 
+  /** The Style's face at rest (zombieStyle.ts). */
+  setRestingFace(id: FaceStyleId): void {
+    this.rest = RESTING_FACES[id] ?? null;
+  }
+
+  /** The resting face to show now: only while no expression is asked for and the clip acts no face of its own. */
+  get resting(): RestingFace | null {
+    return this.expr === 'neutral' && this.hint === NO_HINT ? this.rest : null;
+  }
+
   setTalking(on: boolean): void {
     this.talking = !!on;
   }
@@ -160,6 +186,9 @@ export class FaceController {
       if (this.hint.expr && this.hint.expr !== this.expr) t[FACE_INDEX[this.hint.expr]] += this.hint.weight * 0.25;
     } else if (this.hint.expr) {
       t[FACE_INDEX[this.hint.expr]] = this.hint.weight;
+    } else {
+      const rest = this.resting;
+      if (rest) for (const m in rest.morphs) t[FACE_INDEX[m as FaceMorph]] = rest.morphs[m as FaceMorph] ?? 0;
     }
     // mouth: talk flaps / anim mouth activity
     let mouth = 0;

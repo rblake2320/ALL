@@ -138,6 +138,8 @@ export class PostureLayer {
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
   private active = 0;
+  private rest = 0;
+  private restWeight = 0;
   private time = 0;
   private applied = false;
 
@@ -158,6 +160,12 @@ export class PostureLayer {
   setExpression(expr: Expression): void {
     const i = EXPRESSIONS.indexOf(expr);
     this.active = i < 0 ? 0 : i;
+  }
+
+  /** The Style's resting carriage at a reduced weight, used only while the expression is neutral (null = none). */
+  setResting(expr: Expression | null, weight: number): void {
+    this.rest = expr ? Math.max(0, EXPRESSIONS.indexOf(expr)) : 0;
+    this.restWeight = this.rest > 0 && Number.isFinite(weight) ? Math.min(1, Math.max(0, weight)) : 0;
   }
 
   /** Current blend weight of an expression's carriage (tests / debugging). */
@@ -182,7 +190,7 @@ export class PostureLayer {
     const sum = this.sum;
     sum.fill(0);
     for (let e = 0; e < EXPR_COUNT; e++) {
-      const target = e === this.active ? 1 : 0;
+      const target = e === this.active ? 1 : this.active === 0 && e === this.rest ? this.restWeight : 0;
       let w = this.weights[e] + (target - this.weights[e]) * k;
       if (Math.abs(target - w) < 1e-4) w = target; // settle exactly (a held carriage is perfectly still)
       this.weights[e] = w;

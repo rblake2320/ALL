@@ -26,6 +26,7 @@ import type { SimEvent, SimulationAPI } from '../sim/contracts';
 import type { AudioAPI } from '../audio/contracts';
 import type { AgentId, ObjectId, Vec2, Notification } from '../sim/types';
 import { SFX_IDS, VOICE_EMOTIONS, type SfxId, type VoiceEmotion } from '../shared/audioIds';
+import { normalizeStyle } from '../shared/zombieStyle';
 import { computeSpatial, type SpatialSource } from './spatialAudio';
 import type { BubbleBoard, ToastCenter } from './toasts';
 import type { MusicEventMood } from './music';
@@ -399,7 +400,7 @@ export class EventRouter {
         const ms = clamp(Number.isFinite(ev.durationMs) ? ev.durationMs : 900, 150, 6000);
         const pitch = clamp(Number.isFinite(a.appearance?.voicePitch) ? a.appearance.voicePitch : 0.5, 0, 1);
         const seed = Number.isFinite(a.voiceSeed) ? a.voiceSeed : hashSeed(a.id);
-        host.audio.voice(seed, pitch, ev.emotion, ms, this.spatial(sim, { agentId: ev.agentId }, host));
+        host.audio.voice(seed, pitch, ev.emotion, ms, this.spatial(sim, { agentId: ev.agentId }, host), normalizeStyle(a.style)?.groan);
         return;
       }
       case 'music':

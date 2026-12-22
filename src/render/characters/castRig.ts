@@ -556,9 +556,10 @@ export class CastRig implements RigImpl {
     return (LOCOMOTION_ANIMS.has(plan.clip) ? this.speed : 1) * plan.timeScale;
   }
 
-  /** The Style (walk, idle, stance; resolved by the handle). A new walk re-plans the current clip (its gait). */
+  /** The Style (walk, idle, stance, resting face; resolved by the handle). A new walk re-plans the current clip (its gait). */
   setStyle(style: FullZombieStyle): void {
     this.styleLayer.setStyle(style);
+    this.face.setRestingFace(style.face);
     if (style.walk === this.walkStyle) return;
     this.walkStyle = style.walk;
     this.play(resolveAnim(this.requested, this.limbs, this.hasClip, this.walkStyle), false);
@@ -737,6 +738,8 @@ export class CastRig implements RigImpl {
       }
       this.heldSide = this.hand;
     }
+    const rest = this.face.resting;
+    this.posture.setResting(rest ? rest.carriage : null, rest ? rest.weight : 0);
     this.posture.apply(dt, postureW);
     // the chosen Style over the clip, after the posture layer (walk motion fades out while a walker stands still)
     styleW.loco *= Math.min(1, this.speed * 4);
@@ -766,7 +769,7 @@ export class CastRig implements RigImpl {
       const active = EXPRESSIONS.indexOf(this.expr);
       let moved = false;
       for (let e = 0; e < EXPRESSIONS.length; e++) {
-        const target = e === active ? 1 : 0;
+        const target = e === active ? 1 : rest && EXPRESSIONS[e] === rest.carriage ? rest.weight : 0;
         let w = this.eyeWeights[e] + (target - this.eyeWeights[e]) * k;
         if (Math.abs(target - w) < 1e-4) w = target;
         if (w !== this.eyeWeights[e]) moved = true;

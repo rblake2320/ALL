@@ -20,6 +20,7 @@ import {
   ACCESSORIES, ANIM_STATES, BOTTOM_STYLES, CARRY_ITEMS, EXPRESSIONS, EYE_STYLES, HAIR_STYLES, SKIN_TONES, TOP_STYLES,
   intactLimbs,
 } from '../../../shared/appearance';
+import { FACE_STYLE_IDS } from '../../../shared/zombieStyle';
 import type { AnimState, CarryItem, Expression, LimbState, ZombieAppearance } from '../../../shared/appearance';
 import { DIM } from '../../../shared/dimensions';
 import { createCharacterFactory } from '../index';
@@ -286,6 +287,7 @@ function lineupStyles(): { key: keyof ZombieAppearance; values: readonly string[
     case 'eyes': return { key: 'eyeStyle', values: EYE_STYLES };
     case 'top': return { key: 'topStyle', values: TOP_STYLES };
     case 'bottom': return { key: 'bottomStyle', values: BOTTOM_STYLES };
+    case 'rest': return { key: 'voicePitch', values: FACE_STYLE_IDS }; // the Style's resting faces
     case 'expr': return { key: 'voicePitch', values: EXPRESSIONS }; // look unchanged; see exprFor()
     default: return null;
   }
@@ -334,6 +336,7 @@ function applyAll(): void {
     s.anim = anim;
     s.rig.setLimbs(state.limbs);
     s.rig.setAnim(anim);
+    if (params.get('lineup') === 'rest') s.rig.setStyle({ face: FACE_STYLE_IDS[i % FACE_STYLE_IDS.length] });
     s.rig.setExpression(params.get('lineup') === 'expr' ? EXPRESSIONS[i % EXPRESSIONS.length] : state.expr);
     s.rig.setDecay(state.decay);
     s.rig.setCarry(state.carry);

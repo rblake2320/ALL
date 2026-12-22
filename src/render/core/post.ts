@@ -1,5 +1,6 @@
 /**
- * Post-processing for high/ultra: EffectComposer → RenderPass → UnrealBloomPass (threshold ≈ 0.85, subtle) →
+ * Post-processing for high/ultra: EffectComposer → RenderPass → contact shading
+ * (core/ambientOcclusion.ts, from the scene pass's own depth) → UnrealBloomPass (threshold ≈ 0.85, subtle) →
  * vignette (plum-tinted, gentle) OR, with the miniature look on, the diorama pass (tilt-shift focus + split-tone +
  * the same vignette; core/diorama.ts) → OutputPass (ACES + sRGB). low/medium render directly (no composer).
  */
@@ -10,6 +11,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { QualitySettings } from './quality';
+import { AmbientOcclusionPass } from './ambientOcclusion';
 import { DioramaShader, blurPxFor } from './diorama';
 
 export const VignetteShader = {
@@ -44,6 +46,7 @@ export const VignetteShader = {
 export class PostPipeline {
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
+  private ao: AmbientOcclusionPass | null = null;
   private vignette: ShaderPass | null = null;
   private diorama: ShaderPass | null = null;
   private miniature = true;
@@ -77,11 +80,17 @@ export class PostPipeline {
       type: THREE.HalfFloatType,
       samples: q.msaa,
     });
+    // the composer clones this target (depth texture included), so both of its buffers carry a readable depth
+    if (q.ao) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType);
     const composer = new EffectComposer(this.renderer, rt);
     composer.setPixelRatio(pixelRatio);
     composer.setSize(this.width, this.height);
     this.renderPass = new RenderPass(this.scene, this.camera);
     composer.addPass(this.renderPass);
+    if (q.ao && (this.camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      this.ao = new AmbientOcclusionPass(this.camera as THREE.PerspectiveCamera);
+      composer.addPass(this.ao);
+    }
     if (q.bloom) {
       // half-resolution bloom keeps the cost low; strength subtle per ART_DIRECTION
       this.bloom = new UnrealBloomPass(new THREE.Vector2(this.width / 2, this.height / 2), 0.32, 0.55, 0.85);
@@ -112,6 +121,11 @@ export class PostPipeline {
     if (this.bloom) this.bloom.resolution.set(this.width / 2, this.height / 2);
     if (this.vignette) this.vignette.uniforms.uAspect.value = this.width / this.height;
     this.syncDiorama();
+  }
+
+  /** True when contact shading is in the chain (high/ultra). */
+  get aoActive(): boolean {
+    return this.ao !== null;
   }
 
   /** True when the miniature pass is in the chain (high/ultra with the setting on). */
@@ -165,6 +179,7 @@ export class PostPipeline {
       for (const p of this.composer.passes) (p as { dispose?: () => void }).dispose?.();
     }
     this.composer = null;
+    this.ao = null;
     this.bloom = null;
     this.vignette = null;
     this.diorama = null;

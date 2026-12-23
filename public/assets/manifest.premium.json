@@ -3,7 +3,7 @@
   "rigVersion": 1,
   "animationsShared": true,
   "clipSource": "models/characters/zombie.glb",
-  "clipSourceSha256": "bf430edba23060ddecb6174bcea1b1b0a12086613a132de5fa11035574f067cb",
+  "clipSourceSha256": "70bcf81dfca1f4949618d53d1a80bf862796adea720b7622c296cbbe6198d131",
   "bones": [
     "root",
     "pelvis",

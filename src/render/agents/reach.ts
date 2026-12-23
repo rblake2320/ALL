@@ -35,6 +35,8 @@ export const WORK_FACE_DIST = 0.22;
 export const WORK_MARGIN = 0.01;
 /** Most a working zombie is moved back (m): back to its approach tile's centre, never out of the tile it reserved. */
 export const WORK_STANDOFF_MAX = 0.28;
+/** The Classic may step this much farther (m): its sculpted head leads when it leans over a counter. Still inside the tile. */
+export const CLASSIC_STANDOFF_EXTRA = 0.02;
 
 const decoded = new Map<string, Float32Array | null>();
 
@@ -136,7 +138,7 @@ export function workStandoff(body: string | undefined, clip: string, scale: numb
     if (Number.isNaN(p[i]) || i * REACH_BAND * s >= top) continue;
     need = Math.max(need, p[i] * s - face + WORK_MARGIN);
   }
-  return Math.min(WORK_STANDOFF_MAX, need);
+  return Math.min(WORK_STANDOFF_MAX + (body && body !== 'classic' ? 0 : CLASSIC_STANDOFF_EXTRA), need);
 }
 
 /** Catalog slot `slot` of `defId` (null when unknown). */

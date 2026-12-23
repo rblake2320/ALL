@@ -114,6 +114,8 @@ interface AgentEntry {
   offX: number;
   /** Partner distance last given to the rig (setPartner). */
   apart: number | undefined;
+  /** Last value given to setLite. */
+  lite: boolean;
   offY: number;
   offZ: number;
 }
@@ -168,6 +170,8 @@ export class AgentManager {
   keepFull: string | null = null;
   /** Full-rig cap while the LOD is on (the renderer sets desktop / phone values). */
   fullCap = AGENT_FULL_DETAIL_MAX;
+  /** Phones: every body is drawn with fewer triangles (ZombieRig.setLite). */
+  lite = false;
   readonly farAgents: { id: string; x: number; z: number; color: string | null }[] = [];
   private readonly fullDetail = new Set<string>();
   private readonly lodCands: { id: string; d: number; rank: number; a: AgentState; frame: RegionFrame | null }[] = [];
@@ -409,6 +413,7 @@ export class AgentManager {
     }
     e.seen = gen;
     const rig = e.rig;
+    if (e.lite !== this.lite) rig.setLite?.((e.lite = this.lite));
     // appearance / limbs (cheap reference check; deep check about once a second)
     if (a.appearance !== e.appearanceRef || ++e.checkTick % 60 === 0) {
       // the factory swaps in the skinned GLB rig asynchronously and outfits toggle meshes: re-apply the caster policy
@@ -604,6 +609,7 @@ export class AgentManager {
       seatLift: 0,
       offX: 0,
       apart: undefined,
+      lite: false,
       offY: 0,
       offZ: 0,
       observedRenderRevision: rig.renderRevision ?? 0,

@@ -178,13 +178,13 @@ def acc_bandage() -> Part:
             d = (tilt @ d).normalized()
             el2 = math.asin(max(-1.0, min(1.0, d.z)))
             az2 = math.atan2(d.x, -d.y)
-            out.append(surface(az2, el2, 0.011 + 0.002 * math.sin(k * 2.1)))
+            out.append(surface(az2, el2, 0.003 + 0.002 * math.sin(k * 2.1)))
 
     def col(q):
         stain = (q - surface(0.25, 0.62, 0.0)).length < 0.05
         return hex_lin('#8a4a3a') if stain else PARCH
 
-    # wound over the hair, two turns, the edges folded in to the skin
+    # two turns close to the head: over cropped hair, thick hair falls over it; the edges are folded in to the skin
     def row(t, lift, k):
         out = []
         for q0, q1 in zip(pts_bot, pts_top):
@@ -193,10 +193,10 @@ def acc_bandage() -> Part:
             out.append(p.v(q, mul_col(col(q), k), 0.0, 'acc'))
         return out
 
-    grid(p, [row(0.0, -0.012, 0.5), row(0.0, 0.026, 0.85), row(0.46, 0.029, 1.0), row(0.52, 0.024, 0.62), row(0.58, 0.029, 1.0),
-             row(1.0, 0.026, 0.9), row(1.0, -0.012, 0.5)], 'Accessory', flip=True)
+    grid(p, [row(0.0, -0.012, 0.5), row(0.0, 0.013, 0.85), row(0.46, 0.016, 1.0), row(0.52, 0.011, 0.62), row(0.58, 0.016, 1.0),
+             row(1.0, 0.013, 0.9), row(1.0, -0.012, 0.5)], 'Accessory', flip=True)
     # knot + tails at the back
-    knot = surface(math.pi * 0.92, 0.50, 0.048)
+    knot = surface(math.pi * 0.92, 0.50, 0.024)
     ellipsoid(p, knot, (0.02, 0.016, 0.018), 6, 4, 'Accessory', colfn=lambda q: PARCH, tag='acc')
     for sx in (1, -1):
         tube(p, [knot, knot + V((0.02 * sx, 0.02, -0.03)), knot + V((0.03 * sx, 0.03, -0.07))], 0.011, 4, 'Accessory',
@@ -229,10 +229,10 @@ def acc_eyepatch() -> Part:
     p = Part('Acc_eyepatch')
     st = EYE_STYLE_DEFS['wide']
     c, f, up, sv, r, sx = _eye_frame('R', st)
-    centre = c + f * (r + 0.004)
     fr = Matrix((sv, up, f)).transposed()
-    ellipsoid(p, centre - f * 0.012, (0.046, 0.042, 0.022), 8, 4, 'Accessory', frame=fr, colfn=lambda q: LEATHER,
-              tag='acc', lat_range=(0.0, math.pi / 2), cap_bottom=False)
+    # a shell round the widest eye, from its rim on the skin to the front
+    ellipsoid(p, c, (r + 0.012, r + 0.009, r + 0.009), 12, 4, 'Accessory', frame=fr, colfn=lambda q: LEATHER,
+              tag='acc', lat_range=(0.30, math.pi / 2), cap_bottom=False)
     # strap around the head
     tilt = Matrix.Rotation(math.radians(-22), 3, 'Y')
     pts = []

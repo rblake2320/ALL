@@ -23,8 +23,9 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
 - Sculpted Classic (`tools/blender/characters/sources/`): head, ears, hands, shoes and seven hairstyles start from generated
   sculpts and are reduced to untextured, recolourable meshes by `prep_sculpt.py`; clothes, the mohawk, the buzz cut and the
   accessories are modelled in code (`lib/`). The build stops if a garment sinks into the body (`garment_cover`) or hair into
-  the skull. Hair under a hat is trimmed to the hat's rim at run time (`src/render/characters/hats.ts`).
-- Poly budget: furniture 300–3,000 tris; large items ≤ 6,000; character ≤ 37,500 tris total with all variants hidden-but-present (≈10k visible per zombie, never above 11,500, ≤ 29 draw calls).
+  the skull. Hair under a hat is trimmed to the hat's rim at run time, and a bandage is let out until it
+  lies on the hair (`src/render/characters/hats.ts`).
+- Poly budget: furniture 300–3,000 tris; large items ≤ 6,000; character ≤ 37,500 tris total with all variants hidden-but-present (≈10k visible per zombie, never above 11,500, ≤ 29 draw calls; phones draw about half of that, `src/render/characters/lite.ts`).
 
 ## Exception: the premium tier (D-084)
 - The five premium bodies (W-152, `tools/blender/cast/premium/`) are a deliberate second tier: realistic, gritty, sold

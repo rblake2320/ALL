@@ -35,6 +35,7 @@ function through(r: Inner, hair: string, hat: string): number {
   const hm = mesh(r, hat);
   const hp = bind(hm, c);
   const hi = hm.geometry.getIndex()!;
+  const reach = Math.max(...hp.map((v) => Math.hypot(v.x, v.z)));
   const h = mesh(r, hair);
   const p = bind(h, c);
   const idx = h.geometry.getIndex()!;
@@ -44,6 +45,7 @@ function through(r: Inner, hair: string, hat: string): number {
   for (let t = 0; t < idx.count; t += 3) {
     const q = new THREE.Vector3().add(p[idx.getX(t)]).add(p[idx.getX(t + 1)]).add(p[idx.getX(t + 2)]).divideScalar(3);
     if (Math.atan2(q.y, Math.hypot(q.x, q.z)) < 0.62) continue; // below the top of the cuff hair may hang out
+    if (Math.hypot(q.x, q.z) > reach) continue; // a pigtail standing beside the hat
     ray.direction.copy(q).normalize();
     let far = 0;
     for (let k = 0; k < hi.count; k += 3) {
@@ -105,6 +107,48 @@ describe.skipIf(!hasAsset('models/characters/zombie.glb'))('hair under a hat', (
     for (const r of [a, b]) wear(r, 'messy', 'none');
     expect(mesh(a, name).geometry).toBe(full);
     expect(Array.from(full.getIndex()!.array)).toEqual(before);
+  });
+
+  it('a bandage lies on every style (tails and spikes stick out through it), and the hair keeps its shape', async () => {
+    const r = inner(await rigFor(LOOK));
+    const c = r.tpl.clearance.centre;
+    /** Vertices on the band's outer face (its edges are folded in) with hair farther out in the same direction. */
+    const buried = (style: string): number => {
+      const hair = mesh(r, hairNode(style as never)!);
+      const h = bind(hair, c);
+      const idx = hair.geometry.getIndex()!;
+      const ray = new THREE.Ray();
+      const hit = new THREE.Vector3();
+      const pts = bind(mesh(r, accessoryNode('bandage')!), c);
+      const face = pts.filter((p) => !pts.some((o) => o.length() > p.length() + 0.006 && o.angleTo(p) < 0.17));
+      expect(face.length).toBeGreaterThan(30);
+      return face.filter((p) => {
+        ray.direction.copy(p).normalize();
+        for (let t = 0; t < idx.count; t += 3) {
+          if (ray.intersectTriangle(h[idx.getX(t)], h[idx.getX(t + 1)], h[idx.getX(t + 2)], false, hit) && hit.length() > p.length() + 0.004) return true;
+        }
+        return false;
+      }).length;
+    };
+    const band = mesh(r, accessoryNode('bandage')!);
+    wear(r, 'messy', 'none');
+    const plain = band.geometry;
+    let bare = 0;
+    for (const s of WORN) {
+      wear(r, s, 'none');
+      const full = mesh(r, hairNode(s)!).geometry;
+      expect(band.geometry, s).toBe(plain); // taken off: its own shape again
+      bare = Math.max(bare, buried(s));
+      wear(r, s, 'bandage');
+      // pigtails and spikes stick out through it, on a few points; elsewhere at most one point, on the knot
+      expect(buried(s), s).toBeLessThanOrEqual(s === 'pigtails' || s === 'mohawk' ? 12 : 1);
+      expect(mesh(r, hairNode(s)!).geometry, s).toBe(full);
+      // and it does not float: a taut ring close to the hair, not flung out to a tail
+      const rad = bind(band, c).map((p) => p.length());
+      expect(Math.max(...rad), s).toBeLessThan(s === 'afro' ? 0.36 : 0.3);
+    }
+    expect(bare).toBeGreaterThan(10); // control: as modelled, thick hair buries it
+    wear(r, 'messy', 'none');
   });
 
   it('is measured in the bind pose: a zombie that is mid-animation gets the same rim', async () => {

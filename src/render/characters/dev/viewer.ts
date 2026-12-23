@@ -324,6 +324,7 @@ function build(): void {
     }
     scene.add(holder);
     const rig = factory.create(a, state.limbs) as ZombieRigDebug;
+    rig.setLite?.(params.get('lite') === '1');
     holder.add(rig.root);
     slots.push({ rig, holder, prop: null, anim: state.anim, app: a });
   }

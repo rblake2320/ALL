@@ -12,7 +12,8 @@ import type { CarryAnchor, CarryPlacement } from './anchors';
 import type { CarryLibrary } from './carry';
 import { ClearanceLayer, itemPoints, measureClearance } from './clearance';
 import type { ClearanceInput, ClearanceShape } from './clearance';
-import { trimUnderHat } from './hats';
+import { trimUnderHat, wrapOverHair } from './hats';
+import { liteInTurn } from './lite';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
@@ -24,7 +25,7 @@ import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../sha
 import { ARM_CHAIN, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS, accessoryNode, hairNode } from './names';
 import type { FaceMorph } from './names';
 import {
-  HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, floorContactLift, heightScale,
+  BANDS, HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, floorContactLift, heightScale,
   OFF_FEET_ANIMS, resolveAnim, seatContactHeight, visibilityPlan,
 } from './plan';
 import type { AnimPlan } from './plan';
@@ -50,6 +51,7 @@ export interface RigImpl {
   setTalking(on: boolean): void;
   setCarry(item: CarryItem | null): void;
   setPartner?(distance: number | null): void;
+  setLite?(on: boolean): void;
   setHighlight(mode: HighlightMode): void;
   setMoveSpeed(scale: number): void;
   /** The cosmetic Style (style.ts). Optional: the capsule stand-in draws none. */
@@ -71,8 +73,8 @@ export interface RigTemplate {
   carry: CarryLibrary;
   /** Measured once per loaded body (clearance.ts); null = nothing to measure. */
   clearance?: ClearanceShape | null;
-  /** Hair trimmed to a hat (hats.ts), made once per hair style and hat; keyed `hair|hat`. */
-  underHat?: Map<string, THREE.BufferGeometry>;
+  /** Hair trimmed to a hat, or a band let out over the hair (hats.ts), made once per pair; keyed `hair|accessory`. */
+  headwear?: Map<string, THREE.BufferGeometry>;
 }
 
 export const CROSSFADE_SEC = 0.25;
@@ -193,8 +195,10 @@ export class GltfRig implements RigImpl {
   private readonly styleLayer: StyleLayer;
   /** Keeps this body's hands out of its head and its hands / soles out of the floor (clearance.ts). */
   private readonly clearance: ClearanceLayer | null;
-  /** The untrimmed geometry of each hair mesh this rig has worn under a hat. */
-  private readonly fullHair = new Map<THREE.SkinnedMesh, THREE.BufferGeometry>();
+  /** The modelled geometry of every mesh this rig has swapped for a fitted one. */
+  private lite = false;
+  private litePending = false;
+  private readonly fullShape = new Map<THREE.SkinnedMesh, THREE.BufferGeometry>();
   private readonly clearIn: ClearanceInput = { arms: { L: true, R: true }, feet: { L: true, R: true }, floor: 1, embrace: 0, partnerDist: 0, item: null };
   private readonly styleW = { stand: 0, loco: 0, idle: 0 };
   private walkStyle: WalkStyleId = DEFAULT_STYLE.walk;
@@ -342,33 +346,52 @@ export class GltfRig implements RigImpl {
     this.uniforms.uDecay.value = clamp01(this.decay);
   }
 
-  /** Leaves out the hair a worn hat covers (geometry is swapped, never edited: it is shared by every zombie). */
-  private fitHairUnderHat(): void {
-    const hairName = hairNode(this.app.hairStyle);
+  /** Picks the geometry each worn part draws. It is swapped, never edited: it is shared by every zombie. */
+  private fitShapes(): void {
+    for (const [mesh, full] of this.fullShape) mesh.geometry = full;
+    this.fitHeadwear();
+    this.litePending = this.lite;
+    if (this.lite) this.thin();
+  }
+
+  /** Swaps worn parts for their lite version as they become ready. */
+  private thin(): void {
+    this.litePending = false;
+    for (const node of this.nodes.values()) {
+      if (!node.visible) continue;
+      node.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh) return;
+        const lite = liteInTurn(mesh.geometry);
+        if (!lite) this.litePending = true;
+        if (!lite || lite === mesh.geometry) return;
+        if (!this.fullShape.has(mesh)) this.fullShape.set(mesh, mesh.geometry);
+        mesh.geometry = lite;
+      });
+    }
+  }
+
+  /** Fits hair and headwear to each other. */
+  private fitHeadwear(): void {
+    const acc = this.app.accessory;
+    if (!this.tpl.clearance || !(HATS.has(acc) || BANDS.has(acc))) return;
+    const [hairName, accName] = [hairNode(this.app.hairStyle), accessoryNode(acc)];
     const hair = hairName ? skinnedIn(this.nodes.get(hairName)) : null;
-    if (!hair || !hairName) return;
-    const full = this.fullHair.get(hair) ?? hair.geometry;
-    this.fullHair.set(hair, full);
-    const hatName = HATS.has(this.app.accessory) ? accessoryNode(this.app.accessory) : null;
-    const hat = hatName ? skinnedIn(this.nodes.get(hatName)) : null;
-    if (!hat || !this.tpl.clearance) {
-      hair.geometry = full;
-      return;
-    }
-    const cache = (this.tpl.underHat ??= new Map());
-    const key = `${hairName}|${hatName}`;
+    const worn = accName ? skinnedIn(this.nodes.get(accName)) : null;
+    if (!hair || !worn) return;
+    const target = HATS.has(acc) ? hair : worn;
+    this.fullShape.set(target, target.geometry);
+    const cache = (this.tpl.headwear ??= new Map());
+    const key = `${hairName}|${accName}`;
     let fit = cache.get(key);
-    if (!fit) {
-      hair.geometry = full;
-      cache.set(key, (fit = trimUnderHat(hair, hat, this.tpl.clearance.centre)));
-    }
-    hair.geometry = fit;
+    if (!fit) cache.set(key, (fit = (HATS.has(acc) ? trimUnderHat(hair, worn, this.tpl.clearance.centre) : wrapOverHair(worn, hair, this.tpl.clearance.centre))));
+    target.geometry = fit;
   }
 
   private applyVisibility(): void {
     const plan = visibilityPlan(this.app, this.limbs);
     for (const [name, node] of this.nodes) node.visible = plan.visible.has(name);
-    this.fitHairUnderHat();
+    this.fitShapes();
     // W-120: a missing leg's meshes are hidden, but its shin / foot bones kept animating - the crawl drags them
     // under the floor, taking the (morph-collapsed, zero-area) shin stitch seams along. Collapse the lost shin onto
     // the knee like the cast rig does; prosthetic legs keep it (the peg is skinned to it), the thigh stump is unaffected.
@@ -521,6 +544,12 @@ export class GltfRig implements RigImpl {
     this.face.setTalking(on);
   }
 
+  setLite(on: boolean): void {
+    if (on === this.lite) return;
+    this.lite = on;
+    this.fitShapes();
+  }
+
   setPartner(distance: number | null): void {
     this.partner = distance !== null && Number.isFinite(distance) && distance > 0 ? distance : null;
   }
@@ -589,6 +618,7 @@ export class GltfRig implements RigImpl {
   }
 
   update(dtIn: number): void {
+    if (this.litePending) this.thin();
     if (this.disposed) return;
     const dt = Number.isFinite(dtIn) && dtIn > 0 ? Math.min(dtIn, 0.25) : 0;
     // crossfade weights (interruption-safe: always ramps from the current weight)

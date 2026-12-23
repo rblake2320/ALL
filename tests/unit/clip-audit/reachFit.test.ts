@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SCULPTED_BODY_IDS, type BodyId } from '../../../src/shared/cast';
 import { LIE_FIT, REACH_BAND, REACH_BANDS, REACH_FIT } from '../../../src/render/agents/reachFit';
-import { frontProfile as runtimeProfile, socialPush, socialSpacing, workStandoff, SOCIAL_PUSH_MAX, WORK_STANDOFF_MAX } from '../../../src/render/agents/reach';
+import { frontProfile as runtimeProfile, socialPush, socialSpacing, workStandoff, SOCIAL_PUSH_MAX, CLASSIC_STANDOFF_EXTRA, WORK_STANDOFF_MAX } from '../../../src/render/agents/reach';
 import { BAND, BANDS, CORE_PROFILE_CLIPS, LIE_CLIPS, fitClips, frontProfile, lyingLow } from '../../../tools/clip-audit/reach';
 import { ROOT } from '../../../tools/clip-audit/assets';
 
@@ -37,7 +37,7 @@ describe('reach fit table (generated from the rigs)', () => {
       for (const v of p) if (!Number.isNaN(v)) mx = Math.max(mx, v);
       // never more than twice the farthest reach, never less than the largest single band sum
       expect(s).toBeLessThanOrEqual(2 * mx + 0.021);
-      expect(workStandoff(b, 'clean', 1.06, 0.9)).toBeLessThanOrEqual(WORK_STANDOFF_MAX);
+      expect(workStandoff(b, 'clean', 1.06, 0.9), b).toBeLessThanOrEqual(WORK_STANDOFF_MAX + (b === 'classic' ? CLASSIC_STANDOFF_EXTRA : 0) + 1e-9);
     }
   });
 

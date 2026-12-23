@@ -43,6 +43,9 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
   dead trees and an iron fence fading into fog.
 - Home lawn on High/Ultra: instanced 3D tufts (`src/render/world/lawn.ts`), one draw call, open tiles only, thinning at the lot edge.
 - Contact shading on High/Ultra: screen-space, from the scene pass's own depth (`src/render/core/ambientOcclusion.ts`), plum-tinted.
+- Showers (`src/render/world/shower.ts`, every quality level): the curtain closes, the clothes go over the rail, a soft featureless blur stands
+  in for the zombie and steam fills the room (home lot; on other lots it stays around the stall), then clears. The body is not drawn at all
+  while the curtain is closed, so there is never anything to see: no bare model exists, and none may be added.
 - Post: ACES tonemapping, subtle bloom on emissives, gentle vignette. No heavy grain/chromatic aberration.
 - **Miniature-set look (signature, High/Ultra; `src/render/core/diorama.ts`):** tilt-shift focus keeps the middle
   60 % of the view sharp and softens the top and bottom edges (max 4.5 px at 720p, scaled with view height), so the

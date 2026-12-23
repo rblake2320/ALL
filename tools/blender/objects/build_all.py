@@ -4,7 +4,7 @@ Usage (headless Blender python, from the project root):
     /home/user/.venvs/blender/bin/python tools/blender/objects/build_all.py [--only id1,id2] [--preview]
         [--sheets] [--no-ao] [--strict] [--res 192] [--samples 12] [--verify] [--out DIR]
 
-Vertex-colour AO is on by default (common/ao.py: deterministic BVH ray casts, one value per vertex); --no-ao skips it.
+Vertex-colour AO is on by default (common/ao.py: deterministic BVH ray casts, one value per vertex); --no-ao skips it, but keeps the paint of sculpted props.
 Every GLB is post-processed (common/glb.py::quantize): KHR_mesh_quantization for normals/colours, duplicate vertices
 merged after quantisation and a canonical vertex/triangle order, so rebuilding from the same sources is
 byte-identical (stable sha256 in the manifest).
@@ -98,14 +98,16 @@ def build_one(spec: catalog.Spec, args: argparse.Namespace, out_dir: Path = None
     registry.BUILDERS[spec.id](m, spec)
     m.build()
     free_parts(m)
-    if args.ao:
+    colours = args.ao or bool(m.tint)
+    if colours:
         from common import ao
-        ao.bake_vertex_ao(m, preview_kind(spec))
+        # a sculpt's paint travels in the same channel, so --no-ao keeps it: floor 1 = paint with no shading
+        ao.bake_vertex_ao(m, preview_kind(spec), **({} if args.ao else {'floor': 1.0}))
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f'{spec.id}.glb'
     # export + post-process a temp file, then rename (out_dir is a private staging dir for real builds)
     tmp = out_dir / f'.{spec.id}.tmp.glb'
-    export.export_glb(tmp, vertex_colors=args.ao)
+    export.export_glb(tmp, vertex_colors=colours)
     # painted (sculpted) models keep 16-bit colours: 8 bits of LINEAR colour turn dark bark and slate into visible steps
     glb.quantize(tmp, colors=not m.tint)
     os.replace(tmp, path)
@@ -130,7 +132,7 @@ def main(argv=None) -> int:
     ap.add_argument('--only', default='', help='comma-separated ids')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--sheets', action='store_true', help='contact sheets from existing previews')
-    ap.add_argument('--no-ao', dest='ao', action='store_false', help='skip the vertex-colour AO bake')
+    ap.add_argument('--no-ao', dest='ao', action='store_false', help='skip the vertex-colour AO bake (sculpted props keep their paint)')
     ap.add_argument('--ao', dest='ao', action='store_true', help=argparse.SUPPRESS)
     ap.set_defaults(ao=True)
     ap.add_argument('--strict', action='store_true', help='exit non-zero on validation warnings')

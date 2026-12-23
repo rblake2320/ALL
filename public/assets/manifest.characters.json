@@ -1,8 +1,8 @@
 {
   "version": 1,
   "file": "models/characters/zombie.glb",
-  "bytes": 3244148,
-  "sha256": "70bcf81dfca1f4949618d53d1a80bf862796adea720b7622c296cbbe6198d131",
+  "bytes": 3244140,
+  "sha256": "2806ad16690a172f4ec2e4a074985df063ab911d2789be5207cb7ba6ab8f7286",
   "animations": [
     {
       "name": "admire",

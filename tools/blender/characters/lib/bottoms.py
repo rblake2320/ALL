@@ -57,7 +57,7 @@ def leg_weights(sk: Skeleton, side: str, pelvis_blend: bool = True):
     return fn
 
 
-SEAT_OFF = 0.0081      # the seat of trousers and shorts over the skin (m)
+SEAT_OFF = 0.009      # the seat of trousers and shorts over the skin (m)
 HIP_FULL = 0.024      # extra radius of a trouser leg at the front of the hip
 
 

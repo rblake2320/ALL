@@ -944,7 +944,7 @@ export const REACH_FIT: Readonly<Record<string, Readonly<Record<string, string>>
  * (m, height scale 1; negative = the back sinks below the root): lowest spine / chest vertex. Read by reach.ts lieLift.
  */
 export const LIE_FIT: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  "classic": { sleep: -0.02, beEmbalmed: -0.02 },
+  "classic": { sleep: -0.018, beEmbalmed: -0.018 },
   "walker": { sleep: -0.012, beEmbalmed: -0.012 },
   "cone": { sleep: -0.012, beEmbalmed: -0.012 },
   "hardhat": { sleep: -0.012, beEmbalmed: -0.012 },

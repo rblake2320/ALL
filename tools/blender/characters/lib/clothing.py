@@ -323,7 +323,7 @@ def top_tee(sk):
     fr = _frayed(5, 0.014, 22)
 
     def off(th, z):
-        return 0.014 + 0.011 * smoothstep(1.02, 0.88, z) + 0.004 * smoothstep(1.12, 1.19, z) + 0.004 * smoothstep(1.0, 0.8, z) * math.sin(5 * th)
+        return 0.014 + 0.009 * smoothstep(1.02, 0.88, z) + 0.004 * smoothstep(1.12, 1.19, z) + 0.004 * smoothstep(1.0, 0.8, z) * math.sin(5 * th)
 
     def neck(th):
         return 1.198 - 0.016 * front_amount(th, 0.8)

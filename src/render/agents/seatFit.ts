@@ -6,7 +6,7 @@
  * Used by seat.ts to rest every body's back on the backrest without sliding its seat contact off the lip.
  */
 export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly [number, number]>>>> = {
-  "classic": { sit: [-0.183, -0.064], sitEat: [-0.185, -0.094], sitTalk: [-0.186, -0.094], sitTV: [-0.176, -0.001], sitComputer: [-0.185, -0.094], sitRead: [-0.186, -0.094], sitChess: [-0.184, -0.094] },
+  "classic": { sit: [-0.181, -0.066], sitEat: [-0.183, -0.094], sitTalk: [-0.184, -0.094], sitTV: [-0.175, -0.001], sitComputer: [-0.183, -0.094], sitRead: [-0.184, -0.094], sitChess: [-0.182, -0.094] },
   "walker": { sit: [-0.099, 0.003], sitEat: [-0.098, -0.021], sitTalk: [-0.098, -0.021], sitTV: [-0.093, 0.067], sitComputer: [-0.097, -0.021], sitRead: [-0.098, -0.021], sitChess: [-0.096, -0.022] },
   "cone": { sit: [-0.105, 0.011], sitEat: [-0.099, -0.011], sitTalk: [-0.102, -0.011], sitTV: [-0.106, 0.071], sitComputer: [-0.099, -0.011], sitRead: [-0.103, -0.011], sitChess: [-0.095, -0.011] },
   "hardhat": { sit: [-0.117, -0.017], sitEat: [-0.12, -0.038], sitTalk: [-0.121, -0.038], sitTV: [-0.123, 0.049], sitComputer: [-0.12, -0.038], sitRead: [-0.121, -0.038], sitChess: [-0.118, -0.039] },
@@ -41,4 +41,4 @@ export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly 
 };
 
 /** Fallback (unknown body / clip): the classic zombie's 'sit'. */
-export const SEAT_FIT_DEFAULT: readonly [number, number] = [-0.183, -0.064];
+export const SEAT_FIT_DEFAULT: readonly [number, number] = [-0.181, -0.066];

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { lyingLift, socialOffset, standingOffset, type StandOffset } from '../../../src/render/agents/agents';
 import {
-  isPosedRestSlot, lieLift, socialSpacing, workFaceDist, workStandoff, workTop, LIE_LIFT_MAX, SOCIAL_PUSH_MAX, WORK_FACE_DIST, WORK_STANDOFF_MAX,
+  CLASSIC_STANDOFF_EXTRA, isPosedRestSlot, lieLift, socialSpacing, workFaceDist, workStandoff, workTop, LIE_LIFT_MAX, SOCIAL_PUSH_MAX, WORK_FACE_DIST, WORK_STANDOFF_MAX,
 } from '../../../src/render/agents/reach';
 import { PHYSICAL_BY_ID } from '../../../src/shared/catalog';
 
@@ -67,6 +67,12 @@ describe('work stand-off', () => {
     // seated / locomotion clips: no stand-off
     expect(standingOffset(a as never, 'walk', facing, objects, out()).dz).toBe(0);
     expect(standingOffset(a as never, 'sit', facing, objects, out()).dz).toBe(0);
+  });
+  it('only the Classic cleaning a counter gets the extra step: a kneeling mourner would put its foot in the wall behind', () => {
+    // face 0 = as far back as the limit allows
+    expect(workStandoff('classic', 'clean', 1.06, 0.9, 0)).toBeCloseTo(WORK_STANDOFF_MAX + CLASSIC_STANDOFF_EXTRA, 9);
+    expect(workStandoff('mascot', 'clean', 1.06, 0.9, 0)).toBeCloseTo(WORK_STANDOFF_MAX, 9);
+    for (const clip of ['mourn', 'admire', 'pickup']) expect(workStandoff('classic', clip, 1.06, 2, 0), clip).toBeLessThanOrEqual(WORK_STANDOFF_MAX);
   });
   it('stand-off is 0 when the clip stays behind the footprint edge, unknown clips get none', () => {
     expect(workStandoff('classic', 'no-such-clip', 1, 0.9)).toBe(0);

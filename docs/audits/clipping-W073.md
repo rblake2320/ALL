@@ -203,7 +203,7 @@ pose instead of in the clips: `src/render/characters/clearance.ts` measures the 
   through a leg.
 - In a hug the hands rest on the partner's head, chest and upper arms. The renderer passes the real distance of the pair
   (`ZombieRig.setPartner`); the partner's shape is approximated by the hugging body's own, mirrored.
-- At a counter the Classic may step 2 cm farther back than the other bodies (`CLASSIC_STANDOFF_EXTRA`).
+- Cleaning a counter, the Classic may step 2 cm farther back than the 0.28 m limit (`CLASSIC_STANDOFF_EXTRA`).
 - It is on for the Classic only. Cast, premium and contributed bodies (`castRig.ts`) keep the clip pose as before.
 - Accepted, with rows in `allowlist.ts`: the leaning head brushes a corner wall while cleaning in a one-tile alcove (26 mm), an
   elbow meets the stall wall in the shower (30 mm, behind curtain and steam), the head meets the frame of one painting (19 mm).

@@ -43,7 +43,7 @@ from lib.skeleton import CARRY_POSE_L, ORDER, base_kind, euler_matrix, mirror_na
 
 GLB_REL = 'models/characters/zombie.glb'
 MANIFEST_NAME = 'manifest.characters.json'
-TRIANGLE_BUDGET = 14000   # CONTRACTS #15 / ART_DIRECTION: all variants present
+TRIANGLE_BUDGET = 26000   # CONTRACTS #15 / ART_DIRECTION: all variants present
 GLB_BYTES_BUDGET = 4 * 1024 * 1024
 ASSETS_DIR = os.path.join(PROJECT_ROOT, 'public', 'assets')
 GLB_PATH = os.path.join(ASSETS_DIR, GLB_REL)

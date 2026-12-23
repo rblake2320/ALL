@@ -22,6 +22,9 @@ def _hair_col(k: float, n: float = 1.0) -> tuple:
     return (v, v, v)
 
 
+SHELL_FINE = 2     # shell columns and rows per style unit: the skull is a sculpt, a coarse shell would cut its corners
+
+
 def hair_point(az: float, el: float, lift: float, flare: float = 0.0) -> Vector:
     """Point on the head surface lifted by `lift`; below DRAPE_EL hair hangs straight down (curtain)."""
     if el >= DRAPE_EL:
@@ -34,6 +37,23 @@ def hair_point(az: float, el: float, lift: float, flare: float = 0.0) -> Vector:
     return top + V((0, 0, -drop)) + out * (flare * min(1.0, (DRAPE_EL - el) / 0.6))
 
 
+def _clear_scalp(p: Part, first_face: int, gap: float = 0.0025) -> None:
+    """Lift shell faces that cut a corner of the skull (brow ridge, temples, nape) until each clears it by `gap`."""
+    faces = [f for f in p.faces[first_face:] if all(p.tag[i] == SHELL_TAG for i in f)]
+    for _ in range(8):
+        moved = False
+        for f in faces:
+            rel = sum((p.co[i] for i in f), V((0.0, 0.0, 0.0))) / len(f) - HC
+            u = rel.normalized()
+            short = gap - (rel.length - (head_point(u) - HC).length)
+            if short > 1e-5:
+                moved = True
+                for i in f:
+                    p.co[i] = p.co[i] + u * short
+        if not moved:
+            return
+
+
 def shell(p: Part, edge_fn, thick_fn, cols: int, rows: int, el_top: float = 1.40, zig: float = 0.0,
           flare_fn=None, noise_amp: float = 0.0, seed: int = 1, tuck: float = 0.006, tag: str = 'hair',
           az_range: tuple[float, float] | None = None, top_fan: bool = True, mat: str = 'Hair',
@@ -42,6 +62,8 @@ def shell(p: Part, edge_fn, thick_fn, cols: int, rows: int, el_top: float = 1.40
     multiplier (clump grooves / part lines; default: darker toward the hem). row_bias < 1 packs rows toward the
     hem (where silhouettes and clumps live)."""
     closed = az_range is None
+    first_face = len(p.faces)
+    cols, rows = cols * SHELL_FINE, rows * SHELL_FINE
     a0, a1 = az_range if az_range else (-math.pi, math.pi)
     n_az = cols if closed else cols + 1
     azs = [a0 + (a1 - a0) * j / cols for j in range(n_az)]
@@ -51,7 +73,7 @@ def shell(p: Part, edge_fn, thick_fn, cols: int, rows: int, el_top: float = 1.40
         t = k / rows
         row, crow = [], []
         for j, az in enumerate(azs):
-            e0 = edge_fn(az) + (zig if (j % 2 == 0 and k == 0) else 0.0)
+            e0 = edge_fn(az) + (zig if (j // SHELL_FINE % 2 == 0 and k == 0) else 0.0)
             el = e0 + (el_top - e0) * (t ** row_bias)
             lift = max(0.0048, thick_fn(az, el) * (0.55 + 0.45 * smoothstep(0.0, 0.25, t)))
             if noise_amp:
@@ -88,6 +110,7 @@ def shell(p: Part, edge_fn, thick_fn, cols: int, rows: int, el_top: float = 1.40
         tp = surface(0.0, math.pi / 2, top_lift)
         ti = p.v(tp, _hair_col(1.0), 0.0, SHELL_TAG)
         fan(p, idx_rows[-1], ti, mat, flip=True)
+    _clear_scalp(p, first_face)
     return idx_rows
 
 
@@ -115,7 +138,7 @@ def hair_buzz() -> Part:
     p = Part('Hair_buzz')
     # close-cropped: low lift, so rows are packed toward the hem (row_bias > 1) to keep every chord of the
     # shell outside the head mesh (a sparse low shell dips into the scalp and lets skin poke through)
-    shell(p, lambda az: _std_hairline(az, 0.60, 0.10, -0.42), lambda az, el: 0.012, 16, 4, tuck=0.003,
+    shell(p, lambda az: _std_hairline(az, 0.80, 0.10, -0.42), lambda az, el: 0.012, 16, 4, tuck=0.003,
           row_bias=1.2)
     return p
 
@@ -138,7 +161,7 @@ def tuft(p: Part, az: float, el: float, sweep: Vector, length: float, width: flo
 
 def _messy_hem(az: float) -> float:
     # ragged fringe hanging onto the forehead, jagged sideburns, scruffy nape
-    base = _std_hairline(az, 0.46, 0.02, -0.52)
+    base = _std_hairline(az, 0.78, 0.02, -0.52)
     return base - 0.06 * abs(math.sin(az * 5.0 + 0.7)) - 0.03 * abs(math.sin(az * 11.0))
 
 
@@ -152,8 +175,8 @@ def hair_messy() -> Part:
     F, B = V((0, -1, 0)), V((0, 1, 0))
     # (az, el, sweep direction, length, width, curl)
     tufts = [
-        (-0.28, 0.86, F + V((-0.5, 0, -0.5)), 0.080, 0.034, 0.20),   # fringe clumps flopping over the brow
-        (0.26, 0.90, F + V((0.6, 0, -0.4)), 0.075, 0.032, 0.25),
+        (-0.28, 1.06, F + V((-0.5, 0, -0.5)), 0.080, 0.034, 0.20),   # fringe clumps flopping over the brow
+        (0.26, 1.08, F + V((0.6, 0, -0.4)), 0.075, 0.032, 0.25),
         (0.30, 1.40, B + V((0.7, 0, 0.0)), 0.085, 0.036, 0.55),      # crown swirl (cowlick)
         (-0.55, 1.32, B + V((-0.6, 0, 0.0)), 0.080, 0.034, 0.50),
         (1.40, 0.62, V((0.3, 0.6, -0.7)), 0.075, 0.032, 0.45),       # side flicks
@@ -172,7 +195,7 @@ PART_AZ = 0.38   # side parting (character's left of centre)
 def _bob_edge(az: float) -> float:
     """Blunt fringe just above the brows, jaw-length sides and back; clumped, slightly uneven hem."""
     a = abs(az)
-    edge = 0.40 - (0.40 + 0.74) * smoothstep(0.58, 0.98, a)
+    edge = 0.72 - (0.72 + 0.74) * smoothstep(0.58, 0.98, a)
     scallop = 0.035 * (0.5 - 0.5 * math.cos(az * 13.0)) * smoothstep(0.7, 1.0, a)
     return edge - scallop
 
@@ -202,7 +225,7 @@ def hair_bob() -> Part:
 
 def hair_bun() -> Part:
     p = Part('Hair_bun')
-    shell(p, lambda az: _std_hairline(az, 0.62, 0.02, -0.40), lambda az, el: 0.016, 16, 3, tuck=0.004, row_bias=1.15)
+    shell(p, lambda az: _std_hairline(az, 0.84, 0.02, -0.40), lambda az, el: 0.016, 16, 3, tuck=0.004, row_bias=1.15)
     c = surface(math.pi, 0.70, 0.05)
     ellipsoid(p, c, (0.058, 0.055, 0.052), 8, 6, 'Hair', colfn=lambda q: _hair_col(0.9), tag='hair')
     # hair tie ring
@@ -235,7 +258,7 @@ def hair_mohawk() -> Part:
     of hair from any side (a thin serrated fin read as a horn from the front game camera)."""
     p = Part('Hair_mohawk')
     # stubble cap: shaved sides read darker than the crest
-    shell(p, lambda az: _std_hairline(az, 0.56, 0.06, -0.42), lambda az, el: 0.0105, 18, 4, tuck=0.002,
+    shell(p, lambda az: _std_hairline(az, 0.78, 0.06, -0.42), lambda az, el: 0.0105, 18, 4, tuck=0.002,
           row_bias=1.2, col_fn=lambda az, el, t: 0.40 + 0.06 * t)
     stations = 13
     rows = []
@@ -269,7 +292,7 @@ def _long_edge(az: float) -> float:
     """Centre-parted curtains: the hairline peaks at the parting and sweeps down past the temples into
     face-framing locks, falling to the shoulders at the back with pointed clump ends."""
     a = abs(az)
-    front = 0.30 + 0.32 * math.exp(-(az / 0.20) ** 2)
+    front = 0.60 + 0.26 * math.exp(-(az / 0.20) ** 2)
     edge = front - (front + 1.02) * smoothstep(0.42, 0.92, a) - 0.30 * smoothstep(1.6, 2.8, a)
     return edge - 0.07 * (0.5 - 0.5 * math.cos(az * 11.0)) * smoothstep(0.7, 1.1, a)
 
@@ -320,7 +343,7 @@ def hair_combover() -> Part:
 
 def _pig_edge(az: float) -> float:
     a = abs(az)
-    return 0.46 - (0.46 + 0.35) * smoothstep(0.6, 1.1, a)
+    return 0.76 - (0.76 + 0.35) * smoothstep(0.6, 1.1, a)
 
 
 def hair_pigtails() -> Part:
@@ -350,7 +373,7 @@ def hair_afro() -> Part:
         lobes = 0.018 * (0.5 + 0.5 * math.cos(az * 5.0 + 0.6)) * (0.5 + 0.5 * math.cos(el * 7.0 + 0.4))
         return base + lobes * smoothstep(-0.3, 0.3, el)
 
-    shell(p, lambda az: _std_hairline(az, 0.48, -0.16, -0.52), thick, 20, 5, noise_amp=0.040, seed=31, tuck=0.010,
+    shell(p, lambda az: _std_hairline(az, 0.80, -0.16, -0.52), thick, 20, 5, noise_amp=0.040, seed=31, tuck=0.010,
           row_bias=0.65, col_fn=lambda az, el, t: 0.62 + 0.38 * smoothstep(0.0, 0.5, t) *
           (0.8 + 0.2 * math.cos(az * 5.0 + 0.6)))
     return p

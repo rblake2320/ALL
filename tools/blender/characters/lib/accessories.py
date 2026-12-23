@@ -57,24 +57,27 @@ def closed_tube(p: Part, pts: list[Vector], r: float, sides: int, mat: str, col,
     grid(p, rows, mat)
 
 
+LENS_R = 0.058
+
+
 def acc_glasses() -> Part:
     p = Part('Acc_glasses')
     st = EYE_STYLE_DEFS['droopy']
     centers = []
     for side in ('L', 'R'):
         c, f, up, sv, r, sx = _eye_frame(side, st)
-        lens_c = c + V((0, -1, 0)) * 0.05 + V((0, 0, 0.002))
+        lens_c = c + V((0, -1, 0)) * (r * 1.13 + 0.010) + V((0, 0, 0.002))
         centers.append(lens_c)
-        closed_tube(p, ring_path(lens_c, V((0, -1, 0)), V((0, 0, 1)), 0.038, 9), 0.005, 3, 'Accessory', DARK_FRAME)
+        closed_tube(p, ring_path(lens_c, V((0, -1, 0)), V((0, 0, 1)), LENS_R, 16), 0.0055, 5, 'Accessory', DARK_FRAME)
         # temple arm back to the ear
         sxv = 1 if side == 'L' else -1
         ear = surface(sxv * (math.pi / 2 + 0.05), 0.0, 0.006)
-        start = lens_c + V((0.038 * sxv, 0, 0.004))
+        start = lens_c + V((LENS_R * sxv, 0, 0.004))
         tube(p, [start, (start + ear) * 0.5 + V((0.012 * sxv, 0, 0.004)), ear], 0.004, 4, 'Accessory',
              cap0='fan', cap1='fan', cap_depth0=0.0, cap_depth1=0.0, colfn=lambda q: DARK_FRAME, tag='acc')
     a, b = centers
     mid = (a + b) * 0.5 + V((0, -0.004, 0.01))
-    tube(p, [a + V((-0.036, 0, 0.006)), mid, b + V((0.036, 0, 0.006))], 0.0042, 4, 'Accessory', cap0='fan', cap1='fan',
+    tube(p, [a + V((0.002 - LENS_R, 0, 0.006)), mid, b + V((LENS_R - 0.002, 0, 0.006))], 0.0042, 4, 'Accessory', cap0='fan', cap1='fan',
          cap_depth0=0.0, cap_depth1=0.0, colfn=lambda q: DARK_FRAME, tag='acc')
     return _head(p)
 

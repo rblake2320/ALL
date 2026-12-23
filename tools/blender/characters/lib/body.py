@@ -10,7 +10,8 @@ import math
 
 from mathutils import Matrix, Vector
 
-from .meshkit import Part, add_ring, fan, grid, loft, mul_col, superellipse, tube
+from . import sculpt
+from .meshkit import Part, loft, mul_col, superellipse, tube
 from .noise import smoothstep
 from .skeleton import Skeleton
 from .weights import chain, rigid, torso_weights
@@ -79,7 +80,7 @@ def torso_offset_point(theta: float, z: float, off: float) -> Vector:
     return torso_point(theta, z) + torso_normal(theta, z) * off
 
 
-TORSO_SEGS = 12
+TORSO_SEGS = 20
 
 
 def build_torso() -> Part:
@@ -126,8 +127,8 @@ def build_arm_upper(sk: Skeleton, side: str) -> Part:
         bic = 0.006 * math.exp(-((u - 0.35) / 0.2) ** 2)
         return 0.047 - 0.008 * u + bic
 
-    tube(p, path, rad, 8, 'Skin', up=V((0, -1, 0)), cap0='dome', cap1='dome', cap_depth0=0.045, cap_depth1=0.04,
-         tag='armU', dome_steps=1)
+    tube(p, path, rad, 12, 'Skin', up=V((0, -1, 0)), cap0='dome', cap1='dome', cap_depth0=0.045, cap_depth1=0.04,
+         tag='armU', dome_steps=2)
     p.weight_fn = rigid(bone)
     return p
 
@@ -145,8 +146,8 @@ def build_arm_lower(sk: Skeleton, side: str) -> Part:
         # bony knob at the elbow + darker wrist
         return (0.95, 0.95, 0.95)
 
-    tube(p, path, rad, 8, 'Skin', up=V((0, -1, 0)), squash=(1.0, 0.9), cap0='dome', cap1='dome', cap_depth0=0.036,
-         cap_depth1=0.026, colfn=colfn, tag='armL', dome_steps=1)
+    tube(p, path, rad, 12, 'Skin', up=V((0, -1, 0)), squash=(1.0, 0.9), cap0='dome', cap1='dome', cap_depth0=0.036,
+         cap_depth1=0.026, colfn=colfn, tag='armL', dome_steps=2)
     p.weight_fn = rigid(bone)
     return p
 
@@ -163,53 +164,23 @@ def hand_frame(sk: Skeleton, side: str):
     return sk.head[bone], a, v, w
 
 
-def build_hand(sk: Skeleton, side: str, name: str | None = None, mat: str = 'Skin', wooden: bool = False) -> Part:
-    p = Part(name or ('Hand_' + side))
+HAND_SRC = 0.172      # length of sources/hand.glb
+HAND_LEN = 0.192      # wrist stub to fingertips
+PALM_BACK = 0.016     # the hand sits this far behind its bone, leaving the palm free for what it holds
+WRIST_IN = 0.026      # how much of the stub sits inside the forearm
+
+
+def build_hand(sk: Skeleton, side: str) -> Part:
+    """The sculpted hand on the hand bone. Source axes: fingers -Z, palm +Y, thumb -X (a left hand)."""
+    p = Part('Hand_' + side)
     o, a, v, w = hand_frame(sk, side)
-    sx = 1.0 if side == 'L' else -1.0
 
-    def H(u, vv, ww):
-        return o + a * u + v * vv + w * ww
+    def place(q: Vector) -> Vector:
+        q = q * (HAND_LEN / HAND_SRC)
+        return o + a * (HAND_LEN / 2 - q.z - WRIST_IN) - v * q.x + w * (q.y - PALM_BACK)
 
-    # palm: superellipse rings across (v,w) along a
-    rings = []
-    prof = [(-0.012, 0.030, 0.013), (0.004, 0.034, 0.016), (0.035, 0.040, 0.017), (0.064, 0.041, 0.015),
-            (0.075, 0.036, 0.012)]
-    for (u, hv, hw) in prof:
-        ring = []
-        for j in range(8):
-            th = 2 * math.pi * j / 8
-            x, y = superellipse(th, hv, hw, 3.0)
-            ring.append(H(u, x, y * (1.0 if y < 0 else 1.15)))
-        rings.append(ring)
-    # ensure CCW about +a: basis (v, w) with v x w should equal a
-    if v.cross(w).dot(a) < 0:
-        rings = [list(reversed(r)) for r in rings]
-    loft(p, rings, mat, cap0='dome', cap1=None, cap_depth0=0.012, axis0=-a, dome_steps=1, tag='palm')
-    # fingers (3) + thumb
-    knuck = 0.068
-    fingers = [(0.024, 0.056, 0.0102), (0.0, 0.062, 0.0108), (-0.024, 0.052, 0.0100)]
-    curl = 0.55 if not wooden else 0.25
-    for (vv, ln, r) in fingers:
-        pts = []
-        for k in range(4):
-            t = k / 3
-            ang = curl * t * t
-            pts.append(H(knuck - 0.012 + ln * t * math.cos(ang) * 0.95, vv * (1 + 0.15 * t), ln * math.sin(ang) * 0.9))
-        tube(p, pts, lambda u, th, r=r: r * (1.0 - 0.18 * u), 4, mat, up=w, cap0='fan', cap1='dome', cap_depth0=0.004,
-             cap_depth1=r * 0.9, dome_steps=1, tag='finger')
-    # thumb
-    tp = [H(0.018, 0.030, 0.006), H(0.040, 0.050, 0.014), H(0.058, 0.058, 0.022)]
-    tube(p, tp, lambda u, th: 0.0118 * (1 - 0.15 * u), 4, mat, up=a, cap0='fan', cap1='dome', cap_depth0=0.004,
-         cap_depth1=0.010, dome_steps=1, tag='thumb')
-    # close the palm's knuckle end with a fan (fingers overlap it)
-    ring_idx = list(range(8 * 4, 8 * 5))
-    c = sum((p.co[i] for i in ring_idx), V((0, 0, 0))) / 8
-    ci = p.v(c + a * 0.008, (1, 1, 1), 0.0, 'palm')
-    fan(p, ring_idx, ci, mat)
+    sculpt.add(p, 'hand', 'Skin', place, 'hand', mirrored=side == 'R')
     p.weight_fn = rigid('hand_' + side)
-    if wooden:
-        p.sharp_angle = 40.0
     return p
 
 
@@ -221,8 +192,8 @@ def build_leg_upper(sk: Skeleton, side: str) -> Part:
     def rad(u, th):
         return 0.074 - 0.018 * u + 0.004 * math.sin(u * math.pi)
 
-    tube(p, path, rad, 8, 'Skin', up=V((0, -1, 0)), cap0='dome', cap1='dome', cap_depth0=0.06, cap_depth1=0.05,
-         tag='legU', dome_steps=1)
+    tube(p, path, rad, 12, 'Skin', up=V((0, -1, 0)), cap0='dome', cap1='dome', cap_depth0=0.06, cap_depth1=0.05,
+         tag='legU', dome_steps=2)
     p.weight_fn = rigid(bone)
     return p
 
@@ -236,8 +207,8 @@ def build_leg_lower(sk: Skeleton, side: str) -> Part:
         calf = 0.008 * math.exp(-((u - 0.3) / 0.2) ** 2) * (1.0 + 0.6 * math.sin(th) ** 2)
         return 0.054 - 0.016 * u + calf
 
-    tube(p, path, rad, 8, 'Skin', up=V((0, -1, 0)), cap0='dome', cap1='dome', cap_depth0=0.052, cap_depth1=0.035,
-         tag='legL', dome_steps=1)
+    tube(p, path, rad, 12, 'Skin', up=V((0, -1, 0)), cap0='dome', cap1='dome', cap_depth0=0.052, cap_depth1=0.035,
+         tag='legL', dome_steps=2)
     p.weight_fn = rigid(bone)
     return p
 
@@ -250,7 +221,7 @@ def build_foot(sk: Skeleton, side: str) -> Part:
     pts = [V((ank.x, ank.y + 0.045, 0.045)), V((ank.x, ank.y + 0.0, 0.05)), V((ank.x + 0.004 * sx, ank.y - 0.07, 0.035)),
            V((ank.x + 0.006 * sx, ank.y - 0.13, 0.025))]
     tube(p, pts[1:], lambda u, th: 0.042 - 0.012 * u, 5, 'Skin', up=V((0, 0, 1)), squash=(0.75, 1.15), cap0='fan',
-         cap1='fan', cap_depth0=0.03, cap_depth1=0.03, tag='foot', dome_steps=1)
+         cap1='fan', cap_depth0=0.03, cap_depth1=0.03, tag='foot', dome_steps=2)
     p.weight_fn = rigid(bone)
     return p
 

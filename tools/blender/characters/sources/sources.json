@@ -1,0 +1,79 @@
+{
+ "version": 1,
+ "note": "Where every sculpted part of the classic zombie came from and how prep_sculpt.py reduced it. Full-size masters are kept off this repository.",
+ "sources": {
+  "head": {
+   "masterSha256": "f795e79d605a877a3b8ef74fef6fe44ef9bd2c3a4b737c692fb0b320d522355f",
+   "prep": {
+    "chin": 0.79,
+    "height": 0.39,
+    "depth": 0.8,
+    "front": -0.18,
+    "ear": {
+     "az0": 1.22,
+     "az1": 2.0,
+     "el0": -0.66,
+     "el1": 0.16
+    },
+    "earProud": 0.004,
+    "earTris": 200,
+    "contrast": 0.8,
+    "floor": 0.6,
+    "voxel": 0.0045,
+    "width": 0.95
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "styleReference": "16b954a1-a66b-4854-a92a-1954f57b3c1e",
+    "prompt": "Edit this picture. Keep exactly the same cartoon head: same silhouette, wide cranium, cheeks, jaw, chin, brow ridge, small nose with two nostrils, forehead wrinkles, big ears, same friendly look. Changes: both eyes are gently closed, each eye fully covered by one smooth rounded eyelid bulge with no eyeball visible; remove the mouth line and the tooth completely so the area under the nose is smooth plain skin with soft cheeks; remove the suit and clothing, the head ends in a short plain neck stub. Exact front view, symmetrical, head fully visible with margin. Uniform matte pale clay skin colour everywhere, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "ec640a33-8cc0-42f7-bf29-fd4abef3936d"
+   }
+  },
+  "hand": {
+   "masterSha256": "ba80281f468199c2da901d0dfaf18251588ab95a904b13e849e534084023a1b7",
+   "prep": {
+    "axis": 2,
+    "size": 0.172,
+    "tris": 500,
+    "contrast": 0.45,
+    "floor": 0.6
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "3b52fa5a-5722-484a-9fa1-d32ab00b0efd",
+    "styleReference": "16b954a1-a66b-4854-a92a-1954f57b3c1e",
+    "prompt": "Same cartoon hand as in this picture, in the same simple chunky stylized style, but isolated: remove the sleeves, cuff and suit. The hand has exactly THREE thick fingers plus ONE thumb, four digits in total. View straight onto the back of the hand, fingers pointing straight down, slightly spread with clear gaps between them, very slightly curled, thumb out to the left side. Fat rounded sausage fingers, big soft knuckles, small blunt nails, short wrist stub cut flat at the top. Uniform matte pale clay colour, plain light grey background, flat even studio light, whole hand visible and centered."
+   },
+   "model": {
+    "tool": "Higgsfield, Meshy 7 image to 3D",
+    "job": "ccbc5a5f-9e50-4ea6-a4ac-4d998bd3916a"
+   }
+  },
+  "shoe": {
+   "masterSha256": "c3e01863b0d6e975ad2400c155e451b764bfb16005334e57ade3a17bc1202c4f",
+   "prep": {
+    "axis": 1,
+    "size": 0.292,
+    "tris": 600,
+    "contrast": 1.3,
+    "floor": 0.3,
+    "voxel": 0.0028,
+    "fill": true
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "ea62e3fc-7e7b-457a-be40-6ba44a9ce32d",
+    "styleReference": "16b954a1-a66b-4854-a92a-1954f57b3c1e",
+    "prompt": "One single isolated chunky cartoon worn leather lace-up ankle shoe like the brown shoes on the first character in the reference image, three-quarter front side view, big bulbous round toe cap, thick sole, two thick lace bars, padded ankle collar, small scuffs, empty closed top. Matte light grey clay colours with slightly darker sole and laces, plain light grey background, flat even studio light, whole shoe visible and centered. Stylized 3D game sculpt, simple smooth forms, no logo, no text."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "0a736318-3b0e-4e27-9523-4ca36d77c08a"
+   }
+  }
+ }
+}

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from mathutils import Vector
 
-from .face import HC, HR, head_point
+from .face import HC, head_point
 from .hair import SHELL_TAG
 
 V = Vector
@@ -17,12 +17,8 @@ MIN_CLEARANCE = 0.001    # metres (well above depth-buffer resolution at the far
 
 
 def surface_radius(u: Vector) -> float:
-    """Distance from the head centre to the analytic head surface along the unit direction u."""
-    d = V((u.x / HR[0], u.y / HR[1], u.z / HR[2])).normalized()
-    for _ in range(6):                       # refine: head_point(d) must point along u
-        q = (head_point(d) - HC).normalized()
-        d = (d + (u - q) * 1.5).normalized()
-    return (head_point(d) - HC).length
+    """Distance from the head centre to the head surface along the unit direction u."""
+    return (head_point(u) - HC).length
 
 
 def hair_clearance(parts: dict, min_clearance: float = MIN_CLEARANCE) -> tuple[list[str], dict]:

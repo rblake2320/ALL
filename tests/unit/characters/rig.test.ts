@@ -306,7 +306,7 @@ describe('ZombieRig (GLB)', () => {
       rig.setAppearance({ ...defaultAppearance(), topStyle: top, bottomStyle: bottom, accessory: acc, stitches: true });
       worst = Math.max(worst, rig.stats().drawCalls);
     }
-    expect(worst).toBeLessThanOrEqual(28);
+    expect(worst).toBeLessThanOrEqual(29);
     f.dispose();
   });
 

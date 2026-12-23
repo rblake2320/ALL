@@ -6,7 +6,8 @@ import math
 from mathutils import Vector
 
 from .clothing import BodySpec, TWO_PI, garment_body, garment_point, skirt_weights, stdcol, _frayed
-from .meshkit import Part, add_ring, grid, loft, mul_col, superellipse, tube
+from . import sculpt
+from .meshkit import Part, add_ring, grid, mul_col, tube
 from .noise import rng, smoothstep
 from .skeleton import Skeleton
 from .weights import torso_weights
@@ -184,39 +185,21 @@ def build_bottom(sk: Skeleton, style: str) -> list[Part]:
 
 # ------------------------------------------------------------------------------------------------ shoes
 
+SHOE_LEN = 0.292
+SHOE_HEEL = 0.086     # heel behind the ankle joint
+
+
 def build_shoe(sk: Skeleton, side: str) -> Part:
+    """The sculpted shoe under the ankle. Source axes: toe -Y, up +Z (a right shoe mirrors to a left one)."""
     p = Part('Shoe_' + side)
     ank = sk.head['foot_' + side]
     sx = 1.0 if side == 'L' else -1.0
-    x0 = ank.x + 0.004 * sx
-    # (y, half width, top z, bottom z, toe lift)
-    secs = [(ank.y + 0.072, 0.040, 0.098, 0.0, 0.0), (ank.y + 0.05, 0.050, 0.112, 0.0, 0.0),
-            (ank.y + 0.0, 0.056, 0.118, 0.0, 0.0), (ank.y - 0.06, 0.060, 0.090, 0.0, 0.0),
-            (ank.y - 0.12, 0.060, 0.074, 0.0, 0.004), (ank.y - 0.165, 0.050, 0.066, 0.0, 0.012)]
-    rings = []
-    segs = 9
-    for (y, hw, top, bot, lift) in secs:
-        hh = (top - bot) / 2
-        zc = bot + hh + lift
-        ring = []
-        for j in range(segs):
-            th = TWO_PI * j / segs
-            x, z = superellipse(th, hw, hh, 3.2)
-            z = max(z, -hh + 0.0)  # flat-ish sole
-            ring.append(V((x0 + x, y, zc + z)))
-        rings.append(ring)
-    # rings advance toward -Y and (x, z) parametrisation is CCW about X x Z = -Y, so quads face outward
+    low = min(q[2] for q in sculpt.read('shoe')[0])
 
-    def col(q):
-        if q.z < 0.018:
-            return (0.38, 0.33, 0.3)  # sole
-        # laces: stripes across the instep top
-        if abs(q.x - x0) < 0.022 and q.z > 0.075 and ank.y - 0.08 < q.y < ank.y + 0.01:
-            return (0.6, 0.6, 0.6) if int((q.y - ank.y) * 70) % 2 == 0 else (1.0, 1.0, 1.0)
-        return (1.0, 1.0, 1.0)
+    def place(q: Vector) -> Vector:
+        return V((ank.x + 0.006 * sx + q.x * sx, ank.y + SHOE_HEEL - SHOE_LEN / 2 + q.y, q.z - low))
 
-    loft(p, rings, 'Shoes', cap0='dome', cap1='dome', cap_depth0=0.02, cap_depth1=0.035, colfn=col, dome_steps=1,
-         tag='shoe')
+    sculpt.add(p, 'shoe', 'Shoes', place, 'shoe', mirrored=sx < 0)
     p.weight_fn = lambda co, tag: {'foot_' + side: 1.0}
     p.no_build = True
     return p

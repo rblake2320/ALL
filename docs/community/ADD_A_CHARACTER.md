@@ -1,5 +1,8 @@
 # Add your own character
 
+> Only want to **play** as your own character? No tools or pull request needed: open Create-a-Zombie, Body tab, *Add a
+> character*. See [OWN_CHARACTERS.md](OWN_CHARACTERS.md). This page is for adding a character to the game for everybody.
+
 Any rigged humanoid can become a playable zombie, a townie or a boss. Crimson, the boss added on 2026-12-13, came in
 this way from a Meshy model with a Mixamo-style skeleton, and this page is the path he took. Bring your own design:
 nothing here limits the look, the proportions, the extra bones or the story. The few rules below exist only so

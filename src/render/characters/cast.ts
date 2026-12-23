@@ -17,6 +17,7 @@ import type { AnyAnimState } from '../../shared/appearance';
 import { CAST_BODY_IDS, castBody, isCastBodyId } from '../../shared/cast';
 import type { CastBodyDef, CastBodyId } from '../../shared/cast';
 import { PREMIUM_BODY_IDS, isPremiumBodyId, premiumGlbPath, type PremiumDetail } from '../../shared/premiumBodies';
+import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
@@ -610,6 +611,8 @@ export interface CastLibraryOptions {
    * fails to load falls back to `low` before the body is marked failed.
    */
   premiumDetail?: () => PremiumDetail;
+  /** A player's own character from this device's storage; null = it is not on this device. Never a network load. */
+  loadOwn?: (id: OwnBodyId) => Promise<GLTF | null>;
 }
 
 export interface CastLibraryStats {
@@ -617,7 +620,7 @@ export interface CastLibraryStats {
   loaded: CastBodyId[];
   /** Bodies kept warm with no rig using them. */
   idle: CastBodyId[];
-  refs: Partial<Record<CastBodyId, number>>;
+  refs: Record<string, number>;
   failed: CastBodyId[];
 }
 
@@ -627,6 +630,8 @@ export class CastLibrary {
   private readonly idle = new Set<CastBodyId>();
   private manifest: Promise<Map<CastBodyId, CastManifestEntry>> | null = null;
   private premium: Promise<unknown> | null = null;
+  /** Templates replaced by `forget` that rigs still use: disposed when the last one lets go. */
+  private readonly replaced = new Map<CastTemplate, number>();
   private disposed = false;
 
   constructor(private readonly opts: CastLibraryOptions) {}
@@ -691,6 +696,18 @@ export class CastLibrary {
       let gltf: GLTF | null = null;
       try {
         await Promise.resolve(this.opts.after).catch(() => undefined);
+        if (isOwnBodyId(id)) {
+          gltf = (await this.opts.loadOwn?.(id)) ?? null;
+          if (this.disposed || this.entries.get(id) !== entry) {
+            disposeCastScene(gltf?.scene);
+            return this.entries.get(id) === entry ? this.drop(id, entry) : null;
+          }
+          if (!gltf) {
+            entry.state = 'failed'; // not on this device: the classic body stands in, until the character is added
+            return null;
+          }
+          return this.ready(id, entry, prepareCastTemplate(id, gltf, entryFrom(id, null), this.opts.classic()));
+        }
         const premium = isPremiumBodyId(id);
         const detail: PremiumDetail = premium ? (this.opts.premiumDetail?.() ?? 'high') : 'high';
         let me = premium ? await this.premiumEntry(id, detail) : (await this.loadManifest()).get(id)!;
@@ -707,25 +724,40 @@ export class CastLibrary {
           disposeCastScene(gltf?.scene);
           return this.entries.get(id) === entry ? this.drop(id, entry) : null;
         }
-        const tpl = prepareCastTemplate(id, gltf, me, this.opts.classic());
-        entry.tpl = tpl;
-        entry.state = 'ready';
-        // rigs waiting on this body acquire it in their .then callbacks; only a template nobody picked up by the
-        // next macrotask (its zombie was disposed / switched mid-load) joins the idle LRU. Parking it right away
-        // could evict bodies that a batch load (a household arriving together) is about to use.
-        setTimeout(() => {
-          if (!this.disposed && this.entries.get(id) === entry && entry.refs === 0) this.park(id);
-        }, 0);
-        return tpl;
+        return this.ready(id, entry, prepareCastTemplate(id, gltf, me, this.opts.classic()));
       } catch (e) {
         disposeCastScene(gltf?.scene);
-        if (this.opts.online && !this.opts.online()) return this.drop(id, entry); // connection lost mid-load: retry later
+        // connection lost mid-load: retry later (an own character never needed one)
+        if (!isOwnBodyId(id) && this.opts.online && !this.opts.online()) return this.drop(id, entry);
         entry.state = 'failed';
         this.opts.warn(`could not load cast body '${id}'; keeping the classic body`, e);
         return null;
       }
     })();
     return entry.promise;
+  }
+
+  private ready(id: CastBodyId, entry: Entry, tpl: CastTemplate): CastTemplate {
+    entry.tpl = tpl;
+    entry.state = 'ready';
+    // rigs waiting on this body acquire it in their .then callbacks; only a template nobody picked up by the
+    // next macrotask (its zombie was disposed / switched mid-load) joins the idle LRU. Parking it right away
+    // could evict bodies that a batch load (a household arriving together) is about to use.
+    setTimeout(() => {
+      if (!this.disposed && this.entries.get(id) === entry && entry.refs === 0) this.park(id);
+    }, 0);
+    return tpl;
+  }
+
+  /** The body's file changed (own characters: added, resized, removed): the next request loads it afresh. */
+  forget(id: CastBodyId): void {
+    const e = this.entries.get(id);
+    if (!e) return;
+    this.entries.delete(id);
+    this.idle.delete(id);
+    if (!e.tpl) return;
+    if (e.refs > 0) this.replaced.set(e.tpl, e.refs);
+    else disposeCastScene(e.tpl.scene);
   }
 
   private drop(id: CastBodyId, entry: Entry): null {
@@ -744,6 +776,15 @@ export class CastLibrary {
 
   /** A rig stopped using a template (dispose / body switch). Idle templates beyond CAST_IDLE_KEEP are disposed. */
   release(tpl: CastTemplate): void {
+    const left = this.replaced.get(tpl);
+    if (left !== undefined) {
+      if (left > 1) this.replaced.set(tpl, left - 1);
+      else {
+        this.replaced.delete(tpl);
+        disposeCastScene(tpl.scene);
+      }
+      return;
+    }
     const e = this.entries.get(tpl.id);
     if (!e || e.tpl !== tpl || e.refs <= 0) return;
     e.refs--;
@@ -771,7 +812,7 @@ export class CastLibrary {
   stats(): CastLibraryStats {
     const loaded: CastBodyId[] = [];
     const failed: CastBodyId[] = [];
-    const refs: Partial<Record<CastBodyId, number>> = {};
+    const refs: Record<string, number> = {};
     for (const [id, e] of this.entries) {
       if (e.state === 'ready') loaded.push(id);
       if (e.state === 'failed') failed.push(id);
@@ -787,6 +828,8 @@ export class CastLibrary {
       disposeCastScene(e.tpl?.scene);
       e.tpl = null;
     }
+    for (const tpl of this.replaced.keys()) disposeCastScene(tpl.scene);
+    this.replaced.clear();
     this.entries.clear();
     this.idle.clear();
   }

@@ -28,10 +28,12 @@ import type { CazIssue } from '../../cazIssues';
 import { ChoiceGrid } from './ChoiceGrid';
 import { CazBodyPicker } from './CazBodyPicker';
 import { Button } from '../../../common/Button';
-import { castBodyOf, castThumbUrl, lookOptionApplies } from '../../../common/castArt';
-import { SCULPTED_BODIES, type CastBodyId } from '../../../../shared/cast';
+import { castBodyOf, castName, castThumbUrl, lookOptionApplies } from '../../../common/castArt';
+import { SCULPTED_BODIES, type BodyId, type CastBodyId } from '../../../../shared/cast';
 import { isPremiumBodyId, type PremiumBodyId } from '../../../../shared/premiumBodies';
 import { useEconomy } from '../../../store/useEconomy';
+import { useGameController } from '../../../hooks';
+import { OwnCharactersPanel } from './OwnCharactersPanel';
 import { CazStarterPicker } from './CazStarterPicker';
 
 export interface MemberEditorProps {
@@ -72,11 +74,11 @@ function ZombieCard({ member, openBodies }: { member: NewMemberSpec; openBodies:
   return (
     <div class="sh-zcard" data-testid="caz-zombie-card">
       <span class="sh-zcard__art" aria-hidden="true">
-        {body && !broken ? <img src={castThumbUrl(body)} alt="" width={96} height={96} decoding="async" draggable={false} onError={() => setBroken(true)} /> : <Portrait appearance={member.appearance} size="3.25rem" />}
+        {body && !broken && castThumbUrl(body) ? <img src={castThumbUrl(body)} alt="" width={96} height={96} decoding="async" draggable={false} onError={() => setBroken(true)} /> : <Portrait appearance={member.appearance} size="3.25rem" />}
       </span>
       <span class="sh-zcard__text">
         <span class="sh-zcard__name">
-          {t('caz.zombieCard')}: {t(`cast.${body ?? 'classic'}`)}
+          {t('caz.zombieCard')}: {castName(body ?? 'classic')}
         </span>
         <span class="sh-zcard__hint">{t('caz.zombieCardHint', { count: SCULPTED_BODIES.length + 1 })}</span>
       </span>
@@ -218,7 +220,7 @@ function CastLockNotice({ body, id, onClassic }: { body: CastBodyId; id: string;
   return (
     <div class="sh-cast-lock" role="note">
       <Icon name="info" size="1rem" />
-      <p id={id}>{t('caz.castLocked', { name: t(`cast.${body}`) })}</p>
+      <p id={id}>{t('caz.castLocked', { name: castName(body) })}</p>
       <Button size="sm" variant="ghost" onClick={onClassic}>
         {t('caz.castUseClassic')}
       </Button>
@@ -244,7 +246,7 @@ function TryOnNotice({ body, member, onStop }: { body: PremiumBodyId; member: Ne
   return (
     <div class="sh-cast-lock sh-tryon" role="status" aria-live="polite" data-testid="caz-tryon-notice">
       <Icon name="info" size="1rem" />
-      <p>{t('caz.tryOnNotice', { name: t(`cast.${body}`), member: (member.firstName ?? '').trim() || t('caz.zombieCard') })}</p>
+      <p>{t('caz.tryOnNotice', { name: castName(body), member: (member.firstName ?? '').trim() || t('caz.zombieCard') })}</p>
       <Button size="sm" variant="ghost" onClick={onStop}>
         {t('caz.tryOnStop')}
       </Button>
@@ -254,6 +256,11 @@ function TryOnNotice({ body, member, onStop }: { body: PremiumBodyId; member: Ne
 
 export function BodyTab({ member, updateLook, issues, showErrors, tryOn = null, setTryOn }: MemberEditorProps) {
   const economy = useEconomy();
+  const own = useGameController().ownCharacters ?? null;
+  const pick = (v: BodyId) => {
+    setTryOn?.(null);
+    updateLook({ body: v });
+  };
   const app = member.appearance;
   const body = castBodyOf(app);
   const look = classicLook(app);
@@ -268,16 +275,14 @@ export function BodyTab({ member, updateLook, issues, showErrors, tryOn = null, 
       </h3>
       <p class="sh-hint">{t('caz.bodyTypeHint')}</p>
       {tryOn && setTryOn ? <TryOnNotice body={tryOn} member={member} onStop={() => setTryOn(null)} /> : null}
+      {own ? <OwnCharactersPanel own={own} value={body ?? 'classic'} onChange={pick} /> : null}
       <CazBodyPicker
         labelledBy="caz-bodytype"
         value={body ?? 'classic'}
         economy={economy}
         tryOn={tryOn}
         onTryOn={setTryOn ? (v) => setTryOn(isPremiumBodyId(v) ? v : null) : undefined}
-        onChange={(v) => {
-          setTryOn?.(null);
-          updateLook({ body: v });
-        }}
+        onChange={pick}
       />
       {body ? <CastLockNotice body={body} id={noteId} onClassic={() => updateLook({ body: 'classic' })} /> : null}
       <Slider label={t('caz.height')} value={app.height} min={0} max={1} step={0.01} format={pct} minLabel={t('caz.heightMin')} maxLabel={t('caz.heightMax')} onChange={(v) => updateLook({ height: v })} />

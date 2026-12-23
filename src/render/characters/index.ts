@@ -11,6 +11,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterFactory, ZombieRig } from '../contracts';
 import type { AnyAnimState, CarryItem, Expression, LimbState, ZombieAppearance } from '../../shared/appearance';
 import type { BodyId } from '../../shared/cast';
+import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { isLocalAssetUrl } from '../../shared/assetOrigin';
 import { parseCarryAnchors } from './anchors';
 import { CarryLibrary } from './carry';
@@ -50,6 +51,8 @@ export interface CharacterFactoryOptions {
   loadCastManifest?: (url: string) => Promise<unknown>;
   /** Which file a premium body loads (src/shared/premiumBodies.ts); default 'high'. */
   premiumDetail?: () => 'high' | 'low';
+  /** GLB bytes of a player's own character (src/ownCharacters); null = not on this device. */
+  loadOwn?: (id: OwnBodyId) => Promise<Uint8Array | null>;
   /**
    * Network reachability (defaults to `navigator.onLine`, or always true when `baseUrl` is served from local files:
    * the desktop app's app:// protocol). While it reports false a cast body that is not loaded yet
@@ -382,6 +385,8 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
   castSettled(): Promise<void>;
   /** W-130: can `body` be shown right now? (classic is always ready) */
   bodyStatus(body: string): 'ready' | 'loading' | 'offline' | 'unavailable';
+  /** An own character was added, changed or removed: zombies that ask for it are redrawn. */
+  refreshOwn(id: OwnBodyId): void;
 } {
   const warn = makeWarn(opts?.warn);
   const base = typeof opts?.baseUrl === 'string' ? opts.baseUrl : 'assets/';
@@ -453,6 +458,10 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
     online,
     premiumDetail: opts?.premiumDetail,
     loadGlb: opts?.loadCast ?? ((u) => new GLTFLoader().loadAsync(u)),
+    loadOwn: async (id) => {
+      const bytes = (await opts?.loadOwn?.(id)) ?? null;
+      return bytes ? new GLTFLoader().parseAsync(bytes.slice().buffer, '') : null;
+    },
     loadManifest: opts?.loadCastManifest ?? (async (u) => {
       if (typeof fetch !== 'function') throw new Error('fetch unavailable');
       const r = await fetch(u);
@@ -493,14 +502,15 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
     if (disposed || h.isDisposed) return;
     const want = h.wantedBody;
     if (want !== 'classic') {
-      if (h.body === want) return;
+      // (an own character that was changed on this device is drawn again from its new file)
+      if (h.body === want && !(isOwnBodyId(want) && (h.impl as CastRig).template !== cast.get(want))) return;
       const next = castImpl(want, sanitizeAppearance(undefined), sanitizeLimbs(undefined));
       if (next) {
         h.upgrade(next);
         return;
       }
       // (a ready template whose rig cannot be built counts as failed: never re-request it in a loop)
-      if (!cast.get(want) && cast.state(want) === 'idle' && !cast.isDisposed && !online()) {
+      if (!cast.get(want) && cast.state(want) === 'idle' && !cast.isDisposed && !online() && !isOwnBodyId(want)) {
         // offline and not cached: degrade silently to the classic body; swap when the network returns
         retryWhenOnline();
       } else if (!cast.get(want) && cast.state(want) !== 'failed' && !cast.isDisposed) {
@@ -523,8 +533,13 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
     bodyStatus(body: string) {
       if (!body || body === 'classic' || cast.get(body as never)) return 'ready';
       if (cast.isDisposed || cast.state(body as never) === 'failed') return 'unavailable';
-      if (!online()) return 'offline';
+      if (!online() && !isOwnBodyId(body)) return 'offline';
       return 'loading';
+    },
+    refreshOwn(id: OwnBodyId): void {
+      if (disposed) return;
+      cast.forget(id);
+      for (const h of [...live]) if (h.wantedBody === id) resolveBody(h);
     },
     async castSettled(): Promise<void> {
       while (pending.size) await Promise.allSettled([...pending]);

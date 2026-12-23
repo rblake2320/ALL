@@ -12,6 +12,7 @@
  */
 import { isLocalAssetUrl } from '../../shared/assetOrigin';
 import { CAST_BODY_IDS, SCULPTED_BODY_IDS, isCastBodyId, type CastBodyId } from '../../shared/cast';
+import { isOwnBodyId } from '../../shared/ownBodies';
 import { castBodyOf, castThumbUrl } from './castArt';
 
 type Entry = { state: 'loading'; promise: Promise<void> } | { state: 'ready'; href: string } | { state: 'failed' };
@@ -48,6 +49,7 @@ export function setCastArtEnv(e: CastArtEnv | null): void {
 
 /** Where a portrait should load `id` from right now, or null = draw the procedural face (offline, not cached). */
 export function castArtHref(id: CastBodyId): string | null {
+  if (isOwnBodyId(id)) return castThumbUrl(id) || null; // already on this device, never fetched
   const e = cache.get(id);
   if (e?.state === 'ready') return e.href;
   return getEnv().online() ? castThumbUrl(id) : null;
@@ -58,7 +60,7 @@ export function preloadCastArt(ids: Iterable<unknown>): Promise<void> {
   const ev = getEnv();
   const jobs: Promise<void>[] = [];
   for (const raw of ids) {
-    if (!isCastBodyId(raw)) continue;
+    if (!isCastBodyId(raw) || isOwnBodyId(raw)) continue;
     const id = raw;
     const have = cache.get(id);
     if (have?.state === 'ready') continue;

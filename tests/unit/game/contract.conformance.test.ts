@@ -30,6 +30,7 @@ const MEMBERS = {
   lotTemplates: 'value',
   gameOverReason: 'value',
   economy: 'value',
+  ownCharacters: 'value',
   feedback: 'value',
   sessionLog: 'value',
   boot: 'async',

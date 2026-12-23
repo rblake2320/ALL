@@ -20,9 +20,10 @@
  *     standing inside the furniture;
  *   - lieLift: a lying clip on a 'lie' slot rests the back (LIE_FIT) on the slot's modelled surface (SlotSpec.lie)
  *     instead of the sim's pose height (the double bed's mattress is 5.5 cm above its slot pose).
- * Unknown bodies / clips get no fit.
+ * Unknown bodies / clips get no fit; a player's own character uses the classic body's profile.
  */
 import { PHYSICAL_BY_ID, type PhysicalSpec, type SlotSpec } from '../../shared/catalog';
+import { isOwnBodyId } from '../../shared/ownBodies';
 import { LIE_FIT, REACH_BAND, REACH_BANDS, REACH_FIT } from './reachFit';
 
 /** Clearance kept between social partners' front profiles (m). */
@@ -45,7 +46,7 @@ const decoded = new Map<string, Float32Array | null>();
 
 /** Front profile (m per band at scale 1, NaN = empty band) of `body` playing `clip`, or null when unknown. */
 export function frontProfile(body: string | undefined, clip: string): Float32Array | null {
-  const b = typeof body === 'string' && body ? body : 'classic';
+  const b = typeof body === 'string' && body && !isOwnBodyId(body) ? body : 'classic';
   const k = `${b}|${clip}`;
   let p = decoded.get(k);
   if (p !== undefined) return p;

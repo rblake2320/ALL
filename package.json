@@ -44,7 +44,8 @@
     "e2e:town": "node tests/e2e/town.mjs",
     "ue:export-room": "node scripts/ue/export-room.mjs",
     "e2e:models": "node tests/e2e/models-loaded.mjs",
-    "e2e:caz-preview": "node tests/e2e/caz-preview.mjs"
+    "e2e:caz-preview": "node tests/e2e/caz-preview.mjs",
+    "e2e:own-character": "node tests/e2e/own-character.mjs"
   },
   "dependencies": {
     "preact": "10.29.8",

@@ -8,7 +8,8 @@ import type { AnimState, ZombieAppearance } from '../../../../shared/appearance'
 import { intactLimbs } from '../../../../shared/appearance';
 import { styleKey, type ZombieStyle } from '../../../../shared/zombieStyle';
 import type { PreviewBodyStatus, PreviewStage } from '../../../../render/contracts';
-import { castBody, isCastBodyId } from '../../../../shared/cast';
+import { isCastBodyId } from '../../../../shared/cast';
+import { castName } from '../../../common/castArt';
 import { t } from '../../../../i18n';
 import { useElementSize, useGameController } from '../../../hooks';
 import { IconButton } from '../../../common/IconButton';
@@ -70,7 +71,7 @@ export function CazStage({ appearance, memberKey, style, tryOnName = '' }: { app
     const id = setInterval(poll, 400);
     return () => clearInterval(id);
   }, [wantedBody]);
-  const bodyName = isCastBodyId(wantedBody) ? castBody(wantedBody).name : '';
+  const bodyName = isCastBodyId(wantedBody) ? castName(wantedBody) : '';
   // Narrow stage (small window or large UI scale): poses become icon-only buttons with tooltips.
   const remPx = typeof document !== 'undefined' ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 16;
   const compactPoses = size.width > 0 && size.width < remPx * 31;

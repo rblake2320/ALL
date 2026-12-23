@@ -250,6 +250,12 @@ jobs:
         if: hashFiles('tests/e2e/caz-preview.mjs') != ''
         run: npm run e2e:caz-preview -- --no-build
 
+      # A player's own 3D character: converted in the page, kept on the device, worn in a started game while offline,
+      # with no request that carries data. Uses the dist/ built above.
+      - name: e2e bring your own character
+        if: hashFiles('tests/e2e/own-character.mjs') != ''
+        run: npm run e2e:own-character -- --no-build
+
       # tests/e2e/run.mjs writes report.json + screenshots to dev/out/e2e (E2E_OUT overrides it).
 
       # GitHub artifact storage has its own quota (run 43144265722: "Artifact storage quota has been hit" failed a job

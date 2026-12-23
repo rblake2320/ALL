@@ -17,6 +17,12 @@ import { createWildlifeLibrary } from './render/wildlife/index';
 import { createRenderer } from './render/index';
 import { createAudio } from './audio/index';
 import { createProfileStore, createSaveManager } from './persistence/index';
+import { sharedBackend } from './persistence/backends/select';
+import { noLocks, webLocks } from './persistence/locks';
+import { createOwnCharacters } from './ownCharacters/index';
+import { browserPicture, browserPortrait } from './ownCharacters/browser';
+import type { OwnCharacters } from './ownCharacters/contracts';
+import { t } from './i18n';
 import type { AudioAPI } from './audio/contracts';
 import type { ProfileStore, SaveManager } from './persistence/contracts';
 import { createGameController, type GameControllerImpl } from './game/controller';
@@ -148,9 +154,22 @@ async function main(): Promise<void> {
   const models = createModelLibrary({ baseUrl });
   // premium bodies load the file that fits the graphics level in use when the body is first needed
   let liveRenderer: ReturnType<typeof createRenderer> | null = null;
+  let ownCharacters: OwnCharacters | null = null;
   const characters = createCharacterFactory({
     baseUrl,
+    loadOwn: async (id) => (await ownCharacters?.load(id)) ?? null,
     premiumDetail: () => premiumDetailForQuality(liveRenderer?.graphicsInfo?.().level),
+  });
+  // characters the player brought from a file: kept on this device with the saves, never uploaded
+  ownCharacters = createOwnCharacters({
+    backend: sharedBackend,
+    locks: webLocks() ?? noLocks,
+    source: () => characters.template(),
+    picture: browserPicture,
+    portrait: browserPortrait(characters),
+    refresh: (id) => characters.refreshOwn(id),
+    defaultName: (n) => t('ownChar.defaultName', { n }),
+    pause: () => new Promise((r) => setTimeout(r, 0)),
   });
   const pets = createPetLibrary({ baseUrl });
   const wildlife = createWildlifeLibrary({ baseUrl });
@@ -166,7 +185,7 @@ async function main(): Promise<void> {
   } catch (e) {
     console.warn(`[${GAME_TITLE}] economy unavailable — the store is disabled for this session`, e);
   }
-  const game = createGameController({ renderer, audio, saves, profile, economy });
+  const game = createGameController({ renderer, audio, saves, profile, economy, ownCharacters });
   Object.defineProperty(window, '__afterlife', { value: Object.freeze({ game, version: GAME_VERSION }), configurable: true });
 
   render(<App game={game} />, uiRoot);

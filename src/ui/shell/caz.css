@@ -987,6 +987,46 @@
   }
 }
 
+/* ── bring your own character ── */
+.sh-own {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  margin: 0 0 0.875rem;
+  border: 1px dashed var(--border-accent);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+.sh-own__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.sh-own .sh-hint--tight {
+  margin: 0;
+}
+.sh-own__row,
+.sh-own__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+}
+.sh-own__edit > .ui-field {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.sh-own__size {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-width: 100%;
+}
+.sh-own .sh-cast-lock > p {
+  overflow-wrap: anywhere;
+}
+
 /* ── body type picker (cast bodies) ── */
 .sh-bodies {
   display: flex;
@@ -1046,6 +1086,8 @@
   stroke: #22182a;
 }
 .sh-body__name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--fs-xs, 0.75rem);
   text-align: center;
 }

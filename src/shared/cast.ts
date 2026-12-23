@@ -20,10 +20,14 @@
  * skinTone/build are ignored (CAZ greys them out). Limb loss/prosthetics still work (bone collapse + stump cap).
  */
 
+import { isOwnBodyId, ownBody, type OwnBodyId } from './ownBodies';
 import { PREMIUM_BODIES, isPremiumBodyId, type PremiumBodyId } from './premiumBodies';
 
-/** 'premium' = the store bodies of src/shared/premiumBodies.ts (two files per design, never dealt at random). */
-export type CastCategory = 'zombie' | 'boss' | 'turned' | 'premium';
+/**
+ * 'premium' = the store bodies of src/shared/premiumBodies.ts (two files per design, never dealt at random);
+ * 'own' = a character the player brought from a file (src/shared/ownBodies.ts), on this device only.
+ */
+export type CastCategory = 'zombie' | 'boss' | 'turned' | 'premium' | 'own';
 
 export interface CastBodyDef {
   /** Stable id stored in saves. Never rename. */
@@ -57,8 +61,8 @@ export const DEALT_BODY_IDS = [
 ] as const satisfies readonly (typeof CAST_BODY_IDS)[number][];
 /** One of the 26 bodies of the cast kit (CAST_BODY_IDS); townies and the randomiser draw from DEALT_BODY_IDS. */
 export type CastKitBodyId = (typeof CAST_BODY_IDS)[number];
-/** Any sculpted body a zombie may wear: the cast kit plus the premium bodies. */
-export type CastBodyId = CastKitBodyId | PremiumBodyId;
+/** Any sculpted body a zombie may wear: the cast kit, the premium bodies and the player's own characters. */
+export type CastBodyId = CastKitBodyId | PremiumBodyId | OwnBodyId;
 
 /** 'classic' = procedural style-driven body (default). */
 export type BodyId = 'classic' | CastBodyId;
@@ -97,10 +101,15 @@ export const SCULPTED_BODIES: readonly CastBodyDef[] = [...CAST_BODIES, ...PREMI
 export const SCULPTED_BODY_IDS: readonly CastBodyId[] = SCULPTED_BODIES.map((b) => b.id);
 
 export function isCastBodyId(v: unknown): v is CastBodyId {
-  return (typeof v === 'string' && (CAST_BODY_IDS as readonly string[]).includes(v)) || isPremiumBodyId(v);
+  return (typeof v === 'string' && (CAST_BODY_IDS as readonly string[]).includes(v)) || isPremiumBodyId(v) || isOwnBodyId(v);
 }
 
+/** Definition of a body. An own character that is not on this device still has one (a plain name, average height). */
 export function castBody(id: CastBodyId): CastBodyDef {
+  if (isOwnBodyId(id)) {
+    const o = ownBody(id);
+    return { id, sourceId: 'own', name: o?.name ?? 'Your character', category: 'own', height: o?.height ?? 1.75, blurb: '' };
+  }
   const d = SCULPTED_BODIES.find((b) => b.id === id);
   if (!d) throw new Error(`unknown cast body ${id}`);
   return d;

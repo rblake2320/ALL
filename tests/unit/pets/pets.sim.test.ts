@@ -3,6 +3,7 @@
  * scheduled strays, Chase never catches, Offer Scraps costs food, trust → adopt at 70, pet needs decay, neglect makes a
  * pet run away and come back as a stray (never dies), determinism, save/reload keeps the pet.
  */
+import { HUNT_FUN } from '../../../src/sim/systems/pets/encounters';
 import { describe, expect, it } from 'vitest';
 import type { Command } from '../../../src/sim/contracts';
 import type { PetsState, WorldState } from '../../../src/sim/types';
@@ -178,7 +179,10 @@ describe('adopt path end to end', () => {
     expect(sim.state.household.funds).toBe(funds); // adoption is free
     const n0 = { ...pet.needs };
     stepMin(sim, 4 * 60);
-    for (const k of ['appetite', 'fun', 'hygiene', 'affection'] as const) expect(pet.needs[k]).toBeLessThan(n0[k]);
+    // a pet that chased an animal in those hours had fun doing it: take that out before looking at the decay
+    const chases = sim.state.notifications.filter((n) => n.title.startsWith(`${pet.name} chased a `)).length;
+    for (const k of ['appetite', 'hygiene', 'affection'] as const) expect(pet.needs[k]).toBeLessThan(n0[k]);
+    expect(pet.needs.fun - chases * HUNT_FUN).toBeLessThan(n0.fun);
     const agentId = sim.state.household.memberIds[1];
     const a = pet.needs.appetite;
     expect(cmd(sim, { action: 'feed', agentId, petId }).ok).toBe(true);

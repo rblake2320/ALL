@@ -20,7 +20,7 @@ import { MOOD } from '../../content/home/ids';
 import { syncMoodlet } from '../home/util';
 import { timeInfo } from '../../time';
 import type { PetState, StrayState, Vec2 } from '../../types';
-import { ambientWildlife, type Critter } from '../wildlife';
+import { ambientWildlife, wildlifeLayout, type Critter } from '../wildlife';
 import { SLOT_TICKS, holdFor, startFlee, ticksOf } from './motion';
 
 export const PET_ENCOUNTERS: readonly EncounterRow[] = Object.freeze([
@@ -140,7 +140,7 @@ export function tickEncounters(ctx: SimContext): void {
           chaseOff(ctx, pet, stray, `${pet.id}|${stray.id}|${day}`);
         }
       } else if (row.group === 'huntChase') {
-        critters ??= ambientWildlife(seed, 'home', tick, { width: lot?.width ?? 30, depth: lot?.depth ?? 30 });
+        critters ??= ambientWildlife(seed, 'home', tick, lot ? wildlifeLayout(lot, ctx.spatial) : { width: 30, depth: 30 });
         for (const c of critters) {
           if (!row.others.includes(c.species) || dist(pet.pos, { x: c.pos.x, z: c.pos.z }) > SIGHT_RANGE) continue;
           if (!canFire(counters, row)) break;

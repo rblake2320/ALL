@@ -458,7 +458,13 @@ export async function convertCharacter(bytes: Uint8Array, o: ConvertOptions): Pr
     pass++;
     await step(Math.min(0.8, 0.45 + pass * 0.015));
   };
-  s.indices = await simplify({ positions: s.positions, indices: s.indices, uvs: s.uvs, material: s.material, bones: s.bones, weights: s.weights }, TARGET_TRIANGLES, pause);
+  const shape = { positions: s.positions, indices: s.indices, uvs: s.uvs, material: s.material, bones: s.bones, weights: s.weights, colors: s.colors };
+  s.indices = await simplify({ ...shape, normals: s.hasNormals ? s.normals : null }, TARGET_TRIANGLES, pause);
+  if (s.hasNormals && s.indices.length / 3 > TARGET_TRIANGLES * 1.25) {
+    // hard edges all over (every face shaded flat) hold the surface: a heavy model gives them up
+    s.indices = await simplify({ ...shape, normals: null }, TARGET_TRIANGLES, pause);
+    s.hasNormals = false;
+  }
   const triangles = s.indices.length / 3;
   if (!triangles) throw new ImportError('noMesh', 'no surface left');
   if (triangles > MAX_OUT_TRIANGLES) throw new ImportError('tooDetailed', `${before} triangles, ${triangles} after simplifying`);

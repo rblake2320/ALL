@@ -1,8 +1,8 @@
 /**
  * Fewer triangles for an imported character. Edges are collapsed onto one of their own ends, cheapest first (quadric
  * error), so every vertex that is left keeps its exact place, picture coordinates and skin weights. Vertices that share
- * a place but not their picture coordinates or material (seams) only move along the seam, open borders only along the
- * border, and no face may turn over. Pure and deterministic; gives way to the page between passes.
+ * a place but not their look or bones (seams: material, picture coordinates, colour, bone weights, hard edges) only move
+ * along the seam, open borders only along the border, and no face may turn over. Pure and deterministic; gives way to the page between passes.
  */
 
 export interface SimplifyInput {
@@ -15,7 +15,14 @@ export interface SimplifyInput {
   /** Strongest four bones per vertex and their weights: bends keep their rings. */
   bones: Uint8Array;
   weights: Float32Array;
+  /** Hard edges: vertices of one place with different directions stay apart. Null = the model has none. */
+  normals: Float32Array | null;
+  /** Colour of each vertex (three numbers); null = none. */
+  colors: Float32Array | null;
 }
+
+/** Directions closer than this (cosine) are one smooth surface. */
+const SMOOTH = 0.9;
 
 /** A face may turn at most this far (cosine) in one collapse. */
 const MIN_TURN = 0.2;
@@ -44,15 +51,33 @@ export async function simplify(m: SimplifyInput, goal: number, pause: () => Prom
   const n = first.length;
   const px = new Float64Array(n * 3);
   for (let p = 0; p < n; p++) for (let k = 0; k < 3; k++) px[p * 3 + k] = m.positions[first[p] * 3 + k];
-  // ── wedges: vertices of one place that look the same are one
+  /** How differently two vertices follow the bones: 0 = the same, 1 = no bone in common. */
+  const bend = (a: number, b: number): number => {
+    let same = 0;
+    for (let i = 0; i < 4; i++) {
+      for (let k = 0; k < 4; k++) if (m.bones[a * 4 + i] === m.bones[b * 4 + k] && m.weights[a * 4 + i] > 0) same += Math.min(m.weights[a * 4 + i], m.weights[b * 4 + k]);
+    }
+    return Math.max(0, 1 - same);
+  };
+  const alike = (a: number, b: number): boolean => {
+    if (bend(a, b) > 0.02) return false;
+    if (m.colors) for (let k = 0; k < 3; k++) if (Math.abs(m.colors[a * 3 + k] - m.colors[b * 3 + k]) > 0.02) return false;
+    if (!m.normals) return true;
+    const [x, y, z] = [m.normals[a * 3], m.normals[a * 3 + 1], m.normals[a * 3 + 2]];
+    const [u, v, w] = [m.normals[b * 3], m.normals[b * 3 + 1], m.normals[b * 3 + 2]];
+    return x * u + y * v + z * w >= SMOOTH * Math.hypot(x, y, z) * Math.hypot(u, v, w);
+  };
+  // ── wedges: vertices of one place that look and move the same are one
   const wedge = new Int32Array(count);
-  const wedgeTable = new Map<string, number>();
+  const wedgeTable = new Map<string, number[]>();
   for (let i = 0; i < count; i++) {
     const uv = m.uvs ? `${Math.round(m.uvs[i * 2] * 8192)},${Math.round(m.uvs[i * 2 + 1] * 8192)}` : '';
     const key = `${place[i]}|${m.material[i]}|${uv}`;
     const have = wedgeTable.get(key);
-    if (have === undefined) wedgeTable.set(key, i);
-    wedge[i] = have ?? i;
+    const same = have?.find((w) => alike(w, i));
+    if (!have) wedgeTable.set(key, [i]);
+    else if (same === undefined) have.push(i);
+    wedge[i] = same ?? i;
   }
   wedgeTable.clear();
 
@@ -126,13 +151,6 @@ export async function simplify(m: SimplifyInput, goal: number, pause: () => Prom
       plane(b, wx / l, wy / l, wz / l, wd, BORDER * l * l);
     }
   }
-  const bend = (a: number, b: number): number => {
-    let same = 0;
-    for (let i = 0; i < 4; i++) {
-      for (let k = 0; k < 4; k++) if (m.bones[a * 4 + i] === m.bones[b * 4 + k] && m.weights[a * 4 + i] > 0) same += Math.min(m.weights[a * 4 + i], m.weights[b * 4 + k]);
-    }
-    return Math.max(0, 1 - same);
-  };
 
   while (tris.length / 3 > goal) {
     await pause();

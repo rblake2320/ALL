@@ -59,10 +59,11 @@ export const NAMING = {
 
 /**
  * opts: naming ('camel' | 'snake' | fn), scale (1 = metres), yaw (turns the whole model), drop (bone keys left out: their
- * part follows the parent), noSkin, detail (squares per box side), text (PNG comment), picture (false = a plain colour), edit(json).
+ * part follows the parent), noSkin, detail (squares per box side), text (PNG comment), faceted (every
+ * triangle has its own corners and direction: hard edges everywhere), picture (false = a plain colour), edit(json).
  */
 export function makeCharacter(opts = {}) {
-  const { naming = 'camel', scale = 1, yaw = 0, drop = [], noSkin = false, detail = 2, text = '', edit, picture = true } = opts;
+  const { naming = 'camel', scale = 1, yaw = 0, drop = [], noSkin = false, detail = 2, text = '', faceted = false, edit, picture = true } = opts;
   const nameOf = typeof naming === 'function' ? naming : NAMING[naming];
   const parentOf = (k) => BONES.find((b) => b[0] === k)?.[1] ?? null;
   const live = (k) => { while (k && drop.includes(k)) k = parentOf(k); return k; };
@@ -91,6 +92,25 @@ export function makeCharacter(opts = {}) {
         I.push(...(dir > 0 ? [q, q + w, q + w + 1, q, q + w + 1, q + 1] : [q, q + w + 1, q + w, q, q + 1, q + w + 1]));
       }
     }
+  }
+  if (faceted) {
+    const from = [P, N, U, J, W].map((a) => a.slice());
+    const size = [3, 3, 2, 4, 4];
+    [P, N, U, J, W].forEach((a, k) => {
+      a.length = 0;
+      I.forEach((v, c) => {
+        const x = from[k].slice(v * size[k], (v + 1) * size[k]);
+        if (k === 1) { // tilted a different way on neighbouring triangles
+          const axis = x.findIndex((q) => q !== 0);
+          x[(axis + 1) % 3] = [0.8, -0.8, 0][((c / 3) | 0) % 3];
+          x[(axis + 2) % 3] = [0.8, 0, -0.8, 0][((c / 3) | 0) % 4];
+          const l = Math.hypot(...x);
+          x.forEach((q, i) => { x[i] = q / l; });
+        }
+        for (const q of x) a.push(q);
+      });
+    });
+    I.forEach((_, c) => { I[c] = c; });
   }
   const bin = [], views = [], accessors = [];
   let size = 0;

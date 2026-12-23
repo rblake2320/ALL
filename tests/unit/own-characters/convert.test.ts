@@ -7,6 +7,7 @@ import { createCharacterFactory } from '../../../src/render/characters';
 import { defaultAppearance, intactLimbs } from '../../../src/shared/appearance';
 import { MAX_HEIGHT, TARGET_TRIANGLES } from '../../../src/render/characters/import/convert';
 import { REST_BONES } from '../../../src/render/characters/import/restPose';
+import { simplify } from '../../../src/render/characters/import/simplify';
 import { readGlb } from '../../../src/render/characters/import/glb';
 import { mapBones, readBoneName } from '../../../src/render/characters/import/skeleton';
 import { makeCharacter } from '../../lib/makeCharacter.mjs';
@@ -100,6 +101,51 @@ describe('converting', () => {
     expect(x.min.distanceTo(y.min)).toBeLessThan(0.02);
     expect(x.max.distanceTo(y.max)).toBeLessThan(0.02);
   }, 30_000);
+
+  it('keeps hard edges: every face is lit from its own side', async () => {
+    let checked = 0;
+    for (const m of readGlb((await convert(makeCharacter({ picture: false }))).glb).meshes.flat()) {
+      const v = (a: ArrayLike<number>, i: number) => new THREE.Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]);
+      for (let t = 0; t < m.indices.length; t += 3) {
+        const [a, b, c] = [m.indices[t], m.indices[t + 1], m.indices[t + 2]];
+        const p = v(m.positions, a);
+        const face = v(m.positions, b).sub(p).cross(v(m.positions, c).sub(p)).normalize();
+        for (const i of [a, b, c]) expect(v(m.normals!, i).normalize().dot(face)).toBeGreaterThan(0.8);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it('a heavy model with hard edges everywhere still comes down to the budget', async () => {
+    const c = await convert(makeCharacter({ picture: false, detail: 14, faceted: true }));
+    expect(c.sourceTriangles).toBeGreaterThan(40_000);
+    expect(c.triangles).toBeLessThanOrEqual(TARGET_TRIANGLES);
+  }, 30_000);
+
+  it('turns, sizes and moves a picture the way three.js does', async () => {
+    const tr = { offset: [0.25, 0.125], scale: [0.5, 0.75], rotation: 0.4 };
+    const c = await convert(makeCharacter({ edit: (j) => { j.extensionsUsed = ['KHR_texture_transform']; j.materials[0].pbrMetallicRoughness.baseColorTexture.extensions = { KHR_texture_transform: tr }; } }));
+    const m3 = new THREE.Matrix3().setUvTransform(tr.offset[0], tr.offset[1], 1, 1, tr.rotation, 0, 0);
+    const name = (u: number, v: number) => `${u.toFixed(3)},${v.toFixed(3)}`;
+    const want = new Set([0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => { const p = new THREE.Vector2(u * tr.scale[0], v * tr.scale[1]).applyMatrix3(m3); return name(p.x + 1e-9, p.y + 1e-9); })));
+    const got = new Set(readGlb(c.glb).meshes.flat().flatMap((m) => Array.from({ length: m.uvs!.length / 2 }, (_, i) => name(m.uvs![i * 2] + 1e-9, m.uvs![i * 2 + 1] + 1e-9))));
+    expect([...got].sort()).toEqual([...want].sort());
+  });
+
+  it('parts that touch keep their own bones and colours; doubled vertices of one surface become one', async () => {
+    // two triangles side by side, each with its own three vertices
+    const base = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2, 3, 4, 5]), uvs: null, material: new Uint16Array(6),
+      bones: new Uint8Array(24), weights: new Float32Array(24).map((_, i) => (i % 4 ? 0 : 1)), normals: null as Float32Array | null, colors: null as Float32Array | null,
+    };
+    const run = async (o: Partial<typeof base>) => [...await simplify({ ...base, ...o }, 100)];
+    expect(await run({})).toEqual([0, 1, 2, 1, 4, 2]);
+    expect(await run({ bones: new Uint8Array(24).map((_, i) => (i >= 12 && i % 4 === 0 ? 2 : 0)) })).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(await run({ colors: new Float32Array(18).map((_, i) => (i < 9 ? 1 : 0.2)) })).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(await run({ normals: new Float32Array(18).map((_, i) => (i < 9 ? +(i % 3 === 2) : +(i % 3 === 0))) })).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(await run({ normals: new Float32Array(18).map((_, i) => +(i % 3 === 2)) })).toEqual([0, 1, 2, 1, 4, 2]);
+  });
 
   it('can be resized again and again from its own result without drifting', async () => {
     const first = await convert(makeCharacter({ picture: false }));

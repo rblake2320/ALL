@@ -6,6 +6,7 @@ export interface CharacterOptions {
   noSkin?: boolean;
   detail?: number;
   text?: string;
+  faceted?: boolean;
   picture?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   edit?: (json: any) => void;

@@ -156,7 +156,7 @@ export function OwnCharactersPanel({ own, value, onChange }: { own: OwnCharacter
       </div>
       {error ? (
         <div class="sh-cast-lock" role="alert" data-testid="own-error">
-          <Icon name="alert" size="1rem" />
+          <Icon name="warning" size="1rem" />
           <p>{error}</p>
         </div>
       ) : null}

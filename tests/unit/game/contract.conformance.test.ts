@@ -184,7 +184,7 @@ describe('GameController contract: member inventory', () => {
     }
     expect(missing).toEqual([]);
     expect(wrongKind).toEqual([]);
-    expect(Object.keys(MEMBERS).length).toBe(118); // world walkTo plus home services; exhaustive via satisfies
+    expect(Object.keys(MEMBERS).length).toBe(119); // world walkTo plus home services plus own characters; exhaustive via satisfies
   });
 });
 

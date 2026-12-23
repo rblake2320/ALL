@@ -10,6 +10,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ANIM_STATES, defaultAppearance, intactLimbs } from '../../../src/shared/appearance';
 import { createCharacterFactory } from '../../../src/render/characters/index';
 import type { ZombieRigDebug } from '../../../src/render/characters/index';
+import { LITE_PACE } from '../../../src/render/characters/lite';
 import { loadGltf } from './helpers';
 
 const step = (rig: { update(dt: number): void }, sec: number, dt = 1 / 30) => {
@@ -203,5 +204,29 @@ describe('CONTRACTS #23: rigs never rely on root.visible', () => {
     expect(rig.stats().drawCalls).toBe(calls);
     expect(Number.isFinite(rig.headTop(new THREE.Vector3()).y)).toBe(true);
     f.dispose();
+  });
+});
+
+describe('made shapes (fitted headwear, lite meshes)', () => {
+  it('outlive one zombie and are released exactly once with the factory', async () => {
+    LITE_PACE.gapMs = 0;
+    const f = createCharacterFactory({ baseUrl: '/assets/', gltf: await loadGltf(), warn: () => undefined });
+    await f.ready;
+    const originals = new Set<THREE.BufferGeometry>();
+    const made = new Set<THREE.BufferGeometry>();
+    const rig = f.create(defaultAppearance(), intactLimbs()) as ZombieRigDebug;
+    for (const m of meshes(rig.root)) originals.add(m.geometry);
+    for (const [lite, accessory] of [[false, 'beanie'], [false, 'bandage'], [true, 'beanie'], [true, 'bandage']] as const) {
+      rig.setLite!(lite);
+      rig.setAppearance({ ...defaultAppearance(), hairStyle: 'messy', accessory });
+      for (const m of meshes(rig.root)) if (!originals.has(m.geometry)) made.add(m.geometry);
+    }
+    expect(made.size).toBeGreaterThan(8);
+    const times = new Map([...made].map((g) => [g, 0]));
+    for (const g of made) g.addEventListener('dispose', () => times.set(g, times.get(g)! + 1));
+    rig.dispose();
+    expect(Math.max(...times.values())).toBe(0); // shared with every other zombie
+    f.dispose();
+    expect([...times.values()].filter((n) => n !== 1)).toEqual([]);
   });
 });

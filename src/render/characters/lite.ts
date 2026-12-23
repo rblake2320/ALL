@@ -43,6 +43,9 @@ export function liteGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
+/** The lite version of `g` if one was made. */
+export const madeLite = (g: THREE.BufferGeometry): THREE.BufferGeometry | undefined => cache.get(g);
+
 /** Making one takes about 10 ms on a desktop: at most one per `gapMs`, so a street of new outfits does not stop a phone. */
 export const LITE_PACE = { gapMs: 60 };
 let last = -Infinity;

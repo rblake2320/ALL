@@ -25,6 +25,7 @@ import type { FaceMorph } from './names';
 import {
   bodyOf, sanitizeAnyAnim, sanitizeAppearance, sanitizeCarry, sanitizeExpression, sanitizeLimbs, sanitizeSpeed,
 } from './plan';
+import { madeLite } from './lite';
 import { GltfRig } from './rig';
 import { resolveStyle, type FullZombieStyle } from '../../shared/zombieStyle';
 import type { HighlightMode, RigImpl, RigStats, RigTemplate } from './rig';
@@ -131,17 +132,22 @@ export function prepareTemplate(gltf: GLTF, carry: CarryLibrary): RigTemplate {
  * Release the GPU-side resources of a parsed glTF that will never be used (factory disposed, or mid-load).
  * Shared materials / skeletons are disposed exactly once.
  */
-export function disposeGltf(gltf: GLTF | null | undefined): void {
+export function disposeGltf(gltf: GLTF | null | undefined, made: Iterable<THREE.BufferGeometry> = []): void {
   const done = new Set<{ dispose(): void }>();
   const once = (x: { dispose(): void } | null | undefined) => {
     if (!x || done.has(x)) return;
     done.add(x);
     x.dispose();
   };
+  const shape = (g: THREE.BufferGeometry | undefined) => {
+    once(g);
+    if (g) once(madeLite(g));
+  };
+  for (const g of made) shape(g);
   gltf?.scene?.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    once(m.geometry);
+    shape(m.geometry);
     const mat = m.material as THREE.Material | THREE.Material[];
     if (Array.isArray(mat)) mat.forEach(once);
     else once(mat);
@@ -549,7 +555,7 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
       offlineWait = null;
       for (const h of [...live]) h.dispose();
       live.clear();
-      if (tpl) disposeGltf({ scene: tpl.scene } as GLTF);
+      if (tpl) disposeGltf({ scene: tpl.scene } as GLTF, tpl.headwear?.values());
       cast.dispose();
       parts.dispose();
       carry.dispose();

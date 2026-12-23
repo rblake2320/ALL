@@ -320,7 +320,7 @@ export function createPlaceholderModels(): ModelLibrary {
         g.add(mesh(cone(1.6, 2.4, 4), shared.roof, w / 2 - 1, h * 1.5 + 1.2, -d / 2 + 1));
       }
     };
-    switch (id) {
+    switch (id.replace(/_lite$/, '')) {
       case 'env_house_a':
         house(8, 8, 6.2, '#6f6a7e');
         break;
@@ -391,7 +391,7 @@ export function createPlaceholderModels(): ModelLibrary {
   const lib: ModelLibrary = {
     ready: Promise.resolve(),
     progress: () => 1,
-    has: (id: string) => !!PHYSICAL_BY_ID[id] || id.startsWith('env_'),
+    has: (id: string) => !!PHYSICAL_BY_ID[id] || id.startsWith('env_'), // no tree_gnarled_lite etc.: callers fall back to the full id
     create(modelId: string, tint?: string | null): THREE.Object3D {
       const spec = PHYSICAL_BY_ID[modelId];
       const root = spec ? buildSpec(spec, tint) : buildEnv(modelId);

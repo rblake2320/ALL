@@ -45,6 +45,12 @@ class Model:
         self.body = model_id
         self.node(self.body)
         self.objects: Dict[str, bpy.types.Object] = {}
+        #: linear colour per vertex position of sculpted parts (objects/sculpt.py); common/ao.py multiplies it in
+        self.tint: Dict[Tuple[float, float, float], Tuple[float, float, float]] = {}
+
+    @staticmethod
+    def tint_key(p: Sequence[float]) -> Tuple[float, float, float]:
+        return (round(p[0], 4), round(p[1], 4), round(p[2], 4))
 
     # ── authoring ──
     def node(self, name: str, parent: Optional[str] = None, origin: Sequence[float] = (0, 0, 0),

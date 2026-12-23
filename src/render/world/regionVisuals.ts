@@ -64,6 +64,19 @@ export class Tracker {
 
 // ───────────────────────────── shared kit ─────────────────────────────
 
+/**
+ * Phone profile: light versions of the sculpted yard props for neighbour lots and community regions (§1.4 phone
+ * triangle budget). A missing light model falls back to the full one.
+ */
+export const PHONE_LITE: Readonly<Record<string, string | undefined>> = Object.freeze({
+  env_tree_a: 'env_tree_a_lite',
+  env_tree_b: 'env_tree_b_lite',
+  env_bush: 'env_bush_lite',
+  env_gravestones: 'env_gravestones_lite',
+  tree_gnarled: 'tree_gnarled_lite',
+  headstone_decor: 'headstone_decor_lite',
+});
+
 const canvasOk = (): boolean => typeof document !== 'undefined' && typeof document.createElement === 'function';
 
 /** Shared materials / textures of the world view (created once, freed with the view). */
@@ -347,7 +360,8 @@ abstract class BaseVisual implements RegionVisual {
   protected props(list: { id: string; x: number; z: number; yaw: number; scale?: number }[], tracker: Tracker, name: string, cast: boolean, parent: THREE.Object3D): THREE.Mesh | null {
     const parts: BatchPart[] = [];
     for (const p of list) {
-      const tpl = this.ctx.template(p.id);
+      const lite = this.ctx.profile === 'phone' ? PHONE_LITE[p.id] : undefined;
+      const tpl = (lite && this.ctx.template(lite)) || this.ctx.template(p.id);
       if (!tpl) continue;
       // the batch is baked in template-root space: each copy's matrix is just its placement
       parts.push({ geometry: tpl.geometry, matrix: placeMatrix(p.x, 0, p.z, p.yaw, p.scale ?? 1) });
@@ -523,8 +537,7 @@ export class LotVisual extends BaseVisual {
     const list: { id: string; x: number; z: number; yaw: number; scale?: number }[] = [];
     const side = (this.doorX < 15 ? 1 : -1) * (5 + r() * 2);
     list.push({ id: 'mailbox_crooked', x: this.doorX + 1.3, z: 27.4, yaw: 0 });
-    // phone profile: the light pine instead of the 3–4.4 k-triangle dead trees (§1.4 phone triangle budget)
-    const big = this.ctx.profile === 'phone' ? 'env_tree_b' : r() < 0.5 ? 'env_tree_a' : 'tree_gnarled';
+    const big = r() < 0.5 ? 'env_tree_a' : 'tree_gnarled';
     list.push({ id: big, x: 15 + side * 1.6, z: 25 + r(), yaw: r() * 6.28, scale: 0.8 + r() * 0.3 });
     list.push({ id: 'env_tree_b', x: 3 + r() * 3, z: 4 + r() * 4, yaw: r() * 6.28, scale: 0.85 + r() * 0.3 });
     list.push({ id: 'env_tree_b', x: 24 + r() * 3, z: 5 + r() * 5, yaw: r() * 6.28, scale: 0.85 + r() * 0.3 });

@@ -22,6 +22,7 @@ from mathutils.bvhtree import BVHTree
 
 from .model import Model
 
+WHITE = (1.0, 1.0, 1.0)
 TRANSIENT_PREFIXES = ('flame', 'glow', 'bulb', 'screen', 'water', 'frost', 'broken')
 
 
@@ -183,9 +184,14 @@ def bake_vertex_ao(m: Model, kind: str = 'floor', rays: int = 40, distance: floa
         me.color_attributes.active_color = attr
         me.color_attributes.render_color_index = me.color_attributes.find('AO')
         data = attr.data
+        # paint only the sculpted material's corners: a hand-built part may touch the sculpt at the same position
+        slots = {i for i, mt in enumerate(me.materials) if mt is not None and mt.name == 'Sculpt'} if m.tint else set()
+        tinted = {li for p in me.polygons if p.material_index in slots for li in p.loop_indices} if slots else set()
         for li, loop in enumerate(me.loops):
-            k = floor + (1.0 - floor) * max(0.0, min(1.0, ao_at(vkeys[loop.vertex_index])))
-            data[li].color = (k, k, k, 1.0)
+            v = vkeys[loop.vertex_index]
+            k = floor + (1.0 - floor) * max(0.0, min(1.0, ao_at(v)))
+            r, g, b = m.tint[m.tint_key(v)] if li in tinted else WHITE  # KeyError = a sculpt was moved after add_sculpt
+            data[li].color = (k * r, k * g, k * b, 1.0)
     return len(targets)
 
 

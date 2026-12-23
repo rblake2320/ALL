@@ -236,6 +236,8 @@ LOOKS = {
     'Tire': MatSpec(PALETTE['tire'], roughness=0.9),
     'HearseBlack': MatSpec(PALETTE['hearse_black'], roughness=0.3, metallic=0.3, coat=0.6),
     'CurtainPurple': MatSpec(PALETTE['curtain_purple'], roughness=0.9, double_sided=True),
+    # white on purpose: the colour is painted per vertex (objects/sculpt.py)
+    'Sculpt': MatSpec('#ffffff', roughness=0.9),
     'Slate': MatSpec(PALETTE['grave_slate'], roughness=0.8),
     'Plum': MatSpec(PALETTE['night_plum'], roughness=0.8),
     'Black': MatSpec('#25222a', roughness=0.6),

@@ -49,7 +49,7 @@ describe('objects manifest', () => {
   it('is a versioned manifest listing every PHYSICAL_SPECS and ENV_MODELS id (and nothing else)', () => {
     expect(manifest.version).toBeGreaterThanOrEqual(1);
     expect(Object.keys(manifest.objects).sort()).toEqual([...ALL_IDS].sort());
-    expect(ALL_IDS.length).toBe(86);
+    expect(ALL_IDS.length).toBe(92);
   });
 
   it('records bytes + sha256 that match the files on disk', () => {
@@ -354,7 +354,8 @@ describe('vertex AO + canonical encoding', () => {
           lo = Math.min(lo, v);
           hi = Math.max(hi, v);
         }
-        expect(lo, `${id}/${pr.node}/${pr.material} AO floor`).toBeGreaterThanOrEqual(0.57);
+        // sculpted props carry their paint in the same channel (sculpted.test.ts): no occlusion floor there
+        if (pr.material !== 'Sculpt') expect(lo, `${id}/${pr.node}/${pr.material} AO floor`).toBeGreaterThanOrEqual(0.57);
         expect(hi, `${id}/${pr.node}/${pr.material} AO max`).toBeLessThanOrEqual(1.0001);
       }
     }

@@ -43,14 +43,15 @@ export function backdropLayout(extent: WorldBackdrop['extent']): EnvPlacement[] 
   const houses = ['env_house_a', 'env_house_b', 'env_house_c'];
   const m = BACKDROP_MARGIN;
   const add = (id: string, x: number, z: number, yaw: number, scale = 1) => out.push({ id, x, z, yaw: yaw + (r() * 2 - 1) * 0.05, scale });
-  // sparse on purpose: it sits beyond the unfinished frontier, mostly in fog (≈ 3 k triangles per house)
+  // sparse on purpose: it sits beyond the unfinished frontier, mostly in fog (≈ 3 k triangles per house; the light
+  // cypress on every profile: a side of the ring is one merged mesh, never culled per tree)
   const step = 44;
   let i = 0;
   for (let x = extent.x0 + 10; x <= extent.x1 - 10; x += step, i++) {
     add(houses[i % 3], x + r() * 4, extent.z0 - m, 0, 0.95 + r() * 0.1);
     add(houses[(i + 1) % 3], x + r() * 4, extent.z1 + m, Math.PI, 0.95 + r() * 0.1);
-    add('env_tree_b', x + step / 2, extent.z0 - m - 4, r() * 6.28, 0.9 + r() * 0.3);
-    add('env_tree_b', x + step / 2, extent.z1 + m + 4, r() * 6.28, 0.9 + r() * 0.3);
+    add('env_tree_b_lite', x + step / 2, extent.z0 - m - 4, r() * 6.28, 0.9 + r() * 0.3);
+    add('env_tree_b_lite', x + step / 2, extent.z1 + m + 4, r() * 6.28, 0.9 + r() * 0.3);
   }
   for (let z = extent.z0 + 20; z <= extent.z1 - 20; z += step, i++) {
     add(houses[i % 3], extent.x0 - m, z + r() * 4, Math.PI / 2, 0.95 + r() * 0.1);

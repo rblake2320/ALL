@@ -13,9 +13,10 @@ from common.catalog import Spec
 from common.model import Model
 from common.rng import Jitter
 
-from .decor import branchy_tree, clamp_floor, crow, fit_height
+from .decor import crow
 from .parts import mold_blotch
 from .registry import builder
+from .sculpt import add_sculpt
 
 
 def _shear(bm: bmesh.types.BMesh, kx: float, ky: float = 0.0, z0: float = 0.0) -> bmesh.types.BMesh:
@@ -276,97 +277,22 @@ def env_fence(m: Model, spec: Spec) -> None:
 
 @builder('env_tree_a')
 def env_tree_a(m: Model, spec: Spec) -> None:
-    j = m.rng
-    tips = branchy_tree(m, j.fork('t'), 6.0, 0.44, 1.15, 'Bark', levels=4, splits=(3, 3, 2, 2), root_r=0.95,
-                        twist=0.3, taper=0.38, twigs=3, burls=4)
-    k = fit_height(m, 6.0)
-    clamp_floor(m)
-    tips = [(p * k, d) for p, d in tips]
-    for idx in (2, 9):
-        if idx < len(tips):
-            p, d = tips[idx]
-            crow(m, p - d * 0.35, math.degrees(math.atan2(d.y, d.x)) + 180, 1.5)
-    m.add(S.sphere(0.12, 8, 6, loc=(0.05, -0.33, 1.4), scale=(0.8, 0.4, 1.3)), 'Black')
+    """Old spreading tree: carved trunk with a hollow, moss-green leaf clumps, a few turned orange (sculpted source)."""
+    add_sculpt(m, 'env_tree_a')
 
 
 @builder('env_tree_b')
 def env_tree_b(m: Model, spec: Spec) -> None:
-    """Spooky cypress: crooked bare trunk at the foot, then seven drooping, jagged-edged foliage tiers (two greens for
-    value variation) narrowing upward to a tip that curls over like a witch's hat. Leans a little."""
-    j = m.rng
-    trunk = S.catmull([(0, 0, 0), (0.04, 0.02, 0.5), (-0.02, 0.05, 1.0), (0.05, 0.02, 1.6)], 3)
-    m.add(S.tube(trunk, radii=[0.2, 0.18, 0.16, 0.15, 0.14, 0.13, 0.12, 0.11, 0.1, 0.1], segs=8), 'Bark')
-    for k in range(4):
-        a = math.tau * k / 4 + 0.4
-        m.add(S.tube([(0, 0, 0.3), (math.cos(a) * 0.2, math.sin(a) * 0.2, 0.08), (math.cos(a) * 0.38, math.sin(a) * 0.38, 0.0)],
-                     radii=[0.12, 0.08, 0.0], segs=5), 'Bark')
-    segs = 16
-    tiers = 7
-    for t in range(tiers):
-        f = t / (tiers - 1)
-        z0 = 0.9 + f * 3.2
-        r = 1.05 * (1 - f) ** 0.85 + 0.22
-        hgt = 0.95 - 0.35 * f
-        lean = Vector((0.06 * f * f * 4, 0.02 * f, 0))
-        jt = j.fork(f'tier{t}')
-        top = [(lean.x, lean.y, z0 + hgt)]
-        mid = []
-        edge = []
-        under = []
-        for k in range(segs):
-            a = math.tau * k / segs + jt.sym(0.08)
-            ca, sa = math.cos(a), math.sin(a)
-            jag = 1.0 + (0.16 if k % 2 == 0 else -0.06) + jt.sym(0.07)
-            rr = r * jag
-            mid.append((lean.x + ca * r * 0.55, lean.y + sa * r * 0.55, z0 + hgt * 0.55))
-            droop = 0.12 * (1.0 if k % 2 == 0 else 0.4) + jt.sym(0.04)
-            edge.append((lean.x + ca * rr, lean.y + sa * rr, z0 - droop))
-            under.append((lean.x + ca * r * 0.3, lean.y + sa * r * 0.3, z0 + 0.12))
-        tier = S.loft([top, mid, edge, under], cap_bottom=True, cap_top=False)
-        m.add(tier, 'Cypress' if t % 2 == 0 else 'CypressLight')
-    # curled tip
-    tip = S.catmull([(0.22, 0.06, 4.6), (0.26, 0.06, 4.85), (0.4, 0.05, 5.0), (0.52, 0.04, 4.92)], 3)
-    m.add(S.tube(tip, radii=[0.16, 0.13, 0.1, 0.08, 0.06, 0.045, 0.03, 0.015, 0.0, 0.0], segs=6), 'Cypress')
-    clamp_floor(m)
+    """Spooky cypress: short crooked trunk, stacked tiers of drooping pointed leaves, the tip curled over like a
+    witch's hat (sculpted source)."""
+    add_sculpt(m, 'env_tree_b')
 
 
 @builder('env_bush')
 def env_bush(m: Model, spec: Spec) -> None:
-    """Overgrown thorny bush: lumpy two-tone foliage clumps, bramble arcs with thorns poking out, dark berries — and a
-    skeletal hand waving from the middle (it has been there a while)."""
-    j = m.rng
-    # organic: puffy smooth-shaded foliage (the lumpy blobs read as faceted rocks with a 42-degree auto-smooth)
-    m.nodes[m.body].smooth_angle = 180.0
-    clumps = [((0.0, 0.02), 0.44, 0.4, 'Hedge'), ((0.28, 0.14), 0.31, 0.3, 'Hedge'), ((-0.27, 0.12), 0.33, 0.3, 'Hedge'),
-              ((0.14, -0.25), 0.3, 0.27, 'HedgeLight'), ((-0.14, -0.22), 0.29, 0.26, 'Hedge'),
-              ((0.3, -0.08), 0.24, 0.42, 'HedgeLight'), ((-0.3, -0.05), 0.25, 0.46, 'HedgeLight'),
-              ((0.04, 0.06), 0.33, 0.7, 'HedgeLight'), ((-0.08, -0.08), 0.24, 0.86, 'HedgeLight')]
-    for k, ((x, y), r, z, mat) in enumerate(clumps):
-        z = z * 0.78
-        fb = max(-0.95, -z / (r * 0.85))     # flat bottom exactly on the ground
-        m.add(S.blob(r, 2, 0.22, 2.4, k, loc=(x, y, z), scale=(1.1, 1.0, 0.88), flat_bottom=fb), mat)
-    jb = j.fork('brambles')
-    for k in range(6):
-        a = math.tau * k / 6 + jb.sym(0.3)
-        z = jb.uniform(0.4, 0.7)
-        p0 = Vector((math.cos(a) * 0.25, math.sin(a) * 0.25, z))
-        p1 = p0 + Vector((math.cos(a) * 0.16, math.sin(a) * 0.16, jb.uniform(0.1, 0.18)))
-        p2 = p1 + Vector((math.cos(a + 0.5) * 0.13, math.sin(a + 0.5) * 0.13, -jb.uniform(0.12, 0.2)))
-        arc = S.catmull([p0, p1, p2], 3)
-        m.add(S.tube(arc, radii=[0.016, 0.014, 0.012, 0.01, 0.008, 0.006, 0.0], segs=4), 'Thorn')
-        for q in (2, 4):
-            if q < len(arc):
-                d = (arc[q] - arc[q - 1]).normalized()
-                up = Vector((0, 0, 1))
-                side = d.cross(up).normalized()
-                m.add(S.cone(0.008, 0.035, 4, base=arc[q], rot=(math.degrees(side.x) * 0.0 + 60 * (1 if q % 4 else -1), 0,
-                                                                     math.degrees(a))), 'Thorn')
-    for k in range(10):
-        a = jb.uniform(0, math.tau)
-        rr = jb.uniform(0.3, 0.42)
-        z = jb.uniform(0.3, 0.8)
-        for q in range(3):
-            m.add(S.sphere(0.022, 6, 4, loc=(math.cos(a) * rr + 0.02 * q, math.sin(a) * rr, z - 0.018 * q)), 'Berry')
+    """Overgrown thorny bush: leaf clumps, brambles and berries (sculpted source) and a skeletal hand waving from the
+    middle (it has been there a while)."""
+    add_sculpt(m, 'env_bush')
     # the hand: forearm bones out of the top, fingers spread in a little wave
     wrist = Vector((0.12, -0.12, 0.98))
     m.add(S.tube([Vector((0.06, -0.06, 0.72)), wrist], 0.018, 6), 'Bone')
@@ -515,28 +441,18 @@ def env_cart(m: Model, spec: Spec) -> None:
 
 @builder('env_gravestones')
 def env_gravestones(m: Model, spec: Spec) -> None:
-    j = m.rng
-    m.add(S.blob(1.0, 1, 0.15, 2.0, 2, loc=(0, 0.05, 0.0), scale=(1.0, 0.6, 0.12), flat_bottom=0.0), 'Grass')
-    # rounded slab, leaning left
-    r = 0.25
-    pts = [(-r, 0.0), (r, 0.0), (r, 0.75 - r)] + [(math.cos(math.pi * k / 8) * r, 0.75 - r + math.sin(math.pi * k / 8) * r)
-                                                for k in range(1, 8)] + [(-r, 0.75 - r)]
-    a = S.prism(pts, 0.12, 0.02, 1, plane='XZ')
-    S.rotate(a, (6, -9, 4))
-    m.add(S.translate(a, (-0.6, 0.05, 0.0)), 'Granite')
-    # celtic cross, leaning back
-    cr = S.merge(S.box(0.12, 0.1, 0.95, 0.015, 1, base=(0, 0, 0)), S.box(0.42, 0.1, 0.12, 0.015, 1, base=(0, 0, 0.62)),
-                 S.torus(0.14, 0.025, 14, 4, loc=(0, 0, 0.68), rot=(90, 0, 0)))
-    S.rotate(cr, (-8, 4, -6))
-    m.add(S.translate(cr, (0.05, 0.25, 0.0)), 'StoneLight')
-    # square-topped stone with a little obelisk cap, leaning right
-    ob = S.merge(S.box(0.4, 0.14, 0.55, 0.02, 1, base=(0, 0, 0)),
-                 S.taper_box(0.4, 0.14, 0.05, 0.05, 0.25, 0.01, 1, base=(0, 0, 0.55)))
-    S.rotate(ob, (3, 10, 8))
-    m.add(S.translate(ob, (0.65, -0.05, 0.0)), 'Granite')
-    for k, (x, z, n_) in enumerate(((-0.6, 0.72, (0, 0, 1)), (0.65, 0.4, (0, -1, 0.2)), (0.05, 0.9, (0, -0.5, 1)))):
-        m.add(mold_blotch(x, 0.0 if k != 2 else 0.2, z, 0.12, n_, seed=k), 'Moss')
-    for k in range(7):
-        m.add(S.grass_tuft(0.08, j.uniform(0.12, 0.22), 6, base=(j.uniform(-0.9, 0.9), j.uniform(-0.3, 0.4), 0.0), seed=k),
-              'Grass' if k % 2 else 'GrassDry')
-    clamp_floor(m)
+    """Three old leaning stones on one mossy mound: rounded slab, ringed cross, capped block (sculpted source)."""
+    add_sculpt(m, 'env_gravestones', smooth=50.0)
+
+
+def _lite(source: str, smooth: float = 180.0):
+    def build(m: Model, spec: Spec) -> None:
+        add_sculpt(m, f'{source}_lite', smooth=smooth)
+    return build
+
+
+# Light versions for the phone profile (PHONE_LITE in src/render/world/regionVisuals.ts): the sculpt alone, reduced
+# further by prep_sculpt.py; no raven, waving hand or lettering.
+for _id, _smooth in (('env_tree_a', 180.0), ('env_tree_b', 180.0), ('env_bush', 180.0), ('env_gravestones', 50.0),
+                     ('tree_gnarled', 180.0), ('headstone_decor', 50.0)):
+    builder(f'{_id}_lite')(_lite(_id, _smooth))

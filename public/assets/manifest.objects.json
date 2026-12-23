@@ -291,19 +291,37 @@
   },
   "env_bush": {
    "file": "models/objects/env_bush.glb",
-   "bytes": 45764,
-   "sha256": "3d798b4e72d5b91059eb8d7ecece09859366cefd84987fa12a82e7967092a8f5",
-   "tris": 2348,
+   "bytes": 46580,
+   "sha256": "1727c2b94dd1c7f402a55424fbb555096a048d04faec0883b55ad015cdab1bc3",
+   "tris": 2399,
    "bounds": {
     "min": [
-     -0.6369,
-     -0.011,
-     -0.5113
+     -0.8461,
+     0.0,
+     -0.6446
     ],
     "max": [
-     0.6437,
+     0.8183,
      1.1005,
-     0.5613
+     0.6451
+    ]
+   }
+  },
+  "env_bush_lite": {
+   "file": "models/objects/env_bush_lite.glb",
+   "bytes": 10584,
+   "sha256": "a4023f4f0e40ae7d2dfc30d2dca633b872e44b1fa282d13b3d6fe71ad2a9e53c",
+   "tris": 499,
+   "bounds": {
+    "min": [
+     -0.8181,
+     0.0,
+     -0.6287
+    ],
+    "max": [
+     0.8138,
+     0.8581,
+     0.6466
     ]
    }
   },
@@ -345,19 +363,37 @@
   },
   "env_gravestones": {
    "file": "models/objects/env_gravestones.glb",
-   "bytes": 36260,
-   "sha256": "aacf92fd717495c8fa28a9afd64d09215fff17cc3a809ac0dfcbbab6a8a0b79b",
-   "tris": 880,
+   "bytes": 68560,
+   "sha256": "a9c97fe6240c5728f72178dfa23132532703c050efc216b981a455a4894d7844",
+   "tris": 2599,
    "bounds": {
     "min": [
-     -0.9237,
+     -0.6983,
      0.0,
-     -0.5735
+     -0.6024
     ],
     "max": [
-     0.947,
-     0.9609,
-     0.5025
+     0.8548,
+     1.05,
+     0.5028
+    ]
+   }
+  },
+  "env_gravestones_lite": {
+   "file": "models/objects/env_gravestones_lite.glb",
+   "bytes": 20704,
+   "sha256": "14fb57886903108a031c4e45793a3925962d38fa8c30d8fa82816b6bf95f80a3",
+   "tris": 599,
+   "bounds": {
+    "min": [
+     -0.6951,
+     0.0,
+     -0.6026
+    ],
+    "max": [
+     0.852,
+     1.0438,
+     0.4964
     ]
    }
   },
@@ -471,37 +507,73 @@
   },
   "env_tree_a": {
    "file": "models/objects/env_tree_a.glb",
-   "bytes": 155608,
-   "sha256": "e96c7ca750c51d3117cd313a0a2ef7d046138fa264803f8de4987101bc5e48dd",
-   "tris": 4420,
+   "bytes": 85756,
+   "sha256": "5a332eb59c160c87de9274ad33c202bf6ca24cdb57bf84f399b550a676ad59dc",
+   "tris": 4400,
    "bounds": {
     "min": [
-     -3.3824,
+     -2.5647,
      0.0,
-     -2.4668
+     -3.3058
     ],
     "max": [
-     3.2882,
-     6.0,
-     2.7567
+     2.5288,
+     5.9967,
+     3.4686
+    ]
+   }
+  },
+  "env_tree_a_lite": {
+   "file": "models/objects/env_tree_a_lite.glb",
+   "bytes": 16232,
+   "sha256": "a547642180e0c63e3e238c661240bacc28e9da8ee970fa7b60ca9232ff4af47e",
+   "tris": 700,
+   "bounds": {
+    "min": [
+     -2.5351,
+     0.0,
+     -3.2472
+    ],
+    "max": [
+     2.4043,
+     6.0204,
+     3.4309
     ]
    }
   },
   "env_tree_b": {
    "file": "models/objects/env_tree_b.glb",
-   "bytes": 29372,
-   "sha256": "7b62967c07558a3ce601c3fcb6e1880487ecd3f56db8182daf72f49fc5789262",
-   "tris": 882,
+   "bytes": 37344,
+   "sha256": "9c9ff6ca712328952fae6765c87f86db6f2f98647fb95826eb3d28365afa3704",
+   "tris": 2000,
    "bounds": {
     "min": [
-     -1.447,
+     -1.3309,
      0.0,
-     -1.54
+     -1.2946
     ],
     "max": [
-     1.4646,
-     5.0267,
-     1.4466
+     1.2613,
+     5.0074,
+     1.2707
+    ]
+   }
+  },
+  "env_tree_b_lite": {
+   "file": "models/objects/env_tree_b_lite.glb",
+   "bytes": 10732,
+   "sha256": "77f2acfedb79d4876c7ba6d8f5f33f42825caa1fafdd46b759d6215e349b2188",
+   "tris": 520,
+   "bounds": {
+    "min": [
+     -1.3332,
+     0.0266,
+     -1.3106
+    ],
+    "max": [
+     1.2655,
+     5.0115,
+     1.2717
     ]
    }
   },
@@ -597,19 +669,37 @@
   },
   "headstone_decor": {
    "file": "models/objects/headstone_decor.glb",
-   "bytes": 40872,
-   "sha256": "72a94cc51b5b1ec303cdda228860562236ae934143395db26e5f323fd3a70339",
-   "tris": 1042,
+   "bytes": 48988,
+   "sha256": "4f9416c0a9d42d9efbd702c8ef5e00e6f958185a9468b47f8f1830542cec65bf",
+   "tris": 1543,
    "bounds": {
     "min": [
-     -0.39,
-     -0.0029,
-     -0.328
+     -0.3817,
+     0.0,
+     -0.2203
     ],
     "max": [
-     0.447,
-     1.0089,
-     0.2311
+     0.359,
+     0.951,
+     0.2053
+    ]
+   }
+  },
+  "headstone_decor_lite": {
+   "file": "models/objects/headstone_decor_lite.glb",
+   "bytes": 18044,
+   "sha256": "0908b199d2eef0d812766225beb0366b734fd18026bade4c327b824414571f14",
+   "tris": 499,
+   "bounds": {
+    "min": [
+     -0.3779,
+     0.0,
+     -0.2194
+    ],
+    "max": [
+     0.3584,
+     0.9513,
+     0.2082
     ]
    }
   },
@@ -1371,19 +1461,37 @@
   },
   "tree_gnarled": {
    "file": "models/objects/tree_gnarled.glb",
-   "bytes": 108440,
-   "sha256": "e9e56d5c5232bbf5554b0ac78a4d18432ae913b7ce75c53079b93fd986b55f65",
-   "tris": 3018,
+   "bytes": 63392,
+   "sha256": "021d92dd2b7f0d52d262cfae656969b9b0a94ae166a0b99b9ae45ca400871578",
+   "tris": 3235,
    "bounds": {
     "min": [
-     -2.6559,
+     -1.8169,
      0.0,
-     -2.477
+     -2.1172
     ],
     "max": [
-     2.0708,
-     4.45,
-     1.3244
+     1.2918,
+     4.4498,
+     2.1693
+    ]
+   }
+  },
+  "tree_gnarled_lite": {
+   "file": "models/objects/tree_gnarled_lite.glb",
+   "bytes": 14208,
+   "sha256": "5618d8749d0f511077d023e58a22d94743d8324233035a5f3ae0a333ef1a3ae9",
+   "tris": 698,
+   "bounds": {
+    "min": [
+     -1.8047,
+     0.0,
+     -2.0981
+    ],
+    "max": [
+     1.2548,
+     4.4442,
+     2.1555
     ]
    }
   },

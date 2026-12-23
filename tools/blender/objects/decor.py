@@ -13,8 +13,8 @@ from common.catalog import Spec
 from common.model import Model
 from common.rng import Jitter
 
-from .parts import mold_blotch
 from .registry import builder
+from .sculpt import add_sculpt
 
 
 def _pot(m: Model, r: float, h: float, mat: str = 'Terracotta', soil: str = 'SoilDark') -> None:
@@ -240,126 +240,12 @@ def painting_greatgrand(m: Model, spec: Spec) -> None:
 
 @builder('headstone_decor')
 def headstone_decor(m: Model, spec: Spec) -> None:
-    j = m.rng
-    W, H, D = 0.62, 0.92, 0.15
-    r = W / 2
-    pts = [(-r, 0.0), (r, 0.0), (r, H - r)]
-    for k in range(1, 10):
-        a = math.pi * k / 10
-        pts.append((math.cos(a) * r, H - r + math.sin(a) * r))
-    pts.append((-r, H - r))
-    stone = S.prism(pts, D, 0.025, 2, plane='XZ')
-    lean = (j.sym(3), 0, j.sym(3))
-    S.rotate(stone, lean)
-    m.add(S.translate(stone, (0, 0.05, 0.07)), 'Granite')
-    m.add(S.box(0.78, 0.32, 0.08, 0.02, 2, base=(0, 0.05, 0.0)), 'StoneLight')
-    yf = 0.05 - D / 2
-    txt = S.text('R.I.P.', 0.15, 0.01, loc=(0, 0, 0))
-    S.translate(txt, (0, yf - 0.002, 0.07 + H * 0.5))
-    S.rotate(txt, lean, pivot=(0, 0.05, 0.07))
-    m.add(txt, 'Slate')
-    cross = S.merge(S.box(0.035, 0.012, 0.15, 0.004, 1, base=(0, 0, 0)), S.box(0.1, 0.012, 0.035, 0.004, 1, base=(0, 0, 0.09)))
-    S.translate(cross, (0, yf - 0.002, 0.07 + H * 0.68))
-    S.rotate(cross, lean, pivot=(0, 0.05, 0.07))
-    m.add(cross, 'Slate')
-    # crack + moss + grass
-    crack = S.jagged((0.18, 0, 0.3), (0.25, 0, 0.55), 4, 0.02, j)
-    crack = [Vector((p.x, yf - 0.003, p.z + 0.07)) for p in crack]
-    m.add(S.tube(crack, 0.004, 3), 'Charcoal')
-    for k, (x, z, n, rr) in enumerate(((0.12, H + 0.04, (0.2, -0.3, 1), 0.12), (-0.25, 0.25, (-1, -0.4, 0.2), 0.08),
-                                       (0.2, 0.12, (0.2, -1, 0.1), 0.07), (-0.05, H + 0.06, (0, 0.3, 1), 0.08))):
-        m.add(mold_blotch(x, 0.05 + (yf - 0.05) * (0.3 if k == 0 else 1.0), z, rr, n, seed=k), 'Moss')
-    for k in range(5):
-        x = j.uniform(-0.38, 0.38)
-        y = j.choice((-0.15, 0.24))
-        m.add(S.grass_tuft(0.05, j.uniform(0.08, 0.14), 6, base=(x, y, 0.0), seed=k), 'Grass')
-
-
-def branchy_tree(m: Model, j: Jitter, height: float, trunk_r: float, spread: float, mat: str = 'Bark',
-                 levels: int = 3, splits: Tuple[int, ...] = (3, 2, 2), root_r: float = 0.45,
-                 twist: float = 0.25, taper: float = 0.42, twigs: int = 3, burls: int = 3) -> List[Tuple[Vector, Vector]]:
-    """Recursive crooked branches with a slow taper (chunky, toy-like limbs), twig fans at the tips, burls on the
-    trunk and a root flare; returns (tip, direction) of the final twigs (for perching crows)."""
-    tips: List[Tuple[Vector, Vector]] = []
-    trunk_pts: List[Vector] = []
-
-    def grow(p0: Vector, d: Vector, length: float, r0: float, level: int) -> None:
-        pts = [p0]
-        radii = [r0]
-        n = 5 if level == 0 else 4
-        cur = p0.copy()
-        dd = d.normalized()
-        for i in range(1, n + 1):
-            dd = (dd + Vector((j.sym(twist), j.sym(twist), j.sym(twist * 0.4)))).normalized()
-            if level == 0:
-                dd = (dd + Vector((0, 0, 0.35))).normalized()
-            cur = cur + dd * (length / n)
-            pts.append(cur.copy())
-            radii.append(r0 * (1 - taper * i / n))
-        if level == 0:
-            trunk_pts.extend(pts)
-        segs = 8 if level == 0 else (6 if level == 1 else (5 if level == 2 else 4))
-        if level == levels:
-            radii[-1] = r0 * 0.25
-        m.add(S.tube(pts, radii=radii, segs=segs), mat)
-        if level >= levels:
-            tips.append((pts[-1], dd))
-            # twig fan: a few short, thin crooked sprigs make the silhouette spooky instead of stubby
-            for t in range(twigs):
-                a = math.tau * t / max(1, twigs) + j.sym(0.8)
-                side = Vector((math.cos(a), math.sin(a), 0.4)).normalized()
-                tdir = (dd * 0.8 + side * 0.7).normalized()
-                tl = length * j.uniform(0.35, 0.6)
-                q0 = pts[-1] - dd * 0.02
-                q1 = q0 + tdir * tl * 0.55 + Vector((j.sym(0.03), j.sym(0.03), 0.0))
-                q2 = q1 + (tdir + Vector((j.sym(0.4), j.sym(0.4), j.sym(0.2)))).normalized() * tl * 0.45
-                m.add(S.tube([q0, q1, q2], radii=[radii[-1] * 0.7, radii[-1] * 0.45, 0.0], segs=3), mat)
-            return
-        k = splits[min(level, len(splits) - 1)]
-        for b in range(k):
-            yaw = math.tau * b / k + j.sym(0.6)
-            out = Vector((math.cos(yaw), math.sin(yaw), 0)) * spread
-            nd = (dd * 0.9 + out * 0.9 + Vector((0, 0, 0.25 - 0.1 * level))).normalized()
-            grow(pts[-1] - dd * 0.02, nd, length * j.uniform(0.55, 0.72), radii[-1] * 1.08, level + 1)
-
-    trunk_len = height * 0.36
-    grow(Vector((0, 0, 0)), Vector((j.sym(0.1), j.sym(0.1), 1)), trunk_len, trunk_r, 0)
-    # burls + a knot hole on the trunk
-    for b in range(burls):
-        if len(trunk_pts) < 3:
-            break
-        i = 1 + (b * 7) % (len(trunk_pts) - 2)
-        c = trunk_pts[i]
-        a = j.uniform(0, math.tau)
-        rr = trunk_r * (1 - taper * i / 5) * 0.95
-        m.add(S.blob(trunk_r * 0.42, 1, 0.3, 3.0, b, loc=(c.x + math.cos(a) * rr, c.y + math.sin(a) * rr, c.z),
-                     scale=(1.0, 1.0, 1.25)), mat)
-    # root flare inside the tile
-    for k in range(5):
-        a = math.tau * k / 5 + j.sym(0.3)
-        p1 = Vector((math.cos(a) * root_r, math.sin(a) * root_r, 0.0))
-        m.add(S.tube([Vector((0, 0, 0.45)), Vector((math.cos(a) * trunk_r * 1.25, math.sin(a) * trunk_r * 1.25, 0.14)), p1],
-                     radii=[trunk_r * 0.7, trunk_r * 0.5, 0.0], segs=5), mat)
-    return tips
-
-
-def fit_height(m: Model, target: float, node: str = None) -> float:
-    """Uniformly scale a node's parts about the origin so its top lands at ``target``. Returns the factor."""
-    n = m.nodes[node or m.body]
-    top = max((v.co.z for bm, _ in n.parts for v in bm.verts), default=0.0)
-    if top <= 1e-6:
-        return 1.0
-    k = target / top
-    for bm, _ in n.parts:
-        bmesh.ops.scale(bm, vec=(k, k, k), verts=bm.verts)
-    return k
-
-
-def clamp_floor(m: Model, node: str = None, z0: float = 0.0) -> None:
-    for bm, _ in m.nodes[node or m.body].parts:
-        for v in bm.verts:
-            if v.co.z < z0:
-                v.co.z = z0
+    """Ivy-grown headstone on a stepped base (sculpted source) with the lettering set on its recessed face."""
+    add_sculpt(m, 'headstone_decor', smooth=50.0)
+    face = -0.068  # y of the recessed panel, flat from z = 0.3 to 0.7
+    m.add(S.text('R.I.P.', 0.15, 0.01, loc=(0, face, 0.43)), 'Slate')
+    m.add(S.merge(S.box(0.035, 0.012, 0.15, 0.004, 1, base=(0, face, 0.6)),
+                  S.box(0.1, 0.012, 0.035, 0.004, 1, base=(0, face, 0.69))), 'Slate')
 
 
 def crow(m: Model, at: Vector, yaw: float, s: float = 1.0, mat: str = 'Crow') -> None:
@@ -382,15 +268,6 @@ def crow(m: Model, at: Vector, yaw: float, s: float = 1.0, mat: str = 'Crow') ->
 
 @builder('tree_gnarled')
 def tree_gnarled(m: Model, spec: Spec) -> None:
-    j = m.rng
-    tips = branchy_tree(m, j.fork('tree'), 4.5, 0.3, 1.2, 'Bark', levels=4, splits=(3, 2, 2, 2), root_r=0.47,
-                        twist=0.3, taper=0.38, twigs=3, burls=3)
-    k = fit_height(m, 4.45)
-    clamp_floor(m)
-    tips = [(p * k, d) for p, d in tips]
-    # trim height to the brief (scale the whole crown later if needed) and perch a crow on a mid branch
-    best = max(tips, key=lambda t: -abs(t[0].z - 3.1) + 0.2 * t[0].x)
-    p, d = best
-    crow(m, p - d * 0.25, math.degrees(math.atan2(d.y, d.x)) + 180, 1.2)
-    # knot hole with glowing eyes? keep it simple: a dark knot hole facing the front
-    m.add(S.sphere(0.06, 8, 6, loc=(0.02, -0.16, 1.1), scale=(0.8, 0.4, 1.2)), 'Black')
+    """Leafless twisted tree with a hollow knot (sculpted source), the promised raven on a branch."""
+    add_sculpt(m, 'tree_gnarled')
+    crow(m, Vector((-1.0, -0.8, 2.22)), -70, 1.9)  # out on the thick front branch, clear of the trunk

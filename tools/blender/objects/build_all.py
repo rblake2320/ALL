@@ -106,7 +106,8 @@ def build_one(spec: catalog.Spec, args: argparse.Namespace, out_dir: Path = None
     # export + post-process a temp file, then rename (out_dir is a private staging dir for real builds)
     tmp = out_dir / f'.{spec.id}.tmp.glb'
     export.export_glb(tmp, vertex_colors=args.ao)
-    glb.quantize(tmp)
+    # painted (sculpted) models keep 16-bit colours: 8 bits of LINEAR colour turn dark bark and slate into visible steps
+    glb.quantize(tmp, colors=not m.tint)
     os.replace(tmp, path)
     info = glb.inspect(path)
     warnings = validate.check(spec, info)

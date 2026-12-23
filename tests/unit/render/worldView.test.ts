@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { WorldView, MAX_BUILDS_PER_FRAME } from '../../../src/render/world/worldView';
 import { HomeShellLibrary, parseHomesManifest } from '../../../src/render/world/homeShells';
-import { LotVisual, openEdges, planTransform, worldResourceCounts, WORMWOOD_SHELLS, shellIdFor } from '../../../src/render/world/regionVisuals';
+import { LotVisual, PHONE_LITE, openEdges, planTransform, worldResourceCounts, WORMWOOD_SHELLS, shellIdFor } from '../../../src/render/world/regionVisuals';
 import { computeRenderTiers, frameToScene, regionFrame, sceneToFrame, RENDER_RADII, rectDistance, type TierRegion } from '../../../src/render/world/worldFrame';
 import { WindowGlow } from '../../../src/render/lighting/windowGlow';
 import { ThrottledWarn } from '../../../src/render/core/diagnostics';
@@ -326,6 +326,35 @@ describe('world view streaming (region add / remove, LOD, disposal)', () => {
     expect(v.stats().profile).toBe('phone');
     expect(v.stats().built).toBeLessThan(desk);
     v.dispose();
+  });
+
+  it('phones draw the light yard props, desktops the full ones, and a missing light model falls back', () => {
+    const asked = (profile: 'desktop' | 'phone', missing = false): Set<string> => {
+      const models = fakeModels();
+      const ids = new Set<string>();
+      const create = models.create.bind(models);
+      const has = models.has.bind(models);
+      models.create = (id, p) => {
+        ids.add(id);
+        return create(id, p);
+      };
+      if (missing) models.has = (id) => !id.endsWith('_lite') && has(id);
+      const v = makeView(models);
+      v.setProfile(profile);
+      v.sync(townWorld());
+      settle(v, 15, 15);
+      v.dispose();
+      return ids;
+    };
+    const desk = asked('desktop');
+    expect(desk.has('env_tree_b')).toBe(true);
+    expect([...desk].filter((id) => id.endsWith('_lite'))).toEqual([]);
+    const phone = asked('phone');
+    expect(phone.has('env_tree_b_lite')).toBe(true);
+    for (const full of Object.keys(PHONE_LITE)) expect(phone.has(full), full).toBe(false);
+    const fallback = asked('phone', true);
+    expect(fallback.has('env_tree_b')).toBe(true);
+    expect([...fallback].filter((id) => id.endsWith('_lite'))).toEqual([]);
   });
 
   it('a south-side home (rot 2) puts the street in front of it (+Z local) and n-slot lots across it', () => {

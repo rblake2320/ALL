@@ -1,0 +1,161 @@
+{
+ "version": 1,
+ "note": "Where every sculpted source came from and how prep_sculpt.py reduced it. Full-size textured masters are kept off this repository.",
+ "sources": {
+  "env_bush": {
+   "masterSha256": "b76f0e8b8293b6c7c9765d8c9b764d13c840314788cfedae7fefbe07caebe100",
+   "prep": {
+    "height": 0.9,
+    "tris": 2200,
+    "lite": 500,
+    "saturation": 1.05,
+    "tone": [
+     0.62,
+     0.74,
+     0.66
+    ]
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "e6ce8a41-3da9-4cb5-9b96-68884c477517",
+    "prompt": "Same art style, materials, lighting and background as the reference image, but a different object: one single round overgrown garden bush as a stylised 3D game asset. Chunky toy-like shapes. Six rounded clumps of solid sculpted overlapping leaves, muted moss green with two lighter clumps and one small autumn orange clump, a few thick curved thorny bramble stems poking out, small clusters of dark red berries. Low dome shape, about as wide as tall, flat underneath. No trunk, no ground, no base disc, no pot. Whole bush visible, three-quarter view slightly from above, plain light grey background, soft even light, no cast shadow, no text.",
+    "styleReference": "737c4f57-f911-4865-9f88-9e698f75fedb"
+   },
+   "model": {
+    "tool": "Higgsfield, Hyper3D Low Poly image to 3D",
+    "job": "ef7aba39-796b-4e0a-b185-7e46b8a8177b",
+    "faceLimit": 4000
+   }
+  },
+  "env_gravestones": {
+   "masterSha256": "dc845f8ec3de15970c0bfa3025f7e51edac57e3a131d6dd3e022bd7d1a7ff10b",
+   "prep": {
+    "height": 1.05,
+    "cut": 0.17,
+    "tris": 2600,
+    "lite": 600,
+    "saturation": 0.75,
+    "tone": [
+     0.8,
+     0.86,
+     0.9
+    ]
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "cb1108a7-8fb1-4bb0-af22-b963aac7b119",
+    "prompt": "Same art style, materials, lighting and background as the reference image, but a different object: a small cluster of three old leaning gravestones as one stylised 3D game asset. Chunky toy-like shapes with soft bevelled chipped edges. Left: a rounded slab leaning left. Middle and slightly behind: a stout stone cross with a ring, leaning back. Right: a square stone with a small pyramid cap leaning right. Weathered blue-grey and warm grey stone with carved cracks, thick sculpted moss patches on top and at the base, all standing on one low thin oval mound of mossy grass that joins them. No writing. Whole group visible, front three-quarter view slightly from above, plain light grey background, soft even light, no cast shadow, no text.",
+    "styleReference": "737c4f57-f911-4865-9f88-9e698f75fedb"
+   },
+   "model": {
+    "tool": "Higgsfield, Hyper3D Low Poly image to 3D",
+    "job": "dfaeeaba-5ddd-4456-bd45-5477c490eeee",
+    "faceLimit": 5000
+   }
+  },
+  "env_tree_a": {
+   "masterSha256": "4a6754e70ea6cbfb040926946f2af1eb8b381d087b385bbd7d1d584e7978b2d4",
+   "prep": {
+    "height": 6.0,
+    "cut": 0.37,
+    "tris": 4400,
+    "centre": "base",
+    "saturation": 0.85,
+    "tone": [
+     0.86,
+     0.95,
+     1.0
+    ],
+    "lite": 700
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "737c4f57-f911-4865-9f88-9e698f75fedb",
+    "prompt": "One single gnarled old graveyard tree as a stylised 3D game asset, chunky toy-like dollhouse proportions with soft bevelled shapes. Thick twisted trunk with deep carved bark grooves and one hollow knot, flared roots on a small base, five heavy crooked branches, dense rounded clumps of muted moss-green leaves with a few autumn orange ones, leaf clumps are solid sculpted masses. Matte painted surfaces, muted earthy palette with a hint of plum in the shadows. Whole tree visible, three-quarter view slightly from above, centred on a plain light grey background, soft even light, no cast shadow, no ground, no text."
+   },
+   "model": {
+    "tool": "Higgsfield, Tripo P2 image to 3D",
+    "job": "7e8ac46e-17d2-4393-b816-0d5f30ce64e3",
+    "faceLimit": 6000
+   }
+  },
+  "env_tree_b": {
+   "masterSha256": "12e18e8253e0ef3699728ee9985a4409cd6d921d69c18b86f1bfb212ac020d88",
+   "prep": {
+    "height": 5.0,
+    "tris": 2000,
+    "lite": 520,
+    "saturation": 0.85,
+    "centre": "base"
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "b757aa56-a9dd-407d-a159-0dee3c4dea21",
+    "prompt": "Same art style, materials, lighting and background as the reference image, but a different object: one single tall narrow spooky cypress tree as a stylised 3D game asset. Chunky toy-like shapes. Short thick crooked trunk with flared roots, then a slender flame-shaped crown made of six stacked solid sculpted tiers of deep green leaves with drooping pointed edges, tip curling over to one side like a witch's hat. Height about two and a half times its width. Muted dark green with lighter moss green edges. No ground, no base disc. Whole tree visible, three-quarter view slightly from above, plain light grey background, soft even light, no cast shadow, no text.",
+    "styleReference": "737c4f57-f911-4865-9f88-9e698f75fedb"
+   },
+   "model": {
+    "tool": "Higgsfield, Tripo P2 image to 3D",
+    "job": "f314d25f-3a62-4a2f-b005-f8fa35b0f054",
+    "faceLimit": 2400
+   }
+  },
+  "headstone_decor": {
+   "masterSha256": "c92d87cfd7aad62a0a219a743bbd3630b32274f502a0026219c56eb8b9538a50",
+   "prep": {
+    "height": 0.95,
+    "cut": 0.13,
+    "tris": 1200,
+    "lite": 500,
+    "saturation": 0.85,
+    "tone": [
+     0.9,
+     0.92,
+     0.94
+    ]
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "735fe0f2-890f-4f85-bf65-117a738a0d60",
+    "prompt": "Same art style, materials, lighting and background as the reference image, but a different object: one single decorative headstone as a stylised 3D game asset. Chunky toy-like shapes with soft bevelled chipped edges. Thick granite slab with a rounded top on a wide low stepped stone plinth, a raised carved border around a completely blank smooth front face, one carved crack at the lower right, thick sculpted moss on the top left shoulder and at the foot, two small tufts of chunky grass at the base. Blue-grey stone. No writing, no symbols. Seen almost straight from the front, slightly from above, plain light grey background, soft even light, no cast shadow, no text.",
+    "styleReference": "737c4f57-f911-4865-9f88-9e698f75fedb"
+   },
+   "model": {
+    "tool": "Higgsfield, Hyper3D Low Poly image to 3D",
+    "job": "45a7006d-9ad0-4d5e-bba5-cdde5e907fac",
+    "faceLimit": 4000
+   }
+  },
+  "tree_gnarled": {
+   "masterSha256": "3f15dfe9ec0b7f3f59407042e285de1c8e0dbfd0dd6766c4664849b6e26b6603",
+   "prep": {
+    "height": 4.45,
+    "tris": 3000,
+    "lite": 700,
+    "saturation": 0.55,
+    "centre": "base",
+    "foot": {
+     "scale": 0.42,
+     "from": 0.4,
+     "to": 2.6
+    },
+    "tone": [
+     0.7,
+     0.72,
+     0.78
+    ]
+   },
+   "concept": {
+    "tool": "Higgsfield, Nano Banana 3",
+    "job": "556a3584-b002-4241-891f-7581edf1d784",
+    "prompt": "Same art style, materials, lighting and background as the reference image, but a different object: one single gnarled dead tree with no leaves at all, as a stylised 3D game asset. Chunky toy-like shapes. Thick twisted trunk with deep carved bark grooves and one hollow knot facing the viewer, narrow compact root flare, five heavy crooked bare branches that fork into short thick pointed twigs like reaching fingers. Warm dark brown bark, hint of plum in the shadows, a little moss low on the trunk. Taller than wide. Completely leafless. No ground, no base disc, no birds. Whole tree visible, three-quarter view slightly from above, plain light grey background, soft even light, no cast shadow, no text.",
+    "styleReference": "737c4f57-f911-4865-9f88-9e698f75fedb"
+   },
+   "model": {
+    "tool": "Higgsfield, Tripo P2 image to 3D",
+    "job": "91956305-2559-40b5-9eef-39364d4b064b",
+    "faceLimit": 4800
+   }
+  }
+ }
+}

@@ -48,6 +48,18 @@ street kits that run on it), `build_rotrow.py`, `build_structures.py`, `objects/
 `build_wildlife.py`. A scratch build (`--out` / `--out-dir`) is exempt, except with `--verify`.
 `tests/unit/art-manifests/toolchain.test.ts` fails if a `build_*.py` driver under `tools/blender/` lacks the call.
 
+## Sculpted yard props (`objects/sources/`)
+
+The yard's trees, bush, gravestones and headstone start from a generated sculpt instead of code. Two steps:
+
+1. `python tools/blender/objects/prep_sculpt.py <id> <master.glb>` (Blender's Python) checks the full-size textured master
+   against its SHA-256 in `objects/sources/sources.json`, bakes the texture to one colour per vertex, scales it, cuts the
+   ground away, reduces it and writes `objects/sources/<id>.glb` and `<id>_lite.glb` (phones). The masters are not in this
+   repository; `sources.json` records the service, job, prompt and settings of each.
+2. `objects/build_all.py` builds the published file from that source like any other object (`add_sculpt` in
+   `objects/sculpt.py`), with the code-built extras: the raven, the waving hand, the lettering. This step needs no master, so
+   `--verify` works from a clean clone.
+
 ## Not done yet
 
 - Only `build_levels.py` compares content when `--verify` runs off the kit's platform. The other drivers with a

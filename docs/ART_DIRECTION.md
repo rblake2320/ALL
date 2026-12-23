@@ -17,6 +17,9 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
   (strength 2–6) — the renderer's bloom picks them up.
 - Recolourable primary material MUST be named `Paint`. Glass named `Glass` (alpha ~0.35). Emissive parts as their own nodes
   named by `DynamicPart` (see `src/shared/catalog.ts`).
+- Sculpted yard props (`tools/blender/objects/sources/`): trees, bush, gravestones and headstone start from a generated sculpt,
+  reduced to one colour per vertex (material `Sculpt`), so the no-image-texture rule holds. Phones draw a `_lite` version of
+  each on neighbour lots (`PHONE_LITE`, `src/render/world/regionVisuals.ts`), at most 700 triangles.
 - Poly budget: furniture 300–3,000 tris; large items ≤ 6,000; character ≤ 14,000 tris total with all variants hidden-but-present (≈4k visible per zombie, ≤ ~28 draw calls).
 
 ## Exception: the premium tier (D-084)
@@ -40,7 +43,7 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
 - Day: soft warm-grey overcast sun, long shadows, light fog `#9aa39a`. Dusk: lilac/orange. Night: deep blue-plum ambient with
   a big pale moon, warm interior lamps, emissive windows glowing at night. Full-moon nights tint everything slightly green.
 - Ground: muted moss grass with subtle noise, cracked sidewalk, dark road with faded lines, neighbouring crooked houses,
-  dead trees and an iron fence fading into fog.
+  old spreading trees, crooked cypresses, bare gnarled trees and an iron fence fading into fog.
 - Home lawn on High/Ultra: instanced 3D tufts (`src/render/world/lawn.ts`), one draw call, open tiles only, thinning at the lot edge.
 - Contact shading on High/Ultra: screen-space, from the scene pass's own depth (`src/render/core/ambientOcclusion.ts`), plum-tinted.
 - Showers (`src/render/world/shower.ts`, every quality level): the curtain closes, the clothes go over the rail, a soft featureless blur stands

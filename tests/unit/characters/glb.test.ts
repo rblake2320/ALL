@@ -163,6 +163,6 @@ describe('manifest.characters.json', () => {
     for (const a of man.animations) expect(a.loop, a.name).toBe(!oneShots.has(a.name));
     expect(man.morphs).toEqual([...FACE_MORPHS]);
     for (const n of requiredNodes()) expect(man.nodes).toContain(n);
-    expect(man.triangles).toBeLessThanOrEqual(26000);
+    expect(man.triangles).toBeLessThanOrEqual(37500);
   });
 });

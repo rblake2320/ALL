@@ -159,6 +159,7 @@ class ZombieRigHandle implements ZombieRigDebug {
   private expr: Expression = 'neutral';
   private talking = false;
   private carry: CarryItem | null = null;
+  private partner: number | null = null;
   private highlight: HighlightMode = 'none';
   private speed = 1;
   private style: FullZombieStyle = resolveStyle(undefined);
@@ -227,6 +228,7 @@ class ZombieRigHandle implements ZombieRigDebug {
       i.setExpression(this.expr);
       i.setTalking(this.talking);
       i.setCarry(this.carry);
+      i.setPartner?.(this.partner);
       i.setHighlight(this.highlight);
       i.setMoveSpeed(this.speed);
       i.update(0);
@@ -282,6 +284,11 @@ class ZombieRigHandle implements ZombieRigDebug {
   setTalking(on: boolean): void {
     this.talking = on === true;
     this.safe('setTalking', () => this._impl.setTalking(this.talking));
+  }
+
+  setPartner(distance: number | null): void {
+    this.partner = distance;
+    this.safe('setPartner', () => this._impl.setPartner?.(distance));
   }
 
   setCarry(item: CarryItem | null): void {

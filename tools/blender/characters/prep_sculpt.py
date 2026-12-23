@@ -1,9 +1,11 @@
 """Turn generated models (kept off the repository) into the small sources the classic zombie is built from.
 
-    python tools/blender/characters/prep_sculpt.py <head|hand|shoe> <master.glb>
+    python tools/blender/characters/prep_sculpt.py <head|hand|shoe|hair_<style>> <master.glb>
 
 head  -> sources/head.json: how far the skin lies from the head centre per direction, plus a grey paint multiplier
          (lib/headmap.py reads it), and sources/ear.glb, the left ear cut from the same model.
+hair  -> sources/hair_<style>.glb: the master is the same head wearing blue hair. The skull is found in it, and the outer
+         skin is cut along the colour line.
 hand  -> sources/hand.glb, shoe -> sources/shoe.glb: one vertex-coloured mesh (lib/sculpt.py reads them).
 
 No textures and no UVs: skin, shoes and hair are recoloured by the player, so only light-and-dark survives as a grey
@@ -44,12 +46,16 @@ def load(master: Path, prep: dict) -> bpy.types.Object:
     bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     me = ob.data
-    corner = _corner_colours(me) @ np.array([0.2126, 0.7152, 0.0722])
+    rgb = _corner_colours(me)
+    corner = rgb @ np.array([0.2126, 0.7152, 0.0722])
     vi = np.empty(len(me.loops), np.int32)
     me.loops.foreach_get('vertex_index', vi)
     n = np.maximum(np.bincount(vi, minlength=len(me.vertices)), 1)
     grey = np.bincount(vi, corner, minlength=len(me.vertices)) / n
-    white = np.percentile(grey, prep.get('white', 80))
+    blue = None
+    if 'hair' in prep:                                   # how much a vertex belongs to the (blue) hair
+        blue = np.bincount(vi, ((rgb[:, 2] - rgb[:, 0]) / np.maximum(rgb.max(1), 1e-3) > 0.2).astype(float), minlength=len(me.vertices)) / n
+    white = np.percentile(grey if blue is None else grey[blue > 0.5], prep.get('white', 80))
     grey = np.clip(1.0 + (grey / white - 1.0) * prep.get('contrast', 1.0), prep.get('floor', 0.35), 1.0)
     rot = Matrix.Identity(4)
     for axis in ('X', 'Y', 'Z'):
@@ -58,7 +64,10 @@ def load(master: Path, prep: dict) -> bpy.types.Object:
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
     att = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-    att.data.foreach_set('color', np.c_[np.repeat(grey[:, None], 3, 1), np.ones(len(grey))].astype(np.float32).ravel())
+    paint = np.repeat(grey[:, None], 3, 1)
+    if blue is not None:
+        paint[:, 1] = blue                               # carried through reskin(), replaced by the grey before writing
+    att.data.foreach_set('color', np.c_[paint, np.ones(len(grey))].astype(np.float32).ravel())
     # weld the texture seams: decimation would open them
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
@@ -73,9 +82,10 @@ def coords(me: bpy.types.Mesh) -> np.ndarray:
     return co.reshape(-1, 3).astype(np.float64)
 
 
-def reskin(ob: bpy.types.Object, voxel: float, fill: bool = False) -> None:
+def reskin(ob: bpy.types.Object, voxel: float, fill: bool = False, seal: int = 1) -> None:
     """Rebuild the mesh as one watertight outer skin on a `voxel` metre grid. Generated meshes come with inner walls,
-    pinholes and tunnels: they decimate badly and let rays through. `fill` also closes a hollow open at the top."""
+    pinholes and tunnels: they decimate badly and let rays through. `fill` also closes a hollow open at the top;
+    `seal` is how many cells of a gap are closed from each side."""
     me = ob.data
     co = coords(me)
     grey = np.empty(len(me.vertices) * 4, np.float32)
@@ -87,8 +97,8 @@ def reskin(ob: bpy.types.Object, voxel: float, fill: bool = False) -> None:
     tri = tri.reshape(-1, 3)
     # sample every triangle finer than the grid
     n = int(min(24, max(2, math.ceil(2 * np.linalg.norm(co[tri] - co[np.roll(tri, 1, 1)], axis=2).max() / voxel))))
-    lo = co.min(0) - 4 * voxel
-    dims = np.ceil((co.max(0) - lo) / voxel).astype(int) + 5
+    lo = co.min(0) - (seal + 3) * voxel
+    dims = np.ceil((co.max(0) - lo) / voxel).astype(int) + seal + 4
     wall = np.zeros(dims, bool)
     for i in range(n + 1):
         for j in range(n + 1 - i):
@@ -101,7 +111,9 @@ def reskin(ob: bpy.types.Object, voxel: float, fill: bool = False) -> None:
             out |= np.roll(m, 1, ax) | np.roll(m, -1, ax)
         return out
 
-    thick = grow(wall)                                    # closes pinholes up to two cells wide
+    thick = wall
+    for _ in range(seal):                                 # closes pinholes up to 2 x seal cells wide
+        thick = grow(thick)
     out = np.zeros(dims, bool)
     out[0], out[-1], out[:, 0], out[:, -1], out[:, :, 0], out[:, :, -1] = True, True, True, True, True, True
     out &= ~thick
@@ -110,7 +122,9 @@ def reskin(ob: bpy.types.Object, voxel: float, fill: bool = False) -> None:
         if (nxt == out).all():
             break
         out = nxt
-    solid = ~grow(out)
+    for _ in range(seal):
+        out = grow(out)
+    solid = ~out
     if fill:
         side = [np.maximum.accumulate(np.flip(solid, a) if f else solid, a) for a in (0, 1) for f in (0, 1)]
         solid |= side[0] & np.flip(side[1], 0) & side[2] & np.flip(side[3], 1)
@@ -165,12 +179,15 @@ def reskin(ob: bpy.types.Object, voxel: float, fill: bool = False) -> None:
 def write_mesh(ob: bpy.types.Object, name: str, tris: int) -> None:
     me = ob.data
     have = sum(len(p.vertices) - 2 for p in me.polygons)
-    if have > tris:
+    for _ in range(6):                                   # one pass can stop early at open edges
+        if have <= tris * 1.02:
+            break
         mod = ob.modifiers.new('fit', 'DECIMATE')
         mod.ratio = tris / have
         mod.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = ob
         bpy.ops.object.modifier_apply(modifier='fit')
+        have = sum(len(p.vertices) - 2 for p in me.polygons)
     mat = bpy.data.materials.new('Sculpt')
     mat.use_nodes = True
     vc = mat.node_tree.nodes.new('ShaderNodeVertexColor')
@@ -314,6 +331,160 @@ def prep_head(ob: bpy.types.Object, prep: dict) -> None:
     write_mesh(ob, 'ear', prep['earTris'])
 
 
+def visible_skin(me: bpy.types.Mesh, skin: np.ndarray, count: int = 5000) -> np.ndarray:
+    """Vertices of `skin` that can be seen from outside, without the neck: the sculpts carry hidden inner walls."""
+    co = coords(me)
+    tree = BVHTree.FromPolygons([Vector(c) for c in co], [tuple(p.vertices) for p in me.polygons])
+    size = float((co.max(0) - co.min(0)).max())
+    mid = Vector((co.min(0) + co.max(0)) / 2)
+    ids = np.where(skin)[0]
+    out = []
+    for i in ids[np.linspace(0, len(ids) - 1, count).astype(int)]:
+        q = Vector(co[i])
+        d = (q - mid).normalized()
+        start = q + d * size
+        hit = tree.ray_cast(start, -d)
+        if hit[0] is not None and (hit[0] - q).length < size * 0.004:
+            out.append(co[i])
+    pts = np.array(out)
+    lo, hi = pts[:, 2].min(), pts[:, 2].max()
+    return pts[pts[:, 2] > lo + 0.16 * (hi - lo)]
+
+
+def head_field(cell: float = 0.008) -> tuple[np.ndarray, float, float, KDTree]:
+    """Distance to the finished head (skull and both ears) on a cube grid around the head centre: (field, half, cell,
+    exact lookup)."""
+    sys.path[:0] = [str(SOURCES.parent), str(SOURCES.parents[1])]
+    from lib.headmap import HeadMap
+    from objects.sculpt import read_source
+    head = HeadMap()
+    target = []
+    n_el = 150
+    for i in range(n_el + 1):                            # about one point every 4 mm
+        el = -math.pi / 2 + math.pi * i / n_el
+        n_az = max(1, int(300 * math.cos(el)))
+        for j in range(n_az):
+            az = -math.pi + 2 * math.pi * j / n_az
+            r = head.radius(az, el)
+            target.append((r * math.sin(az) * math.cos(el), -r * math.cos(az) * math.cos(el), r * math.sin(el)))
+    pos, _, tris = read_source(SOURCES / 'ear.glb')
+    for t in tris:
+        a, b, c = (np.array(pos[i]) for i in t)
+        for u, v in ((0, 0), (0.33, 0.33), (0.5, 0), (0, 0.5), (0.5, 0.5), (0.15, 0.7), (0.7, 0.15), (0.15, 0.15)):
+            q = a + (b - a) * u + (c - a) * v
+            target += [tuple(q), (-q[0], q[1], q[2])]
+    kd = KDTree(len(target))
+    for i, c in enumerate(target):
+        kd.insert(c, i)
+    kd.balance()
+    half = 0.32
+    n = int(round(2 * half / cell)) + 1
+    ax = np.linspace(-half, half, n)
+    field = np.empty((n, n, n), np.float32)
+    for i, x in enumerate(ax):
+        for j, y in enumerate(ax):
+            for k, z in enumerate(ax):
+                field[i, j, k] = kd.find((x, y, z))[2]
+    return field, half, cell, kd
+
+
+def fit_skull(pts: np.ndarray, squash: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(scale per axis, centre) that lay the bare skin of a master (face and ears) onto the finished head. Width, depth
+    and height may differ by a few percent: every master is its own reconstruction of the same head."""
+    field, half, cell, kd = head_field()
+
+    def cost(q: np.ndarray) -> float:
+        g = ((pts - q[3:]) * q[:3] + half) / cell
+        g = np.clip(g, 0, field.shape[0] - 1.001)
+        i = g.astype(int)
+        f = g - i
+        d = np.zeros(len(pts))
+        for c in range(8):
+            o = np.array([c & 1, c >> 1 & 1, c >> 2])
+            d += np.prod(np.where(o, f, 1 - f), axis=1) * field[tuple((i + o).T)]
+        even = q[:3] / squash
+        odd = np.abs(even / even.mean() - 1).max()
+        return float(np.sort(d)[:int(len(d) * 0.85)].mean()) + max(0.0, odd - 0.05) * 1.0
+
+    lo, hi = pts.min(0), pts.max(0)
+    best = None
+    for wide in (0.40, 0.46, 0.52, 0.58):                # how wide the visible skin may be on the finished head (ears in or out)
+        for up in (0.35, 0.5, 0.65):
+            k = squash / squash[0] * wide / (hi[0] - lo[0])
+            q = np.array([*k, (lo[0] + hi[0]) / 2, lo[1] + 0.20 / k[1], lo[2] + (hi[2] - lo[2]) * up])
+            step = np.array([*(k * 0.06), 0.01 / k[0], 0.03 / k[1], 0.03 / k[2]])
+            c = cost(q)
+            while step[3] > 0.0002 / k[0]:
+                moved = False
+                moves = [np.eye(6)[i] * step[i] for i in range(6)] + [np.array([*step[:3], 0, 0, 0])]
+                for m in moves:
+                    for sgn in (1, -1):
+                        t = q + sgn * m
+                        ct = cost(t)
+                        if ct < c:
+                            q, c, moved = t, ct, True
+                if not moved:
+                    step = step * 0.5
+            if best is None or c < best[0]:
+                best = (c, q)
+    q = best[1]                                          # the grid cannot tell less than about 4 mm: judge by the exact distance
+    d = np.sort([kd.find(p)[2] for p in (pts - q[3:]) * q[:3]])
+    c = float(d[:int(len(d) * 0.85)].mean())
+    print('skull fit: mean error', round(c * 1000, 2), 'mm, scale', q[:3].round(3), 'against', (squash / squash[0] * q[0]).round(3))
+    if c > 0.007:                                        # 1.7 % of the head: hair.py lifts the hair clear and tucks its edge in
+        raise SystemExit('the head in this master does not match sources/head.json')
+    return q[:3], q[3:]
+
+
+def prep_hair(ob: bpy.types.Object, prep: dict, name: str, head: dict) -> None:
+    me = ob.data
+    paint = np.empty(len(me.vertices) * 4, np.float32)
+    me.color_attributes['Col'].data.foreach_get('color', paint)
+    skin = visible_skin(me, paint.reshape(-1, 4)[:, 1] < 0.1)
+    squash = np.array([head['width'], head['depth'], 1.0])
+    k, centre = fit_skull(skin, squash)
+    me.transform(Matrix.Diagonal((*k, 1.0)) @ Matrix.Translation(Vector(-centre)))
+    reskin(ob, prep['voxel'], seal=prep.get('seal', 1))
+    me = ob.data
+    paint = np.empty(len(me.vertices) * 4, np.float32)
+    me.color_attributes['Col'].data.foreach_get('color', paint)
+    paint = paint.reshape(-1, 4)
+    hair = paint[:, 1] > 0.5
+    paint[:, 1] = paint[:, 0]
+    me.color_attributes['Col'].data.foreach_set('color', paint.ravel())
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not hair[v.index]], context='VERTS')
+    # drop the crumbs (a blue reflection on the skin), keep every real lock
+    left, parts = set(bm.verts), []
+    while left:
+        todo = [left.pop()]
+        part = set(todo)
+        while todo:
+            for ed in todo.pop().link_edges:
+                for v in ed.verts:
+                    if v in left:
+                        left.discard(v)
+                        part.add(v)
+                        todo.append(v)
+        parts.append(part)
+    big = max(len(q) for q in parts)
+    bmesh.ops.delete(bm, geom=[v for q in parts if len(q) < big * 0.02 for v in q], context='VERTS')
+    # edges shared by three faces or more, and loose ones, stop the reduction: open them
+    bmesh.ops.split_edges(bm, edges=[ed for ed in bm.edges if len(ed.link_faces) > 2])
+    bmesh.ops.delete(bm, geom=[ed for ed in bm.edges if not ed.link_faces], context='EDGES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    for _ in range(10):                                  # iron the grid steps out of the cut edge
+        rim = {v: [o.co.copy() for ed in v.link_edges if ed.is_boundary for o in ed.verts if o is not v] for v in bm.verts if v.is_boundary}
+        for v, near in rim.items():
+            if near:
+                v.co = v.co.lerp(sum(near, Vector()) / len(near), 0.5)
+    bm.to_mesh(me)
+    bm.free()
+    write_mesh(ob, name, prep['tris'])
+
+
 def main() -> int:
     if len(sys.argv) < 3:
         print(__doc__)
@@ -328,6 +499,8 @@ def main() -> int:
     ob = load(master, prep)
     if sid == 'head':
         prep_head(ob, prep)
+    elif 'hair' in prep:
+        prep_hair(ob, prep, sid, json.loads((SOURCES / 'sources.json').read_text())['sources']['head']['prep'])
     else:
         fit_box(ob.data, prep['axis'], prep['size'])
         if 'voxel' in prep:

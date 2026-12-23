@@ -6,12 +6,11 @@ import math
 from mathutils import Matrix, Vector
 
 from .clothing import FRONT, garment_point
-from .face import EYE_AZ, EYE_EL, HC, HR, _eye_frame, EYE_STYLE_DEFS, surface, surface_normal
-from .hair import SHELL_TAG, hair_point, shell
-from .meshkit import Part, add_ring, ellipsoid, fan, grid, mul_col, rounded_box, tube
+from .face import HC, _eye_frame, EYE_STYLE_DEFS, surface, surface_normal
+from .hair import SHELL_TAG, hair_point
+from .meshkit import Part, add_ring, ellipsoid, fan, grid, mul_col, tube
 from .consts import hex_lin
 from .noise import smoothstep
-from .weights import torso_weights
 
 V = Vector
 # vertex colours are LINEAR multipliers of the near-white Accessory base
@@ -169,12 +168,12 @@ def acc_beanie() -> Part:
 
 def acc_bandage() -> Part:
     p = Part('Acc_bandage')
-    tilt = Matrix.Rotation(math.radians(-16), 3, 'Y') @ Matrix.Rotation(math.radians(12), 3, 'X')
+    tilt = Matrix.Rotation(math.radians(-9), 3, 'Y') @ Matrix.Rotation(math.radians(8), 3, 'X')
     pts_top, pts_bot = [], []
     n = 18
     for k in range(n):
         az = -math.pi + 2 * math.pi * k / n
-        for (el, out) in ((0.50, pts_top), (0.28, pts_bot)):
+        for (el, out) in ((0.66, pts_top), (0.44, pts_bot)):
             d = V((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
             d = (tilt @ d).normalized()
             el2 = math.asin(max(-1.0, min(1.0, d.z)))
@@ -182,17 +181,25 @@ def acc_bandage() -> Part:
             out.append(surface(az2, el2, 0.011 + 0.002 * math.sin(k * 2.1)))
 
     def col(q):
-        stain = (q - surface(0.25, 0.46, 0.0)).length < 0.03
+        stain = (q - surface(0.25, 0.62, 0.0)).length < 0.05
         return hex_lin('#8a4a3a') if stain else PARCH
 
-    a = [p.v(q, col(q), 0.0, 'acc') for q in pts_bot]
-    b = [p.v(q, col(q), 0.0, 'acc') for q in pts_top]
-    grid(p, [a, b], 'Accessory', flip=True)
+    # wound over the hair, two turns, the edges folded in to the skin
+    def row(t, lift, k):
+        out = []
+        for q0, q1 in zip(pts_bot, pts_top):
+            q = q0.lerp(q1, t)
+            q = q + (q - HC).normalized() * lift
+            out.append(p.v(q, mul_col(col(q), k), 0.0, 'acc'))
+        return out
+
+    grid(p, [row(0.0, -0.012, 0.5), row(0.0, 0.026, 0.85), row(0.46, 0.029, 1.0), row(0.52, 0.024, 0.62), row(0.58, 0.029, 1.0),
+             row(1.0, 0.026, 0.9), row(1.0, -0.012, 0.5)], 'Accessory', flip=True)
     # knot + tails at the back
-    knot = surface(math.pi * 0.92, 0.42, 0.02)
+    knot = surface(math.pi * 0.92, 0.50, 0.048)
     ellipsoid(p, knot, (0.02, 0.016, 0.018), 6, 4, 'Accessory', colfn=lambda q: PARCH, tag='acc')
     for sx in (1, -1):
-        tube(p, [knot, knot + V((0.02 * sx, 0.02, -0.03)), knot + V((0.03 * sx, 0.03, -0.07))], 0.008, 4, 'Accessory',
+        tube(p, [knot, knot + V((0.02 * sx, 0.02, -0.03)), knot + V((0.03 * sx, 0.03, -0.07))], 0.011, 4, 'Accessory',
              squash=(1.0, 0.35), cap0='fan', cap1='fan', cap_depth0=0.0, cap_depth1=0.0, colfn=lambda q: PARCH,
              tag='acc')
     return _head(p)
@@ -200,8 +207,8 @@ def acc_bandage() -> Part:
 
 def acc_flower() -> Part:
     p = Part('Acc_flower')
-    base = surface(math.pi / 2 + 0.25, 0.22, 0.03)  # above/behind the left ear
-    nrm = surface_normal(math.pi / 2 + 0.25, 0.22)
+    base = surface(1.18, 0.40, 0.046)               # on the left temple, over the hair
+    nrm = surface_normal(1.18, 0.40)
     up = V((0, 0, 1))
     a = (up - nrm * up.dot(nrm)).normalized()
     b = nrm.cross(a)
@@ -235,8 +242,9 @@ def acc_eyepatch() -> Part:
         d = (tilt @ d).normalized()
         el2 = math.asin(max(-1.0, min(1.0, d.z))) + 0.12
         az2 = math.atan2(d.x, -d.y)
-        pts.append(surface(az2, el2, 0.008))
-    closed_tube(p, pts, 0.0045, 3, 'Accessory', LEATHER)
+        # over the hair at the sides and back, down onto the brow in front
+        pts.append(surface(az2, el2, 0.008 + 0.030 * smoothstep(0.7, 1.3, abs(az2))))
+    closed_tube(p, pts, 0.0055, 4, 'Accessory', LEATHER)
     return _head(p)
 
 

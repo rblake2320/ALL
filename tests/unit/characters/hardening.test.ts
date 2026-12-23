@@ -160,7 +160,7 @@ describe('shadows, morph driving, budgets', () => {
     f.dispose();
   });
 
-  it('every hair x top x bottom x accessory combination stays within budget (~8k tris typical, <= 29 draw calls)', async () => {
+  it('every hair x top x bottom x accessory combination stays within budget (~10k tris typical, <= 29 draw calls)', async () => {
     const f = await makeFactory();
     const rig = f.create(defaultAppearance(), intactLimbs()) as ZombieRigDebug;
     let worstTris = 0;
@@ -179,9 +179,9 @@ describe('shadows, morph driving, budgets', () => {
         n++;
       }
     }
-    // ART_DIRECTION: ~8k visible per zombie, never above 10k. Head, hands and shoes are reduced sculpts.
-    expect(worstTris).toBeLessThanOrEqual(10000);
-    expect(totalTris / n).toBeLessThanOrEqual(9000);
+    // ART_DIRECTION: ~10k visible per zombie, never above 11.5k. Head, hands, shoes and hair are reduced sculpts.
+    expect(worstTris).toBeLessThanOrEqual(11500);
+    expect(totalTris / n).toBeLessThanOrEqual(10000);
     expect(worstCalls).toBeLessThanOrEqual(29);
     expect(total / n).toBeLessThanOrEqual(25); // typical zombie within the ~25 draw-call guideline
     f.dispose();

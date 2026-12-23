@@ -79,6 +79,8 @@ export interface ZombieRig {
   /** Mouth flaps while true (synced to voice). */
   setTalking(on: boolean): void;
   setCarry(item: CarryItem | null): void;
+  /** Root-to-root distance (m) of the partner this zombie stands face to face with, null = none: a hug's hands rest on them. */
+  setPartner?(distance: number | null): void;
   /** Ghostly highlight for selection/hover (rim tint). */
   setHighlight(mode: 'none' | 'hover' | 'selected'): void;
   /** Walk-cycle speed scale (1 = default shuffle at 1.3 tiles/game-minute at 1x). */

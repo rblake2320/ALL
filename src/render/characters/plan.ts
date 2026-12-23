@@ -120,6 +120,9 @@ export const BOTTOM_COVERS: Record<BottomStyle, { legUpper: boolean; legLower: b
 /** Hair styles that a beanie fully hides. */
 export const BEANIE_HIDES: ReadonlySet<HairStyle> = new Set<HairStyle>(['afro', 'mohawk', 'bun']);
 
+/** Accessories worn on top of the hair: the hair they cover is not drawn (hats.ts). */
+export const HATS: ReadonlySet<Accessory> = new Set<Accessory>(['beanie']);
+
 export interface VisibilityPlan {
   /** Node names that must be visible; every other variant node is hidden. */
   visible: Set<string>;

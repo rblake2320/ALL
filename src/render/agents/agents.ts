@@ -112,6 +112,8 @@ interface AgentEntry {
   observedRenderRevision: number;
   /** Damped standing-fit offset (reach.ts: social spacing, work stand-off, rest-slot approach), world metres. */
   offX: number;
+  /** Partner distance last given to the rig (setPartner). */
+  apart: number | undefined;
   offY: number;
   offZ: number;
 }
@@ -451,6 +453,7 @@ export class AgentManager {
     // standing fits (reach.ts): social partners apart, working bodies out of the counter, nobody standing in a bed
     const st = standingOffset(a, seatAnim, pose.facing, objects, STAND_TMP);
     const sc = socialOffset(id, a, seatAnim, agents, SOCIAL_TMP);
+    if (sc.apart !== e.apart) rig.setPartner?.((e.apart = sc.apart) ?? null);
     e.offX += (st.dx + sc.dx - e.offX) * k;
     e.offZ += (st.dz + sc.dz - e.offZ) * k;
     e.offY += ((st.dy ?? 0) - e.offY) * k;
@@ -600,6 +603,7 @@ export class AgentManager {
       seatFwd: 0,
       seatLift: 0,
       offX: 0,
+      apart: undefined,
       offY: 0,
       offZ: 0,
       observedRenderRevision: rig.renderRevision ?? 0,
@@ -717,6 +721,8 @@ export interface StandOffset {
   /** Root height change (m): a standing clip on a raised rest slot stands on the approach tile's floor, not the lining. */
   dy?: number;
   facing: number;
+  /** Root-to-root distance to the social partner once both have moved apart (m); undefined = no partner here. */
+  apart?: number;
 }
 
 const NOT_STANDING: ReadonlySet<string> = new Set(['walk', 'limp', 'crawl']);
@@ -799,6 +805,7 @@ export function socialOffset(id: string, a: Pick<AgentState, 'active' | 'appeara
   out.dx = 0;
   out.dz = 0;
   out.facing = NaN;
+  out.apart = undefined;
   const act = a.active;
   const pid = act && act.partnerId;
   if (!act || typeof pid !== 'string' || !agents || !Object.prototype.hasOwnProperty.call(agents, pid)) return out;
@@ -820,6 +827,7 @@ export function socialOffset(id: string, a: Pick<AgentState, 'active' | 'appeara
   const push = socialPush(socialSpacing(me.body, anim, me.scale, them.body, pAnim, them.scale), dist);
   out.dx = (dx / dist) * push;
   out.dz = (dz / dist) * push;
+  out.apart = dist + 2 * push;
   return out;
 }
 

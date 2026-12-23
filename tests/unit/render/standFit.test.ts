@@ -34,6 +34,7 @@ describe('social spacing', () => {
     expect(-oa.dz).toBeLessThanOrEqual(SOCIAL_PUSH_MAX + 1e-9);
     const need = socialSpacing('mascot', 'talk', 1, 'mascot', 'talk', 1)!;
     expect(0.55 + 2 * -oa.dz).toBeCloseTo(Math.min(need, 0.55 + 2 * SOCIAL_PUSH_MAX), 6);
+    expect(oa.apart).toBeCloseTo(0.55 + 2 * -oa.dz, 9);
     // already far enough apart: nothing
     const far = { a: agent('a', 'b', 5, 5, 'talk'), b: agent('b', 'a', 5, 8, 'talk') } as never;
     expect(Math.abs(socialOffset('a', (far as Record<string, never>).a, 'talk', far, out()).dz)).toBe(0);
@@ -42,6 +43,7 @@ describe('social spacing', () => {
   it('only for mutual, standing, not-at-an-object partners', () => {
     const oneWay = { a: agent('a', 'b', 5, 5, 'talk'), b: agent('b', null, 5, 5.5, 'talk') } as never;
     expect(socialOffset('a', (oneWay as Record<string, never>).a, 'talk', oneWay, out()).dz).toBe(0);
+    expect(socialOffset('a', (oneWay as Record<string, never>).a, 'talk', oneWay, { ...out(), apart: 9 }).apart).toBeUndefined(); // no stale partner
     const seated = { a: agent('a', 'b', 5, 5, 'sitTalk'), b: agent('b', 'a', 5, 5.5, 'sitTalk') } as never;
     expect(socialOffset('a', (seated as Record<string, never>).a, 'sitTalk', seated, out()).dz).toBe(0);
     const atObj = { a: agent('a', 'b', 5, 5, 'talk', undefined, { stageTarget: { kind: 'object', id: 'o' } }), b: agent('b', 'a', 5, 5.5, 'talk') } as never;

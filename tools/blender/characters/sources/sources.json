@@ -74,6 +74,148 @@
     "tool": "Higgsfield, TRELLIS 2 image to 3D",
     "job": "0a736318-3b0e-4e27-9523-4ca36d77c08a"
    }
+  },
+  "hair_messy": {
+   "masterSha256": "96039e27a1eecad7874479a614f50fce298b7f1796b5e9e8f57b30eb8d4b4c7b",
+   "prep": {
+    "hair": true,
+    "tris": 1300,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "81b134da-8387-4873-9700-9919eeea6c91",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: short messy tousled hair, about fifteen big chunky pointed locks swept to one side, tufts at the crown. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "e0a07bc5-bc4c-4b74-b8b9-2bd730861f5e"
+   }
+  },
+  "hair_bob": {
+   "masterSha256": "2857b2a38f7d991917270cd527c566a4d7f9a5349f34886c1b2eb08730b175a9",
+   "prep": {
+    "hair": true,
+    "tris": 900,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5,
+    "seal": 3
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "fa28ecf4-79dd-41f0-8bf4-aa032ef5b9c5",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: full rounded chin-length bob with a side-swept fringe, wide smooth locks curling inward. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "b2bf8b92-fb30-4034-b4ad-05264d128c03"
+   }
+  },
+  "hair_bun": {
+   "masterSha256": "25abdfb08afa5ee6da8b73e165852c4a783a684dcc0e5099db503c9bd341eb60",
+   "prep": {
+    "hair": true,
+    "tris": 1000,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5,
+    "seal": 3
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "4ad6c552-a0e9-4182-8807-90ef1b44e0f6",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: hair parted in the middle and swept back over the temples in wide waves, big round twisted bun on top. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "f3bef441-fee9-464e-9b66-4b9473182486"
+   }
+  },
+  "hair_long": {
+   "masterSha256": "98ca8ff9c11164694689ad359bcaa04566d82426f7327bb36c168857da6ea9b8",
+   "prep": {
+    "hair": true,
+    "tris": 1000,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "0dcc99b8-382f-4044-a0ec-5ed32605926c",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: long straight hair with a centre parting, thick locks falling well below the chin. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "0f8032dc-167e-4a5a-878c-f11a81989a32"
+   }
+  },
+  "hair_combover": {
+   "masterSha256": "4d82f1b4814fbfe10cace09d4102b38593fc1df88a78c9083b38addb98f17cbc",
+   "prep": {
+    "hair": true,
+    "tris": 850,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "633f6115-1b11-4c78-83de-7122f09365a2",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: comb-over on a balding head: horseshoe band and five wide locks combed across the top. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "f06122fe-f975-4345-811e-9601ad65ccce"
+   }
+  },
+  "hair_pigtails": {
+   "masterSha256": "e599a592d0c08d25692df769dba0282f8d3c3cee43c126b64f8ad2eafb23c018",
+   "prep": {
+    "hair": true,
+    "tris": 1300,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "8290e3b8-2b3e-4a87-83e1-d40d2ac228a4",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: centre parting, smooth locks into two fat high pigtails with hair ties, short fringe. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "423245b7-b0af-4813-9c9a-7c003ff11af8"
+   }
+  },
+  "hair_afro": {
+   "masterSha256": "7b3cde9b58fedd2d9fcfbd3729faa8e4d0d9fd38f6c266cbf2f4fdf242739fe1",
+   "prep": {
+    "hair": true,
+    "tris": 1200,
+    "voxel": 0.005,
+    "contrast": 0.9,
+    "floor": 0.5
+   },
+   "concept": {
+    "tool": "Higgsfield, Seedream 5.5",
+    "job": "3a034360-1b01-47ee-b0d7-20e6a8a208fc",
+    "styleReference": "6cd3dfa8-5ec1-418a-b70f-bf519addf93e",
+    "prompt": "Edit this picture. Keep the head exactly the same. Only add hair: big round afro of soft rounded chunky curls. Solid sculpted clay in one uniform saturated pure blue colour, no thin strands. Exact front view, plain light grey background, flat even studio light."
+   },
+   "model": {
+    "tool": "Higgsfield, TRELLIS 2 image to 3D",
+    "job": "9b2f7842-a1a2-41f3-921c-710c72147bc1"
+   }
   }
  }
 }

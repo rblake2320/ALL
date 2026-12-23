@@ -1,8 +1,8 @@
 {
   "version": 1,
   "file": "models/characters/zombie.glb",
-  "bytes": 2714520,
-  "sha256": "12ede2abfba61de51a64045738623fbed5df3a7fc752c8644ec82e4c29a84436",
+  "bytes": 3243396,
+  "sha256": "bf430edba23060ddecb6174bcea1b1b0a12086613a132de5fa11035574f067cb",
   "animations": [
     {
       "name": "admire",
@@ -593,7 +593,7 @@
     "Teeth",
     "Top"
   ],
-  "triangles": 23664,
+  "triangles": 36767,
   "oneShots": [
     "pickup",
     "collapse",
@@ -612,13 +612,13 @@
   "hairClearanceMm": {
     "Hair_buzz": 2.5,
     "Hair_messy": 2.5,
-    "Hair_bob": 11.56,
+    "Hair_bob": 2.5,
     "Hair_bun": 2.5,
     "Hair_mohawk": 2.5,
-    "Hair_long": 2.5,
-    "Hair_combover": 3.04,
+    "Hair_long": 4.52,
+    "Hair_combover": 2.5,
     "Hair_pigtails": 2.5,
-    "Hair_afro": 22.5,
+    "Hair_afro": 29.86,
     "Acc_beanie": 21.24
   }
 }

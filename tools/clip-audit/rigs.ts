@@ -68,6 +68,8 @@ export interface Pose {
   y: number;
   z: number;
   facing: number;
+  /** Distance to the partner of a social pair (m), as the renderer tells the rig. */
+  apart?: number;
 }
 
 export interface Act {
@@ -169,6 +171,7 @@ export function poseRig(lr: LiveRig, act: Act, pose: Pose, t: number): void {
   r.root.rotation.set(0, pose.facing, 0);
   r.setExpression(act.expression ?? 'neutral');
   r.setCarry(act.carry ?? null);
+  r.setPartner?.(pose.apart ?? null);
   r.setAnim(act.anim);
   for (let i = 0; i < WARM_STEPS; i++) r.update(0.25);
   const { actions } = internals(r);

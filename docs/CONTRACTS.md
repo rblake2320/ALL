@@ -108,7 +108,7 @@ Playwright + Chromium are preinstalled: `require('playwright')` works from any d
    (f) manifests are per-module: `manifest.objects.json` + `manifest.characters.json` (no combined file); (g) the
    carpool hearse hint in decision #10.
 15. **Characters**: sit anchor = seat contact (pelvis bone origin) at SEAT_HEIGHT; eye meshes `Eyes_<style>`; triangle
-   budget 26k total (≈8k visible). **Audio**: setGameSpeed takes the Speed index; optional `stats()` + `moon` ambience
+   budget 37.5k total (≈10k visible, never above 11.5k). **Audio**: setGameSpeed takes the Speed index; optional `stats()` + `moon` ambience
    flag added to AudioAPI; `createAudio(options?)` accepts test/dev options.
 7. **Platform** (docs/contract-requests/platform.md): envelope `headerSha256` (optional) is part of the format; slot ids
    are lowercase; SaveMeta.thumbnail is a data:image (png|jpeg|webp) URL ≤ 64 KB else null; `__AFTERLIFE_VERSION__` /

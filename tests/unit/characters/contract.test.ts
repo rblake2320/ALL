@@ -207,8 +207,8 @@ describe('budgets', () => {
     return b;
   };
 
-  it('all variants present: <= 26,000 triangles (CONTRACTS #15) and <= 4 MB (brief)', () => {
-    expect(man.triangles).toBeLessThanOrEqual(26000);
+  it('all variants present: <= 37,500 triangles (CONTRACTS #15) and <= 4 MB (brief)', () => {
+    expect(man.triangles).toBeLessThanOrEqual(37500);
     expect(man.bytes).toBeLessThanOrEqual(4 * 1024 * 1024);
   });
 

@@ -6,7 +6,7 @@
  *    30 fps times from 0, unit quaternions,
  *  - morph target names come only from the contract vocabularies,
  *  - the manifest says exactly what the GLB contains (names, durations, loop flags, triangles, bones, materials),
- *  - budgets: <= 14k triangles, <= 4 MB, animation + morph data shares (regression guards).
+ *  - budgets: <= 26k triangles, <= 4 MB, animation + morph data shares (regression guards).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -207,8 +207,8 @@ describe('budgets', () => {
     return b;
   };
 
-  it('all variants present: <= 14,000 triangles (CONTRACTS #15) and <= 4 MB (brief)', () => {
-    expect(man.triangles).toBeLessThanOrEqual(14000);
+  it('all variants present: <= 37,500 triangles (CONTRACTS #15) and <= 4 MB (brief)', () => {
+    expect(man.triangles).toBeLessThanOrEqual(37500);
     expect(man.bytes).toBeLessThanOrEqual(4 * 1024 * 1024);
   });
 

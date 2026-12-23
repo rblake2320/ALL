@@ -296,6 +296,28 @@ describe('agent manager churn', () => {
     fx.dispose();
   });
 
+  it('tells a rig how far its social partner stands, and that the partner is gone', () => {
+    const c = fakeCharacters();
+    const told: (number | null)[] = [];
+    const factory = { ...c.factory, create: (...args: Parameters<CharacterFactory['create']>) => Object.assign(c.factory.create(...args), { setPartner: (d: number | null) => told.push(d) }) } as CharacterFactory;
+    const fx = new FxSystem({ particleCapacity: 32, particleScale: 1 }, fakeAtlas);
+    const am = new AgentManager(factory, fx, quietWarn());
+    const pair = (id: string, partnerId: string, z: number) => ({ ...agent(id, 5, z, 'onLot', 'hug'), active: { partnerId, stageTarget: { kind: 'agent', id: partnerId } } }) as unknown as AgentState;
+    const agents: Record<string, AgentState> = { a: pair('a', 'b', 5), b: pair('b', 'a', 5.55) };
+    const state = { tick: 0, agents, objects: {} } as unknown as WorldState;
+    am.sync(state, 1, 1 / 60);
+    expect(told).toHaveLength(2);
+    expect(told[0]).toBeGreaterThan(0.55); // moved apart
+    expect(told[1]).toBe(told[0]);
+    am.sync(state, 1, 1 / 60);
+    expect(told).toHaveLength(2); // only on change
+    agents.a = agent('a', 5, 5, 'onLot', 'idle');
+    am.sync(state, 1, 1 / 60);
+    expect(told.slice(2)).toEqual([null, null]);
+    am.dispose();
+    fx.dispose();
+  });
+
   it('frustum culling hides off-screen rigs only (sphere covers body + shadow)', () => {
     const c = fakeCharacters();
     const fx = new FxSystem({ particleCapacity: 64, particleScale: 1 }, fakeAtlas);

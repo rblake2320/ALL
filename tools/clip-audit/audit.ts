@@ -196,8 +196,8 @@ export function pairPoses(sc: PairScenario, la: Look, lb: Look): { a: Pose; b: P
   } as unknown as NonNullable<Parameters<typeof socialOffset>[3]>;
   const oa = socialOffset('A', agents.A, sc.a.anim, agents, { dx: 0, dz: 0, facing: NaN });
   const ob = socialOffset('B', agents.B, sc.b.anim, agents, { dx: 0, dz: 0, facing: NaN });
-  const a = { ...pa, x: pa.x + oa.dx, z: pa.z + oa.dz };
-  const b = { ...pb, x: pb.x + ob.dx, z: pb.z + ob.dz };
+  const a = { ...pa, x: pa.x + oa.dx, z: pa.z + oa.dz, apart: oa.apart };
+  const b = { ...pb, x: pb.x + ob.dx, z: pb.z + ob.dz, apart: ob.apart };
   return { a, b, spacing: Math.hypot(b.x - a.x, b.z - a.z) };
 }
 

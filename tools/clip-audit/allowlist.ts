@@ -199,6 +199,11 @@ const ROWS: Row[] = [
   ['social', 'pen:partner', "^pair:talk~", '^mascot@', 210],
   ['carry', 'pen:item-body', "^slot:[^:]+:pickup(\\+|\\||$)", '^classic@', 75],
   ['carry', 'pen:item-body', "^slot:[^:]+:paint(\\+|\\||$)", '^mascot@', 53],
+  // The sculpted Classic (bigger head and hands; measured worst x 1.1 + 3 mm):
+  ['wall', 'pen:wall-side', "^slot:[^:]+:clean(\\+|\\||$)", '^classic@', 31], // leaning head beside a corner wall
+  ['wall', 'pen:wall-side', "^slot:shower_drizzle#inside:shower(\\+|\\||$)", '^classic@', 28], // elbow; behind curtain, steam and blur
+  ['work', 'pen:object', "^slot:shower_drizzle#inside:shower(\\+|\\||$)", '^classic@', 35], // same elbow, stall wall
+  ['work', 'pen:object', "^slot:painting_greatgrand#admire:admire(\\+|\\||$)", '^classic@', 24], // was 24.5 at finer sampling before
   // static (tests/unit/clip-audit/gate-static.test.ts): key = object id / body
   ['static', 'static:footprint', '^armchair_tattered$', '', 26],
   ['static', 'static:level-footprint', '^tree_willow$', '', 247],

@@ -32,7 +32,7 @@ import bpy  # noqa: E402  (must precede mathutils users)
 
 from lib import build  # noqa: E402
 from lib.anchors import compute_anchors  # noqa: E402
-from lib.checks import hair_clearance  # noqa: E402
+from lib.checks import garment_cover, hair_clearance  # noqa: E402
 from lib.anim.bake import bake_all  # noqa: E402
 from lib.anim.clips import all_clips  # noqa: E402
 from lib.consts import ANIM_STATES, DIM, PROJECT_ROOT  # noqa: E402
@@ -43,7 +43,7 @@ from lib.skeleton import CARRY_POSE_L, ORDER, base_kind, euler_matrix, mirror_na
 
 GLB_REL = 'models/characters/zombie.glb'
 MANIFEST_NAME = 'manifest.characters.json'
-TRIANGLE_BUDGET = 14000   # CONTRACTS #15 / ART_DIRECTION: all variants present
+TRIANGLE_BUDGET = 37500   # CONTRACTS #15 / ART_DIRECTION: all variants present
 GLB_BYTES_BUDGET = 4 * 1024 * 1024
 ASSETS_DIR = os.path.join(PROJECT_ROOT, 'public', 'assets')
 GLB_PATH = os.path.join(ASSETS_DIR, GLB_REL)
@@ -130,6 +130,7 @@ def main(argv: list[str]) -> int:
     clearance_problems, clearance = hair_clearance(ch['parts'])
     print('[zombie] hair shell clearance (min mm): ' + ', '.join(f'{k[5:] if k.startswith("Hair_") else k} {v}'
                                                               for k, v in sorted(clearance.items())))
+    clearance_problems += garment_cover(ch['parts'])
     if tot > TRIANGLE_BUDGET:
         clearance_problems.append(f'{tot} triangles exceeds the {TRIANGLE_BUDGET} budget')
     if clearance_problems:

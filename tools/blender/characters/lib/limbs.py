@@ -5,7 +5,6 @@ import math
 
 from mathutils import Vector
 
-from .body import build_hand
 from .bottoms import leg_chain_point
 from .clothing import arm_chain_point
 from .meshkit import Part, ellipsoid, mul_col, tube

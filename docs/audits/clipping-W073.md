@@ -194,6 +194,21 @@ classic cry self-arm 32 → 48, mascot dance partner 79 → 128, mascot shower w
 shower self-arm 117, mascot collapse floor 33, mascot talk~laugh partner 210, classic pickup item-body 75, mascot
 paint item-body 53. No row covers crawl or the shield; `floor:crawl` classic keeps its F5 row.
 
+## Clearance layer (Classic)
+The 45 clips are shared by all bodies, so the sculpted Classic (bigger head, longer hands and shoes) is corrected after the
+pose instead of in the clips: `src/render/characters/clearance.ts` measures the loaded body and turns shoulder and elbow
+(or ankle) by the least that clears the deepest contact.
+- Own hands, forearms and a carried item stay out of the head; hands and soles stay out of the floor in standing clips.
+  A carried item is not lifted out of the floor: at the start of `pickup` it is below it, and lifting it there would drag it
+  through a leg.
+- In a hug the hands rest on the partner's head, chest and upper arms. The renderer passes the real distance of the pair
+  (`ZombieRig.setPartner`); the partner's shape is approximated by the hugging body's own, mirrored.
+- Cleaning a counter, the Classic may step 2 cm farther back than the 0.28 m limit (`CLASSIC_STANDOFF_EXTRA`).
+- It is on for the Classic only. Cast, premium and contributed bodies (`castRig.ts`) keep the clip pose as before.
+- Accepted, with rows in `allowlist.ts`: the leaning head brushes a corner wall while cleaning in a one-tile alcove (26 mm), an
+  elbow meets the stall wall in the shower (30 mm, behind curtain and steam), the head meets the frame of one painting (19 mm).
+- Not covered: hands against the own hips and thighs, seated floors, partners in any clip but the hug.
+
 ## Determinism
 
 `src/sim` is untouched. The catalog gained a render-only field (`lie`) that the sim never reads

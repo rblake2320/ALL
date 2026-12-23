@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { lyingLift, socialOffset, standingOffset, type StandOffset } from '../../../src/render/agents/agents';
 import {
-  isPosedRestSlot, lieLift, socialSpacing, workFaceDist, workStandoff, workTop, LIE_LIFT_MAX, SOCIAL_PUSH_MAX, WORK_FACE_DIST, WORK_STANDOFF_MAX,
+  CLASSIC_STANDOFF_EXTRA, isPosedRestSlot, lieLift, socialSpacing, workFaceDist, workStandoff, workTop, LIE_LIFT_MAX, SOCIAL_PUSH_MAX, WORK_FACE_DIST, WORK_STANDOFF_MAX,
 } from '../../../src/render/agents/reach';
 import { PHYSICAL_BY_ID } from '../../../src/shared/catalog';
 
@@ -34,6 +34,7 @@ describe('social spacing', () => {
     expect(-oa.dz).toBeLessThanOrEqual(SOCIAL_PUSH_MAX + 1e-9);
     const need = socialSpacing('mascot', 'talk', 1, 'mascot', 'talk', 1)!;
     expect(0.55 + 2 * -oa.dz).toBeCloseTo(Math.min(need, 0.55 + 2 * SOCIAL_PUSH_MAX), 6);
+    expect(oa.apart).toBeCloseTo(0.55 + 2 * -oa.dz, 9);
     // already far enough apart: nothing
     const far = { a: agent('a', 'b', 5, 5, 'talk'), b: agent('b', 'a', 5, 8, 'talk') } as never;
     expect(Math.abs(socialOffset('a', (far as Record<string, never>).a, 'talk', far, out()).dz)).toBe(0);
@@ -42,6 +43,7 @@ describe('social spacing', () => {
   it('only for mutual, standing, not-at-an-object partners', () => {
     const oneWay = { a: agent('a', 'b', 5, 5, 'talk'), b: agent('b', null, 5, 5.5, 'talk') } as never;
     expect(socialOffset('a', (oneWay as Record<string, never>).a, 'talk', oneWay, out()).dz).toBe(0);
+    expect(socialOffset('a', (oneWay as Record<string, never>).a, 'talk', oneWay, { ...out(), apart: 9 }).apart).toBeUndefined(); // no stale partner
     const seated = { a: agent('a', 'b', 5, 5, 'sitTalk'), b: agent('b', 'a', 5, 5.5, 'sitTalk') } as never;
     expect(socialOffset('a', (seated as Record<string, never>).a, 'sitTalk', seated, out()).dz).toBe(0);
     const atObj = { a: agent('a', 'b', 5, 5, 'talk', undefined, { stageTarget: { kind: 'object', id: 'o' } }), b: agent('b', 'a', 5, 5.5, 'talk') } as never;
@@ -65,6 +67,12 @@ describe('work stand-off', () => {
     // seated / locomotion clips: no stand-off
     expect(standingOffset(a as never, 'walk', facing, objects, out()).dz).toBe(0);
     expect(standingOffset(a as never, 'sit', facing, objects, out()).dz).toBe(0);
+  });
+  it('only the Classic cleaning a counter gets the extra step: a kneeling mourner would put its foot in the wall behind', () => {
+    // face 0 = as far back as the limit allows
+    expect(workStandoff('classic', 'clean', 1.06, 0.9, 0)).toBeCloseTo(WORK_STANDOFF_MAX + CLASSIC_STANDOFF_EXTRA, 9);
+    expect(workStandoff('mascot', 'clean', 1.06, 0.9, 0)).toBeCloseTo(WORK_STANDOFF_MAX, 9);
+    for (const clip of ['mourn', 'admire', 'pickup']) expect(workStandoff('classic', clip, 1.06, 2, 0), clip).toBeLessThanOrEqual(WORK_STANDOFF_MAX);
   });
   it('stand-off is 0 when the clip stays behind the footprint edge, unknown clips get none', () => {
     expect(workStandoff('classic', 'no-such-clip', 1, 0.9)).toBe(0);

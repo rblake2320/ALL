@@ -10,6 +10,10 @@ import { DIM } from '../../shared/dimensions';
 import { resolveCarry } from './anchors';
 import type { CarryAnchor, CarryPlacement } from './anchors';
 import type { CarryLibrary } from './carry';
+import { ClearanceLayer, itemPoints, measureClearance } from './clearance';
+import type { ClearanceInput, ClearanceShape } from './clearance';
+import { trimUnderHat, wrapOverHair } from './hats';
+import { liteInTurn } from './lite';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
@@ -18,11 +22,11 @@ import type { RigUniforms } from './materials';
 import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
-import { ARM_CHAIN, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS } from './names';
+import { ARM_CHAIN, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS, accessoryNode, hairNode } from './names';
 import type { FaceMorph } from './names';
 import {
-  LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, floorContactLift, heightScale,
-  resolveAnim, seatContactHeight, visibilityPlan,
+  BANDS, HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, floorContactLift, heightScale,
+  OFF_FEET_ANIMS, resolveAnim, seatContactHeight, visibilityPlan,
 } from './plan';
 import type { AnimPlan } from './plan';
 
@@ -46,6 +50,8 @@ export interface RigImpl {
   setExpression(expr: Expression): void;
   setTalking(on: boolean): void;
   setCarry(item: CarryItem | null): void;
+  setPartner?(distance: number | null): void;
+  setLite?(on: boolean): void;
   setHighlight(mode: HighlightMode): void;
   setMoveSpeed(scale: number): void;
   /** The cosmetic Style (style.ts). Optional: the capsule stand-in draws none. */
@@ -65,6 +71,10 @@ export interface RigTemplate {
   anchors: Map<string, CarryAnchor>;
   lidClosure: Partial<Record<FaceMorph, number>>;
   carry: CarryLibrary;
+  /** Measured once per loaded body (clearance.ts); null = nothing to measure. */
+  clearance?: ClearanceShape | null;
+  /** Hair trimmed to a hat, or a band let out over the hair (hats.ts), made once per pair; keyed `hair|accessory`. */
+  headwear?: Map<string, THREE.BufferGeometry>;
 }
 
 export const CROSSFADE_SEC = 0.25;
@@ -99,6 +109,17 @@ interface BuildBinding {
 /** Scale of a missing leg's shin bone (collapsed onto the knee; not exactly 0 so skinning stays finite). */
 const COLLAPSED_LEG_SCALE = 1e-3;
 /** Meshes too small to cast a visible shadow (each shadow-casting mesh costs a shadow-pass draw call). */
+/** The skinned mesh of a variant node (the node itself, or its first mesh child). */
+function skinnedIn(node: THREE.Object3D | undefined): THREE.SkinnedMesh | null {
+  let found: THREE.SkinnedMesh | null = null;
+  node?.traverse((o) => {
+    if (!found && (o as THREE.SkinnedMesh).isSkinnedMesh) found = o as THREE.SkinnedMesh;
+  });
+  return found;
+}
+
+/** The bare body the clearance layer measures (rest pose): no clothes, hair or accessories. */
+const CLEARANCE_MESHES = /^(Head|Hand_[LR]|ArmLower_[LR]|ArmUpper_[LR]|Torso|Shoe_[LR])$/;
 const NO_SHADOW = /^(Eyes_|Stitches$|Acc_(glasses|necklace|bowtie|flower|eyepatch|bandage)$)/;
 
 /**
@@ -172,6 +193,13 @@ export class GltfRig implements RigImpl {
   private readonly posture: PostureLayer;
   /** The chosen Style's stance, walk and idle motion over every clip (style.ts); draws nothing for the default. */
   private readonly styleLayer: StyleLayer;
+  /** Keeps this body's hands out of its head and its hands / soles out of the floor (clearance.ts). */
+  private readonly clearance: ClearanceLayer | null;
+  /** The modelled geometry of every mesh this rig has swapped for a fitted one. */
+  private lite = false;
+  private litePending = false;
+  private readonly fullShape = new Map<THREE.SkinnedMesh, THREE.BufferGeometry>();
+  private readonly clearIn: ClearanceInput = { arms: { L: true, R: true }, feet: { L: true, R: true }, floor: 1, embrace: 0, partnerDist: 0, item: null };
   private readonly styleW = { stand: 0, loco: 0, idle: 0 };
   private walkStyle: WalkStyleId = DEFAULT_STYLE.walk;
   private readonly pelvis: THREE.Object3D | null;
@@ -191,6 +219,7 @@ export class GltfRig implements RigImpl {
   private speed = 1;
   private scale = 1;
   private carryItem: CarryItem | null = null;
+  private partner: number | null = null;
   private carryObj: THREE.Object3D | null = null;
   /** Update count, and the one in which the carried item last changed (pickup reveal). */
   private frame = 0;
@@ -235,6 +264,12 @@ export class GltfRig implements RigImpl {
     this.face = new FaceController(this.faceSeed, tpl.lidClosure);
     this.posture = new PostureLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
     this.styleLayer = new StyleLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
+    if (tpl.clearance === undefined) {
+      const of = new Map<THREE.Object3D, string>();
+      for (const [name, node] of this.nodes) node.traverse((o) => of.set(o, name));
+      tpl.clearance = measureClearance(this.inner, find, (m) => CLEARANCE_MESHES.test(of.get(m) ?? ''));
+    }
+    this.clearance = tpl.clearance ? new ClearanceLayer(tpl.clearance, this.object, find) : null;
     // head-top offset in head-bone space from the rest pose
     this.inner.updateMatrixWorld(true);
     if (this.head) {
@@ -311,9 +346,52 @@ export class GltfRig implements RigImpl {
     this.uniforms.uDecay.value = clamp01(this.decay);
   }
 
+  /** Picks the geometry each worn part draws. It is swapped, never edited: it is shared by every zombie. */
+  private fitShapes(): void {
+    for (const [mesh, full] of this.fullShape) mesh.geometry = full;
+    this.fitHeadwear();
+    this.litePending = this.lite;
+    if (this.lite) this.thin();
+  }
+
+  /** Swaps worn parts for their lite version as they become ready. */
+  private thin(): void {
+    this.litePending = false;
+    for (const node of this.nodes.values()) {
+      if (!node.visible) continue;
+      node.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh) return;
+        const lite = liteInTurn(mesh.geometry);
+        if (!lite) this.litePending = true;
+        if (!lite || lite === mesh.geometry) return;
+        if (!this.fullShape.has(mesh)) this.fullShape.set(mesh, mesh.geometry);
+        mesh.geometry = lite;
+      });
+    }
+  }
+
+  /** Fits hair and headwear to each other. */
+  private fitHeadwear(): void {
+    const acc = this.app.accessory;
+    if (!this.tpl.clearance || !(HATS.has(acc) || BANDS.has(acc))) return;
+    const [hairName, accName] = [hairNode(this.app.hairStyle), accessoryNode(acc)];
+    const hair = hairName ? skinnedIn(this.nodes.get(hairName)) : null;
+    const worn = accName ? skinnedIn(this.nodes.get(accName)) : null;
+    if (!hair || !worn) return;
+    const target = HATS.has(acc) ? hair : worn;
+    this.fullShape.set(target, target.geometry);
+    const cache = (this.tpl.headwear ??= new Map());
+    const key = `${hairName}|${accName}`;
+    let fit = cache.get(key);
+    if (!fit) cache.set(key, (fit = (HATS.has(acc) ? trimUnderHat(hair, worn, this.tpl.clearance.centre) : wrapOverHair(worn, hair, this.tpl.clearance.centre))));
+    target.geometry = fit;
+  }
+
   private applyVisibility(): void {
     const plan = visibilityPlan(this.app, this.limbs);
     for (const [name, node] of this.nodes) node.visible = plan.visible.has(name);
+    this.fitShapes();
     // W-120: a missing leg's meshes are hidden, but its shin / foot bones kept animating - the crawl drags them
     // under the floor, taking the (morph-collapsed, zero-area) shin stitch seams along. Collapse the lost shin onto
     // the knee like the cast rig does; prosthetic legs keep it (the peg is skinned to it), the thigh stump is unaffected.
@@ -466,6 +544,16 @@ export class GltfRig implements RigImpl {
     this.face.setTalking(on);
   }
 
+  setLite(on: boolean): void {
+    if (on === this.lite) return;
+    this.lite = on;
+    this.fitShapes();
+  }
+
+  setPartner(distance: number | null): void {
+    this.partner = distance !== null && Number.isFinite(distance) && distance > 0 ? distance : null;
+  }
+
   setCarry(item: CarryItem | null): void {
     if (item === this.carryItem) return;
     this.carryItem = item;
@@ -478,6 +566,7 @@ export class GltfRig implements RigImpl {
     this.extraObj?.removeFromParent();
     this.carryObj = null;
     this.extraObj = null;
+    this.clearIn.item = null;
   }
 
   /** (Re)place the carried item for the current item / clip / limbs; no-op when the placement is unchanged. */
@@ -498,6 +587,8 @@ export class GltfRig implements RigImpl {
       if (next.matrix) next.matrix.decompose(obj.position, obj.quaternion, obj.scale);
       parent.add(obj);
       this.carryObj = obj;
+      const side = next.bone.endsWith('_L') ? 'L' : next.bone.endsWith('_R') ? 'R' : null;
+      if (this.clearance && side) this.clearIn.item = { bone: parent, points: itemPoints(obj, parent), side };
     }
     if (next.extra) {
       const ep = this.bones.get(next.extra.bone);
@@ -527,6 +618,7 @@ export class GltfRig implements RigImpl {
   }
 
   update(dtIn: number): void {
+    if (this.litePending) this.thin();
     if (this.disposed) return;
     const dt = Number.isFinite(dtIn) && dtIn > 0 ? Math.min(dtIn, 0.25) : 0;
     // crossfade weights (interruption-safe: always ramps from the current weight)
@@ -548,6 +640,8 @@ export class GltfRig implements RigImpl {
     let seatLift = 0;
     let floorLift = 0;
     let postureW = 0;
+    let standW = 0;
+    let hugW = 0;
     const styleW = this.styleW;
     let walkPhase = 0;
     styleW.stand = 0;
@@ -559,6 +653,8 @@ export class GltfRig implements RigImpl {
       seatLift += w * seatContactHeight(f.clip);
       floorLift += w * floorContactLift('classic', f.clip);
       postureW += w * postureGain(f.clip);
+      if (!OFF_FEET_ANIMS.has(f.clip)) standW += w;
+      if (f.clip === 'hug') hugW += w;
       styleW.stand += w * styleStandGain(f.clip);
       if (isStyleWalkClip(f.clip)) {
         styleW.loco += w;
@@ -568,6 +664,7 @@ export class GltfRig implements RigImpl {
     }
     // three's PropertyMixer only writes values that changed, so post-mixer edits must never be left in the
     // scene graph across frames: undo last frame's hold + posture layers before the mixer runs.
+    this.clearance?.restore();
     this.styleLayer.restore(); // applied last, undone first (it may touch the posture layer's bones)
     this.restoreHold();
     this.posture.restore();
@@ -601,6 +698,20 @@ export class GltfRig implements RigImpl {
     styleW.loco *= Math.min(1, this.speed * 4);
     const arm = styleScratchArm(this.limbs, this.carryItem !== null || this.heldSide !== null, false, false);
     this.styleLayer.apply(dt, styleW, this.speed * this.plan.timeScale, walkPhase, this.faceSeed, arm);
+    // last: whatever the clip, mood and style ask for, this body's own hands stay out of its head and off the floor
+    if (this.clearance) {
+      const c = this.clearIn;
+      for (const s of ['L', 'R'] as const) {
+        c.arms[s] = this.limbs[s === 'L' ? 'armL' : 'armR'] !== 'missing';
+        c.feet[s] = this.limbs[s === 'L' ? 'legL' : 'legR'] === 'ok';
+      }
+      c.floor = standW;
+      // the last distance is kept only while the hug fades out into the next clip
+      if (this.partner !== null || this.plan.clip === 'hug') c.partnerDist = this.partner ?? 0;
+      c.embrace = c.partnerDist > 0 ? hugW : 0;
+      if (hugW <= 0) c.partnerDist = 0;
+      this.clearance.apply(c);
+    }
     // face (Head + the visible Eyes_* set)
     const w = this.face.update(dt);
     for (const mb of this.faceMorphs) {

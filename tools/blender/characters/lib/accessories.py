@@ -6,12 +6,11 @@ import math
 from mathutils import Matrix, Vector
 
 from .clothing import FRONT, garment_point
-from .face import EYE_AZ, EYE_EL, HC, HR, _eye_frame, EYE_STYLE_DEFS, surface, surface_normal
-from .hair import SHELL_TAG, hair_point, shell
-from .meshkit import Part, add_ring, ellipsoid, fan, grid, mul_col, rounded_box, tube
+from .face import HC, _eye_frame, EYE_STYLE_DEFS, surface, surface_normal
+from .hair import SHELL_TAG, hair_point
+from .meshkit import Part, add_ring, ellipsoid, fan, grid, mul_col, tube
 from .consts import hex_lin
 from .noise import smoothstep
-from .weights import torso_weights
 
 V = Vector
 # vertex colours are LINEAR multipliers of the near-white Accessory base
@@ -57,24 +56,27 @@ def closed_tube(p: Part, pts: list[Vector], r: float, sides: int, mat: str, col,
     grid(p, rows, mat)
 
 
+LENS_R = 0.058
+
+
 def acc_glasses() -> Part:
     p = Part('Acc_glasses')
     st = EYE_STYLE_DEFS['droopy']
     centers = []
     for side in ('L', 'R'):
         c, f, up, sv, r, sx = _eye_frame(side, st)
-        lens_c = c + V((0, -1, 0)) * 0.05 + V((0, 0, 0.002))
+        lens_c = c + V((0, -1, 0)) * (r * 1.13 + 0.010) + V((0, 0, 0.002))
         centers.append(lens_c)
-        closed_tube(p, ring_path(lens_c, V((0, -1, 0)), V((0, 0, 1)), 0.038, 9), 0.005, 3, 'Accessory', DARK_FRAME)
+        closed_tube(p, ring_path(lens_c, V((0, -1, 0)), V((0, 0, 1)), LENS_R, 16), 0.0055, 5, 'Accessory', DARK_FRAME)
         # temple arm back to the ear
         sxv = 1 if side == 'L' else -1
         ear = surface(sxv * (math.pi / 2 + 0.05), 0.0, 0.006)
-        start = lens_c + V((0.038 * sxv, 0, 0.004))
+        start = lens_c + V((LENS_R * sxv, 0, 0.004))
         tube(p, [start, (start + ear) * 0.5 + V((0.012 * sxv, 0, 0.004)), ear], 0.004, 4, 'Accessory',
              cap0='fan', cap1='fan', cap_depth0=0.0, cap_depth1=0.0, colfn=lambda q: DARK_FRAME, tag='acc')
     a, b = centers
     mid = (a + b) * 0.5 + V((0, -0.004, 0.01))
-    tube(p, [a + V((-0.036, 0, 0.006)), mid, b + V((0.036, 0, 0.006))], 0.0042, 4, 'Accessory', cap0='fan', cap1='fan',
+    tube(p, [a + V((0.002 - LENS_R, 0, 0.006)), mid, b + V((LENS_R - 0.002, 0, 0.006))], 0.0042, 4, 'Accessory', cap0='fan', cap1='fan',
          cap_depth0=0.0, cap_depth1=0.0, colfn=lambda q: DARK_FRAME, tag='acc')
     return _head(p)
 
@@ -166,30 +168,38 @@ def acc_beanie() -> Part:
 
 def acc_bandage() -> Part:
     p = Part('Acc_bandage')
-    tilt = Matrix.Rotation(math.radians(-16), 3, 'Y') @ Matrix.Rotation(math.radians(12), 3, 'X')
+    tilt = Matrix.Rotation(math.radians(-9), 3, 'Y') @ Matrix.Rotation(math.radians(8), 3, 'X')
     pts_top, pts_bot = [], []
     n = 18
     for k in range(n):
         az = -math.pi + 2 * math.pi * k / n
-        for (el, out) in ((0.50, pts_top), (0.28, pts_bot)):
+        for (el, out) in ((0.66, pts_top), (0.44, pts_bot)):
             d = V((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
             d = (tilt @ d).normalized()
             el2 = math.asin(max(-1.0, min(1.0, d.z)))
             az2 = math.atan2(d.x, -d.y)
-            out.append(surface(az2, el2, 0.011 + 0.002 * math.sin(k * 2.1)))
+            out.append(surface(az2, el2, 0.003 + 0.002 * math.sin(k * 2.1)))
 
     def col(q):
-        stain = (q - surface(0.25, 0.46, 0.0)).length < 0.03
+        stain = (q - surface(0.25, 0.62, 0.0)).length < 0.05
         return hex_lin('#8a4a3a') if stain else PARCH
 
-    a = [p.v(q, col(q), 0.0, 'acc') for q in pts_bot]
-    b = [p.v(q, col(q), 0.0, 'acc') for q in pts_top]
-    grid(p, [a, b], 'Accessory', flip=True)
+    # two turns close to the head: over cropped hair, thick hair falls over it; the edges are folded in to the skin
+    def row(t, lift, k):
+        out = []
+        for q0, q1 in zip(pts_bot, pts_top):
+            q = q0.lerp(q1, t)
+            q = q + (q - HC).normalized() * lift
+            out.append(p.v(q, mul_col(col(q), k), 0.0, 'acc'))
+        return out
+
+    grid(p, [row(0.0, -0.012, 0.5), row(0.0, 0.013, 0.85), row(0.46, 0.016, 1.0), row(0.52, 0.011, 0.62), row(0.58, 0.016, 1.0),
+             row(1.0, 0.013, 0.9), row(1.0, -0.012, 0.5)], 'Accessory', flip=True)
     # knot + tails at the back
-    knot = surface(math.pi * 0.92, 0.42, 0.02)
+    knot = surface(math.pi * 0.92, 0.50, 0.024)
     ellipsoid(p, knot, (0.02, 0.016, 0.018), 6, 4, 'Accessory', colfn=lambda q: PARCH, tag='acc')
     for sx in (1, -1):
-        tube(p, [knot, knot + V((0.02 * sx, 0.02, -0.03)), knot + V((0.03 * sx, 0.03, -0.07))], 0.008, 4, 'Accessory',
+        tube(p, [knot, knot + V((0.02 * sx, 0.02, -0.03)), knot + V((0.03 * sx, 0.03, -0.07))], 0.011, 4, 'Accessory',
              squash=(1.0, 0.35), cap0='fan', cap1='fan', cap_depth0=0.0, cap_depth1=0.0, colfn=lambda q: PARCH,
              tag='acc')
     return _head(p)
@@ -197,8 +207,8 @@ def acc_bandage() -> Part:
 
 def acc_flower() -> Part:
     p = Part('Acc_flower')
-    base = surface(math.pi / 2 + 0.25, 0.22, 0.03)  # above/behind the left ear
-    nrm = surface_normal(math.pi / 2 + 0.25, 0.22)
+    base = surface(1.18, 0.40, 0.046)               # on the left temple, over the hair
+    nrm = surface_normal(1.18, 0.40)
     up = V((0, 0, 1))
     a = (up - nrm * up.dot(nrm)).normalized()
     b = nrm.cross(a)
@@ -219,10 +229,10 @@ def acc_eyepatch() -> Part:
     p = Part('Acc_eyepatch')
     st = EYE_STYLE_DEFS['wide']
     c, f, up, sv, r, sx = _eye_frame('R', st)
-    centre = c + f * (r + 0.004)
     fr = Matrix((sv, up, f)).transposed()
-    ellipsoid(p, centre - f * 0.012, (0.046, 0.042, 0.022), 8, 4, 'Accessory', frame=fr, colfn=lambda q: LEATHER,
-              tag='acc', lat_range=(0.0, math.pi / 2), cap_bottom=False)
+    # a shell round the widest eye, from its rim on the skin to the front
+    ellipsoid(p, c, (r + 0.012, r + 0.009, r + 0.009), 12, 4, 'Accessory', frame=fr, colfn=lambda q: LEATHER,
+              tag='acc', lat_range=(0.30, math.pi / 2), cap_bottom=False)
     # strap around the head
     tilt = Matrix.Rotation(math.radians(-22), 3, 'Y')
     pts = []
@@ -232,8 +242,9 @@ def acc_eyepatch() -> Part:
         d = (tilt @ d).normalized()
         el2 = math.asin(max(-1.0, min(1.0, d.z))) + 0.12
         az2 = math.atan2(d.x, -d.y)
-        pts.append(surface(az2, el2, 0.008))
-    closed_tube(p, pts, 0.0045, 3, 'Accessory', LEATHER)
+        # over the hair at the sides and back, down onto the brow in front
+        pts.append(surface(az2, el2, 0.008 + 0.030 * smoothstep(0.7, 1.3, abs(az2))))
+    closed_tube(p, pts, 0.0055, 4, 'Accessory', LEATHER)
     return _head(p)
 
 

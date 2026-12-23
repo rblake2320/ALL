@@ -620,7 +620,8 @@ export class Renderer implements RendererAPI, RendererDebug {
       // W-025 S5 agent LOD: other-region agents far from the camera focus become capsules (home agents never do)
       agents.lodCenter = this.worldOn ? this.lodFocus : null;
       agents.keepFull = this.cam.followId;
-      agents.fullCap = Math.min(this.cssWidth, this.cssHeight) <= PHONE_PROFILE_MAX_SIDE ? AGENT_FULL_DETAIL_MAX_PHONE : AGENT_FULL_DETAIL_MAX;
+      agents.lite = Math.min(this.cssWidth, this.cssHeight) <= PHONE_PROFILE_MAX_SIDE;
+      agents.fullCap = agents.lite ? AGENT_FULL_DETAIL_MAX_PHONE : AGENT_FULL_DETAIL_MAX;
       this.lodFocus.x = this.cam.current.targetX;
       this.lodFocus.z = this.cam.current.targetZ;
       try {

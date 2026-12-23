@@ -8,15 +8,15 @@ from __future__ import annotations
 
 from mathutils import Vector
 
-from ..face import HC
 from ..skeleton import PALM_LIFT, PALM_OFFSET
 from .base import sgn
 from .pose import Pose
 
 V = Vector
 
-# rest-pose head landmarks (armature space, relative to the head centre); posed through the head bone with head_pt()
-_HZ = HC.z
+# rest-pose head landmarks (armature space); posed through the head bone with head_pt(). Every body in the game plays
+# these clips, so the landmarks are fixed numbers: a new classic head must fit them, not move everyone's hands.
+_HZ = V((0.0, 0.0, 1.62 - 0.178 * (1.0 - 0.07))).z
 MOUTH = (0.0, -0.17, _HZ - 0.092)
 EAR_R = (-0.165, -0.01, _HZ - 0.012)
 EAR_L = (0.165, -0.01, _HZ - 0.012)

@@ -743,8 +743,9 @@ export function step(state: FightState, a: unknown, b: unknown): FightEvent[] {
         resolve(m0, f1, 0, state, events, heals);
         resolve(m1, f0, 1, state, events, heals);
         // each was judged as a copy: what it earned as the attacker is still its own
-        gain(f0, m0.meter - had[0]);
-        gain(f1, m1.meter - had[1]);
+        // (Spirit is already in it, so it is added as it is)
+        f0.meter = Math.min(RULES.meterMax, f0.meter + m0.meter - had[0]);
+        f1.meter = Math.min(RULES.meterMax, f1.meter + m1.meter - had[1]);
       } else if (strike0) resolve(f0, f1, 0, state, events, heals);
       else if (strike1) resolve(f1, f0, 1, state, events, heals);
       else if (hit0) resolve(f0, f1, 0, state, events, heals);

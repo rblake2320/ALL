@@ -348,10 +348,11 @@
 .ar-banner--wins {
   font-size: clamp(1.5rem, 1rem + 3vw, 3.5rem);
 }
+/* grows into place: a banner is as wide as the screen, so one that shrinks into place starts past its edges */
 @keyframes ar-pop {
   from {
     opacity: 0;
-    transform: scale(1.35);
+    transform: scale(0.55);
   }
 }
 .ar-loading {

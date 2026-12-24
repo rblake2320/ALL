@@ -82,6 +82,33 @@ const fits = (page, selectors) =>
     }
     return bad;
   }, selectors);
+/** The round banner and the combo count pop in: hold each at its first frame, its last and between, and measure there. */
+const popFits = (page) =>
+  page.evaluate(async () => {
+    const m = window.__arcade.match;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const seen = new Set();
+    const bad = [];
+    const root = document.querySelector('.ar-fight');
+    m.state.phase = 'intro';
+    m.state.phaseT = 0;
+    for (let i = 0; i < 600 && !seen.has('ar-banner--fight'); i++) {
+      await frame();
+      for (const el of root.querySelectorAll('.ar-banner, .ar-combo')) {
+        const id = el.classList[1] ?? el.classList[0];
+        const pop = el.getAnimations()[0];
+        if (seen.has(id) || !pop) continue;
+        seen.add(id);
+        pop.pause();
+        for (const at of [0, 0.5, 1]) {
+          pop.currentTime = pop.effect.getComputedTiming().duration * at * 0.999;
+          if (root.scrollWidth > root.clientWidth + 1) bad.push(`${id} at ${at}: ${root.scrollWidth}>${root.clientWidth}`);
+        }
+        pop.play();
+      }
+    }
+    return { bad, seen: [...seen] };
+  });
 /** Boxes that overlap each other, by selector. */
 const overlaps = (page, sel) =>
   page.evaluate((s) => {
@@ -259,6 +286,10 @@ async function fingers() {
     check(`touch buttons fit ${width}x${height} and are finger-sized`, bad.length === 0 && small === 0, `${bad.slice(0, 3).join('; ')} small=${small}`);
     await shot(page, `touch-${width}`);
   }
+  await page.setViewportSize({ width: 360, height: 640 });
+  const pop = await popFits(page);
+  check('banners pop in without leaving a small screen', pop.bad.length === 0 && pop.seen.includes('ar-banner--fight'), JSON.stringify(pop));
+  await page.setViewportSize({ width: 780, height: 360 });
   const touch = (type, button, id) =>
     page.evaluate(([type, button, id]) => document.querySelector(`[data-button="${button}"]`).dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true })), [type, button, id]);
   const x = await page.evaluate(() => window.__arcade.match.state.fighters[0].x);

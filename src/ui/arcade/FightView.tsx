@@ -19,7 +19,7 @@ import { Truncate } from '../common/Truncate';
 import { cx } from '../common/cx';
 import { award, levelOf, xpGain } from '../../arcade/progress';
 import type { ItemKind } from '../../arcade/powers';
-import { BloodSwitch } from './PowerPanel';
+import { ViolenceSwitches } from './PowerPanel';
 import { ControlsHelp, type Card } from './ArcadeScreen';
 import { ARCADE_KEYS, HeldButtons } from './controls';
 import { allPadsMask, connectedPads, PadGate, PAD_LABELS, padStyle, type PadStyle } from './gamepad';
@@ -59,9 +59,9 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
   const held = useRef(new HeldButtons());
   const gate = useRef(new PadGate());
   const [match] = useState(() => new ArcadeMatch(card.level, card.seed, !(game.settings.reduceMotion || osReducedMotion()), { powers: [card.me.power, card.foe.power], stats: card.stats, drops: true }));
-  const blood = game.arcadeProgress.blood;
-  const bloodRef = useRef(blood);
-  bloodRef.current = blood;
+  const { blood, extreme } = game.arcadeProgress;
+  const look = useRef({ blood, extreme });
+  look.current = { blood, extreme };
   /** What this match earned, once it is over. */
   const [prize, setPrize] = useState<{ xp: number; level: number | null } | null>(null);
   const [found, setFound] = useState<{ kind: ItemKind; at: number } | null>(null);
@@ -87,8 +87,9 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
     if (!el || !box) return;
     const stage: ArcadeStage = game.createArcadeStage(el);
     stage.setFighters(card.me.appearance, card.foe.appearance);
-    let bloodShown = bloodRef.current;
-    stage.setBlood(bloodShown);
+    let looks = look.current;
+    stage.setBlood(looks.blood);
+    stage.setExtreme(looks.extreme);
     let paid = false;
     const size = () => {
       const r = box.getBoundingClientRect();
@@ -143,7 +144,9 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
           setPrize({ xp: xpGain(card.level, result), level: is > was ? is : null });
         }
       }
-      if (bloodShown !== bloodRef.current) stage.setBlood((bloodShown = bloodRef.current));
+      if (looks.blood !== look.current.blood) stage.setBlood(look.current.blood);
+      if (looks.extreme !== look.current.extreme) stage.setExtreme(look.current.extreme);
+      looks = look.current;
       stage.frame({ state: match.state, before: match.before, alpha: match.alpha, events }, running || match.state.phase === 'matchEnd' || !go ? dt : 0);
       const next = hudState(match.state);
       if (!sameHud(shown, next)) setHud((shown = next));
@@ -336,7 +339,7 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
         <Modal onClose={() => setPaused(false)} title={t('arcade.paused')} size="sm" class="ar-dialog">
           <ControlsHelp />
           <p class="ar-help__tip">{t('arcade.tips')}</p>
-          <BloodSwitch />
+          <ViolenceSwitches />
           <div class="ar-dialog__acts">
             <Button variant="primary" block icon="play" onClick={() => setPaused(false)} data-autofocus>
               {t('arcade.resume')}

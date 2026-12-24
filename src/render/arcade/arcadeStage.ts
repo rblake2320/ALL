@@ -19,7 +19,7 @@ import { isPowerSlot, moveOf } from '../../arcade/powers';
 import { createArena, RING_HEIGHT } from './arena';
 import { ArcadeEffects } from './effects';
 import { FightRig } from './fightRig';
-import { Gore, woundGeometry, woundMaterial, Wounds } from './gore';
+import { Gore, impact, woundGeometry, woundMaterial, Wounds } from './gore';
 import { ArcadeShow, itemGlow, powerGlow } from './show';
 import { Joints } from './motion';
 import { fighterPose, hurtKind, mirrorPose, POSE_SIZE, STANCE, strikeOf, type HurtKind, type Pose } from './poses';
@@ -128,6 +128,7 @@ export function createArcadeStage(
   const woundG = woundGeometry();
   const woundM = woundMaterial();
   let bloody = false;
+  let extreme = false;
   /** Glow around bright things, on the higher levels only. */
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
@@ -289,10 +290,10 @@ export function createArcadeStage(
     if (bloody) {
       a.wounds ??= new Wounds(a.rig.root, (n) => layer.joint(n), layer.armLength, woundG, woundM);
       const share = me.health / me.maxHealth;
-      a.wounds.set(share);
+      a.wounds.set(extreme ? share - 0.3 : share);
       a.drip -= dt;
-      if (share < 0.45 && share > 0 && a.drip <= 0) {
-        a.drip = 0.12 + share * 0.8;
+      if (share < (extreme ? 0.8 : 0.45) && share > 0 && a.drip <= 0) {
+        a.drip = (0.12 + share * 0.8) * (extreme ? 0.5 : 1);
         gore.drip(x, y + 0.8);
       }
     }
@@ -309,18 +310,23 @@ export function createArcadeStage(
     for (const e of f.events) {
       switch (e.type) {
         case 'hit': {
+          const blow = impact(e.move === 'super' ? 'super' : e.heavy ? 'heavy' : 'light', e.combo, extreme);
           const foe = actors?.[e.side === 0 ? 1 : 0];
           if (foe) {
             foe.hurt = hurtKind(e.move);
             foe.flash = 0.1;
-            foe.joints.jolt(foe.hurt, f.state.fighters[e.side === 0 ? 1 : 0].facing, e.move === 'super' ? 1 : e.heavy ? 0.7 : 0.25);
+            foe.joints.jolt(foe.hurt, f.state.fighters[e.side === 0 ? 1 : 0].facing, blow.jolt);
           }
           const dir = f.state.fighters[e.side].x <= f.state.fighters[e.side === 0 ? 1 : 0].x ? 1 : -1;
           fx.hit(e.x / 1000, e.y / 1000, dir, e.heavy, bloody);
           if (isPowerSlot(e.move)) fx.burst(e.x / 1000, e.y / 1000, powerGlow(f.state.fighters[e.side].power), e.move === 'super');
-          if (bloody) gore.spray(e.x / 1000, e.y / 1000, dir, e.move === 'super' ? 1 : e.heavy ? 0.7 : 0.34 + 0.06 * Math.min(5, e.combo));
-          shake = Math.max(shake, e.move === 'super' ? 0.15 : e.heavy ? 0.095 : 0.03);
-          if (e.heavy) punch = Math.max(punch, e.move === 'super' ? 1 : 0.5);
+          if (bloody) {
+            gore.spray(e.x / 1000, e.y / 1000, dir, blow.spray);
+            gore.splash(blow.lens);
+          }
+          shake = Math.max(shake, blow.shake);
+          punch = Math.max(punch, blow.punch);
+          if (extreme) fx.dust(e.x / 1000, e.heavy);
           break;
         }
         case 'power':
@@ -349,7 +355,7 @@ export function createArcadeStage(
         case 'fall':
           actors?.[e.side].joints.thud();
           fx.dust(e.x / 1000, true);
-          if (bloody && f.state.fighters[e.side].health < f.state.fighters[e.side].maxHealth * 0.6) gore.pool(e.x / 1000, f.state.fighters[e.side].health <= 0 ? 0.62 : 0.28);
+          if (bloody && f.state.fighters[e.side].health < f.state.fighters[e.side].maxHealth * 0.6) gore.pool(e.x / 1000, f.state.fighters[e.side].health <= 0 ? (extreme ? 0.95 : 0.62) : extreme ? 0.45 : 0.28);
           shake = Math.max(shake, 0.06);
           break;
         case 'land':
@@ -456,6 +462,10 @@ export function createArcadeStage(
         a.wounds = null;
       }
     },
+    setExtreme(on) {
+      extreme = on === true;
+      gore.setExtreme(extreme);
+    },
     frame(f, dtIn) {
       if (disposed) return;
       const dt = Number.isFinite(dtIn) && dtIn > 0 ? Math.min(0.1, dtIn) : 0;
@@ -493,7 +503,7 @@ export function createArcadeStage(
       camera.updateProjectionMatrix();
       cam.ready = false;
     },
-    stats: () => ({ calls: renderer?.info.render.calls ?? 0, triangles: renderer?.info.render.triangles ?? 0 }),
+    stats: () => ({ calls: renderer?.info.render.calls ?? 0, triangles: renderer?.info.render.triangles ?? 0, ...gore.count() }),
     dispose() {
       if (disposed) return;
       disposed = true;

@@ -14,6 +14,8 @@ export interface ArcadeProgress {
   /** Last chosen power; null = the one the fighter's own build or body suggests. */
   power: FightPower | null;
   blood: boolean;
+  /** Extreme violence: off until the player turns it on. Picture only, like blood. */
+  extreme: boolean;
 }
 export type MatchResult = 'won' | 'lost' | 'draw';
 
@@ -41,7 +43,7 @@ export function cleanProgress(raw: unknown): ArcadeProgress {
   let points = cleanStats(own('points'));
   if (spent(points) > levelOf(xp).level - 1) points = cleanStats(null);
   const power = own('power');
-  return { v: 1, xp, points, power: isFightPower(power) ? power : null, blood: own('blood') !== false };
+  return { v: 1, xp, points, power: isFightPower(power) ? power : null, blood: own('blood') !== false, extreme: own('extreme') === true };
 }
 
 export function award(p: ArcadeProgress, level: Level, result: MatchResult): ArcadeProgress {

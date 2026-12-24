@@ -268,6 +268,11 @@ describe('levels earned by fighting', () => {
     expect(cleanProgress({ xp: 100, points: { might: 5 } }).points.might).toBe(0);
     expect(cleanStats({ might: 99, grit: -4, spirit: 2.7 })).toEqual({ might: STAT_MAX, grit: 0, spirit: 2 });
   });
+  it('blood is on and extreme violence off until chosen, each on its own', () => {
+    expect(cleanProgress(null)).toMatchObject({ blood: true, extreme: false });
+    for (const blood of [true, false]) for (const extreme of [true, false]) expect(cleanProgress({ blood, extreme })).toMatchObject({ blood, extreme });
+    for (const odd of [1, 'true', {}, null, [true]]) expect(cleanProgress({ extreme: odd }).extreme).toBe(false);
+  });
   it('points matter but stay bounded: at most a fifth more damage and health', () => {
     const jab = (might: number) => {
       const s = ready(800, { stats: [{ might }, null] });
@@ -276,6 +281,20 @@ describe('levels earned by fighting', () => {
     };
     expect(jab(10)).toBe(Math.trunc(jab(0) * 1.2));
     expect(createFight({ stats: [{ grit: 10 }, null] }).fighters[0].maxHealth).toBe(RULES.health * 1.2);
+  });
+  it('Spirit counts once, also when both land on the same frame: a trade fills the bar as much as one given and one taken', () => {
+    for (const spirit of [0, 5, 10]) {
+      const kick = (both: boolean) => {
+        const s = ready(800, { stats: [{ spirit }, { spirit }] });
+        const start = s.fighters.map((f) => f.meter);
+        const k = (i: number) => (i < 3 ? BTN.kick : 0);
+        const hits = run(s, 30, k, both ? k : () => 0).filter((e) => e.type === 'hit').length;
+        expect(hits).toBe(both ? 2 : 1);
+        return s.fighters.map((f, i) => f.meter - start[i]);
+      };
+      const [given, taken] = kick(false);
+      expect(kick(true), `spirit ${spirit}`).toEqual([given + taken, given + taken]);
+    }
   });
   it('the computer keeps up on Hard, half on Normal, not at all on Easy', () => {
     let p = top;

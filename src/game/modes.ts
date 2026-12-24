@@ -70,9 +70,10 @@ export function createArcadeStage(c: Core, canvas: HTMLCanvasElement): ArcadeSta
     setFighters: (a, b) => call('setFighters', undefined, () => real.setFighters(a, b)),
     bodyStatus: (side) => call('bodyStatus', 'ready', () => real.bodyStatus(side)),
     setBlood: (on) => call('setBlood', undefined, () => real.setBlood(on)),
+    setExtreme: (on) => call('setExtreme', undefined, () => real.setExtreme(on)),
     frame: (f, dt) => call('frame', undefined, () => real.frame(f, dt)),
     resize: (w, h) => call('resize', undefined, () => real.resize(w, h)),
-    stats: () => call('stats', { calls: 0, triangles: 0 }, () => real.stats()),
+    stats: () => call('stats', { calls: 0, triangles: 0, drops: 0, stains: 0 }, () => real.stats()),
     dispose: () => {
       call('dispose', undefined, () => real.dispose());
       alive = false;

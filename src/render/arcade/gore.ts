@@ -1,17 +1,36 @@
 /**
  * Arcade Fight blood (docs/ARCADE_FIGHT.md): drops that fly and leave stains on the ring, wounds that build up on a
- * fighter, and splashes on the lens. Only in the ring, only for profiles that may fight, and off with one switch.
- * Fixed-size pools, nothing allocated while fighting, no picture files.
+ * fighter, and splashes on the lens. Only in the ring, only for profiles that may fight, and off with one switch. A
+ * second switch, extreme violence, makes blows land harder and, with blood on, far bloodier. Fixed-size pools, nothing allocated while fighting, no picture files.
  */
 import * as THREE from 'three';
 import { mulberry32 } from '../core/math';
 
-const DROPS = 520;
-const STAINS = 170;
+/** Pool sizes, normal and with extreme violence. */
+const DROPS = [520, 1300] as const;
+const STAINS = [170, 420] as const;
 const LENS = 26;
 /** Edges of the ring floor (arena.ts): drops past them fall to the grass and leave nothing. */
 const EDGE = { x: 4.45, back: -1.7, front: 1.4 };
 const REDS = ['#5e0308', '#6f050a', '#4a0206', '#7d070b'];
+
+export interface Impact {
+  /** Camera shake, and how far it jumps in (0..1). */
+  shake: number;
+  punch: number;
+  /** How hard the body is thrown about. */
+  jolt: number;
+  /** Blood: how much sprays, and drops that reach the lens. */
+  spray: number;
+  lens: number;
+}
+/** What one landed blow looks like. Picture only: the damage is the same either way. */
+export function impact(kind: 'light' | 'heavy' | 'super', combo: number, extreme: boolean): Impact {
+  const i: Impact =
+    kind === 'super' ? { shake: 0.15, punch: 1, jolt: 1, spray: 1, lens: 0 } : kind === 'heavy' ? { shake: 0.095, punch: 0.5, jolt: 0.7, spray: 0.7, lens: 0 } : { shake: 0.03, punch: 0, jolt: 0.25, spray: 0.34 + 0.06 * Math.min(5, combo), lens: 0 };
+  if (!extreme) return i;
+  return { shake: i.shake * 1.7, punch: Math.min(1, i.punch + 0.35), jolt: i.jolt * 1.7 + 0.15, spray: i.spray * 2.2, lens: kind === 'super' ? 12 : kind === 'heavy' ? 6 : 0 };
+}
 
 /** An uneven round blot, one mesh for every stain. `rough` 0..1: how far its edge strays from a circle. */
 function blot(seed: number, rough = 1): THREE.BufferGeometry {
@@ -38,7 +57,7 @@ export class Gore {
   readonly lens: THREE.InstancedMesh;
   private readonly drops: THREE.InstancedMesh;
   private readonly stains: THREE.InstancedMesh;
-  private readonly d = new Float32Array(DROPS * 8); // x y z vx vy vz size life
+  private readonly d = new Float32Array(DROPS[1] * 8); // x y z vx vy vz size life
   private readonly lensLife = new Float32Array(LENS);
   private readonly lensAt = new Float32Array(LENS * 3);
   private nextDrop = 0;
@@ -54,6 +73,9 @@ export class Gore {
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly ahead = new THREE.Vector3(0, 0, 1);
   private live = 0;
+  private extreme = false;
+  private maxDrops: number = DROPS[0];
+  private maxStains: number = STAINS[0];
 
   constructor(
     private readonly amount: number,
@@ -69,29 +91,44 @@ export class Gore {
       }
       return o;
     };
-    this.drops = make(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0 }), DROPS);
-    this.stains = make(blot(5), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), STAINS);
+    this.drops = make(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0 }), DROPS[1]);
+    this.stains = make(blot(5), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), STAINS[1]);
     this.stains.receiveShadow = true;
     this.stains.renderOrder = 1;
     this.lens = make(blot(9, 0.22), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.62, depthTest: false, depthWrite: false, fog: false }), LENS);
     this.lens.renderOrder = 10;
     this.group.add(this.drops, this.stains);
+    this.setExtreme(false);
+  }
+
+  /** Extreme violence: larger pools, bigger bursts. Turning it off takes away what the smaller pools cannot hold. */
+  setExtreme(on: boolean): void {
+    this.extreme = on;
+    this.maxDrops = this.drops.count = DROPS[on ? 1 : 0];
+    this.maxStains = this.stains.count = STAINS[on ? 1 : 0];
+    if (on) return;
+    this.d.fill(0, this.maxDrops * 8);
+    this.m.makeScale(0, 0, 0);
+    for (let i = this.maxDrops; i < DROPS[1]; i++) this.drops.setMatrixAt(i, this.m);
+    for (let i = this.maxStains; i < STAINS[1]; i++) this.stains.setMatrixAt(i, this.m);
+    this.nextDrop %= this.maxDrops;
+    this.nextStain %= this.maxStains;
   }
 
   private drop(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number): void {
     const o = this.nextDrop * 8;
-    this.nextDrop = (this.nextDrop + 1) % DROPS;
+    this.nextDrop = (this.nextDrop + 1) % this.maxDrops;
     this.d.set([x, y, z, vx, vy, vz, size, 1.6], o);
   }
 
-  /** A spray from a hit: `dir` = the way the blow went, `power` 0..1. */
+  /** A spray from a hit: `dir` = the way the blow went, `power` 0..1, past 1 with extreme violence. */
   spray(x: number, y: number, dir: number, power: number): void {
     const r = this.rnd;
     const n = Math.round((16 + 120 * power) * this.amount);
     for (let i = 0; i < n; i++) {
-      const v = (1.2 + r() * 4.6) * (0.55 + power * 0.75);
+      const v = (1.2 + r() * 4.6) * (0.55 + Math.min(1.2, power) * 0.75);
       const a = (r() - 0.32) * 1.7;
-      this.drop(x + (r() - 0.5) * 0.12, y + (r() - 0.5) * 0.16, (r() - 0.4) * 0.3, dir * Math.cos(a) * v + (r() - 0.5), Math.sin(a) * v + 1.1, (r() - 0.45) * 2.4, 0.006 + r() * r() * r() * (0.024 + power * 0.022));
+      this.drop(x + (r() - 0.5) * 0.12, y + (r() - 0.5) * 0.16, (r() - 0.4) * 0.3, dir * Math.cos(a) * v + (r() - 0.5), Math.sin(a) * v + 1.1, (r() - 0.45) * 2.4, 0.006 + r() * r() * r() * (0.024 + Math.min(1.5, power) * 0.022));
     }
     // a thicker jet in the middle of a heavy one
     if (power > 0.55) for (let i = 0; i < 16 * this.amount; i++) this.drop(x, y, 0.1, dir * (2.6 + i * 0.22), 2.4 + r() * 0.8, (r() - 0.5) * 0.5, 0.012 + r() * 0.018);
@@ -100,13 +137,19 @@ export class Gore {
   /** The burst of a finishing blow: up and all around. */
   burst(x: number, y: number): void {
     const r = this.rnd;
-    for (let i = 0; i < 260 * this.amount; i++) {
+    for (let i = 0; i < (this.extreme ? 620 : 260) * this.amount; i++) {
       const a = r() * Math.PI * 2;
       const v = 0.6 + r() * 3.4;
       this.drop(x, y, 0, Math.cos(a) * v, 2 + r() * 5, Math.sin(a) * v * 0.6, 0.008 + r() * r() * r() * 0.04);
     }
+    this.splash(22);
+  }
+
+  /** Drops on the lens. */
+  splash(n: number): void {
     if (!this.lensOn) return;
-    for (let i = 0; i < 22; i++) {
+    const r = this.rnd;
+    for (let i = 0; i < n; i++) {
       const k = this.nextLens;
       this.nextLens = (k + 1) % LENS;
       this.lensLife[k] = 1;
@@ -124,7 +167,7 @@ export class Gore {
 
   private stain(x: number, z: number, size: number, stretch: number, turn: number): void {
     const i = this.nextStain;
-    this.nextStain = (i + 1) % STAINS;
+    this.nextStain = (i + 1) % this.maxStains;
     this.q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, turn, 'XYZ'));
     this.stains.setMatrixAt(i, this.m.compose(this.p.set(x, 0.004 + (i % 24) * 0.0004, z), this.q, this.s.set(size * stretch, size, 1)));
     this.stains.instanceMatrix.needsUpdate = true;
@@ -137,7 +180,7 @@ export class Gore {
 
   update(dt: number, aspect: number): void {
     this.live = 0;
-    for (let i = 0; i < DROPS; i++) {
+    for (let i = 0; i < this.maxDrops; i++) {
       const o = i * 8;
       const d = this.d;
       if (d[o + 7] <= 0) continue;
@@ -181,7 +224,7 @@ export class Gore {
     this.lensLife.fill(0);
     this.nextStain = 0;
     this.m.makeScale(0, 0, 0);
-    for (let i = 0; i < STAINS; i++) this.stains.setMatrixAt(i, this.m);
+    for (let i = 0; i < STAINS[1]; i++) this.stains.setMatrixAt(i, this.m);
     this.stains.instanceMatrix.needsUpdate = true;
   }
 

@@ -412,12 +412,41 @@ async function powers() {
   }
   await shot(page, 'powers-fight');
   await page.keyboard.press('Escape');
-  const blood = page.locator('[role="dialog"] .ar-blood [role="switch"]');
-  check('blood: on until switched off', (await blood.getAttribute('aria-checked')) === 'true');
-  await blood.click();
-  await until(page, () => window.__afterlife.game.arcadeProgress.blood === false);
-  await page.keyboard.press('Escape');
-  await until(page, () => window.__arcade.match.state.phase === 'fight' && !document.querySelector('[role="dialog"]'));
+  const look = (k) => page.locator(`[role="dialog"] [data-look="${k}"] [role="switch"]`);
+  const isOn = async (k) => (await look(k).getAttribute('aria-checked')) === 'true';
+  check('violence: blood is on and extreme violence off until chosen', (await isOn('blood')) && !(await isOn('extreme')));
+  await page.setViewportSize({ width: 360, height: 640 });
+  const fits = await page.evaluate(() => { const d = document.querySelector('[role="dialog"]').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[role="dialog"] [data-look] *')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1; }); });
+  check('violence: both switches fit a small phone', fits);
+  await look('extreme').scrollIntoViewIfNeeded();
+  await shot(page, 'violence-switches');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  /** Set both choices, throw one heavy blow, and give the most drops of blood seen. */
+  const bleed = async (blood, extreme) => {
+    if (!(await page.locator('[role="dialog"]').count())) await page.keyboard.press('Escape');
+    await page.waitForSelector('[role="dialog"]');
+    for (const [k, on] of [['blood', blood], ['extreme', extreme]]) if ((await isOn(k)) !== on) await look(k).click();
+    await until(page, ([b, x]) => { const p = window.__afterlife.game.arcadeProgress; return p.blood === b && p.extreme === x; }, [blood, extreme]);
+    await page.keyboard.press('Escape');
+    await until(page, () => window.__arcade.match.state.phase === 'fight' && !document.querySelector('[role="dialog"]') && window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
+    await page.evaluate(() => {
+      const { match, stage } = window.__arcade;
+      const [a, b] = match.state.fighters;
+      a.x = b.x - 750;
+      b.health = 1000;
+      match.state.items.length = 0;
+      window.__most = 0;
+      const id = setInterval(() => { window.__most = Math.max(window.__most, stage.stats().drops); }, 10);
+      setTimeout(() => clearInterval(id), 60_000);
+    });
+    await page.keyboard.down('KeyL');
+    await until(page, () => window.__arcade.match.state.fighters[1].health < 1000);
+    await page.keyboard.up('KeyL');
+    await until(page, () => window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
+    return page.evaluate(() => window.__most);
+  };
+  const [plain, wild, dry] = [await bleed(true, false), await bleed(true, true), await bleed(false, true)];
+  check('violence: extreme shows far more blood, and none with Blood off', plain > 0 && wild > plain * 1.5 && dry === 0, `${plain} ${wild} ${dry}`);
   const before = await page.evaluate(() => window.__afterlife.game.arcadeProgress.xp);
   await page.evaluate(() => { const [a, b] = window.__arcade.match.state.fighters; a.wins = 1; b.health = 1; a.x = b.x - 750; });
   await page.keyboard.down('KeyJ');
@@ -430,7 +459,7 @@ async function powers() {
   await page.reload();
   await page.waitForSelector('[data-testid="menu-modes"]', { timeout: 120_000 });
   const kept = await page.evaluate(() => window.__afterlife.game.arcadeProgress);
-  check('levels: level, point, power and blood choice are kept on the device', JSON.stringify(kept) === JSON.stringify(now) && kept.power === 'voltage' && !kept.blood, JSON.stringify(kept));
+  check('levels: level, point, power and both violence choices are kept on the device', JSON.stringify(kept) === JSON.stringify(now) && kept.power === 'voltage' && !kept.blood && kept.extreme, JSON.stringify(kept));
   await ctx.close();
 }
 

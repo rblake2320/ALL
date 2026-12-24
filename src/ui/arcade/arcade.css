@@ -485,7 +485,7 @@ html.pad-nav .ui-portal :focus {
   outline-offset: 2px;
 }
 
-/* ── powers, levels and the blood switch ── */
+/* ── powers, levels, and the blood and extreme violence switches ── */
 .ar-powers,
 .ar-rank {
   margin-top: 1.25rem;
@@ -571,12 +571,26 @@ html.pad-nav .ui-portal :focus {
   transform-origin: left;
   background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi));
 }
-.ar-blood {
+.ar-switch {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   margin-top: 0.75rem;
+  text-align: left;
+}
+.ar-switch > span {
+  min-width: 0;
+}
+.ar-switch b,
+.ar-switch small {
+  display: block;
+}
+.ar-switch small {
+  color: var(--text-muted);
+}
+.ar-switch button {
+  flex: none;
 }
 .ar-corner__power {
   font-size: var(--fs-sm);

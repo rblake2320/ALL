@@ -78,7 +78,7 @@ a loss. There are 20 levels and each gives one point: **Might** (+2% damage), **
 fills 3% faster), at most 10 in one. Points can be taken back at any time. On Hard the computer has as many points as
 the player, on Normal half, on Easy none.
 
-Level, points, chosen power and the blood switch are stored on the device with the settings (profile key `arcade`),
+Level, points, chosen power and the two violence switches are stored on the device with the settings (profile key `arcade`),
 never in a home's save. Nothing is sent, and nothing here can be bought (fixed rule 5).
 
 ## Motion
@@ -88,13 +88,23 @@ the body gets there: every joint is a damped spring with its own weight. Hips st
 arrives on the frame the rules land it and carries on. A hit throws the head, trunk or legs its own way. Each power has
 its own stance, footwork and three casts. All of it is picture only; the rules never read it.
 
-## Blood
+## Blood and extreme violence
 
-On by default in the ring, and nowhere else in the game. Sprays, stains and pools on the floor, wounds that build up as
-health falls, and splashes on the lens at a knock-out. The **Blood** switch (fighter choice and pause) turns it all off
-and brings back comic stars and stuffing. No limbs come off, no bone or organs are shown.
+Two switches, in fighter choice and in the pause window. Each stands alone, works at once in a running fight, and
+changes the picture only: the same buttons give the same fight either way.
 
-This is an owner decision (D-091) and goes past the E10+ target of D-085. A switch does not lower a rating (D-077), so
+**Blood** is on by default, in the ring and nowhere else in the game. Sprays, stains and pools on the floor, wounds that build up as
+health falls, and splashes on the lens at a knock-out. Off removes all
+of it and brings back comic stars and stuffing.
+
+**Extreme violence** is off by default. Bodies are thrown about harder and the camera shakes and jumps more on every
+blow. With Blood on, sprays are about twice as heavy, a knock-out bursts with more than twice the drops, heavy blows
+reach the lens, pools are larger and wounds show sooner. With Blood off it shows no blood. Reduce motion still stops
+the shake, the camera jump and the lens splashes.
+
+Whatever is on, no limbs come off and no bone or organs are shown.
+
+These are owner decisions (D-091, D-092) and go past the E10+ target of D-085. A switch does not lower a rating (D-077), so
 the rating must be settled again before a release that contains it.
 
 ## The computer

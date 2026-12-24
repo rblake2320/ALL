@@ -28,9 +28,10 @@ export function noopArcadeStage(): ArcadeStage {
     setFighters: () => undefined,
     bodyStatus: () => 'ready',
     setBlood: () => undefined,
+    setExtreme: () => undefined,
     frame: () => undefined,
     resize: () => undefined,
-    stats: () => ({ calls: 0, triangles: 0 }),
+    stats: () => ({ calls: 0, triangles: 0, drops: 0, stains: 0 }),
     dispose: () => undefined,
   };
 }

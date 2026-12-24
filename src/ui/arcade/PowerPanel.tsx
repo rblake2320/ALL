@@ -7,13 +7,21 @@ import { Button } from '../common/Button';
 import { Toggle } from '../common/Toggle';
 import { cx } from '../common/cx';
 
-export function BloodSwitch() {
+/** Two choices of their own: neither turns the other on or off, and neither changes who wins. */
+export function ViolenceSwitches() {
   const game = useGame();
   return (
-    <div class="ar-blood">
-      <span id="ar-blood-label">{t('arcade.blood')}</span>
-      <Toggle checked={game.arcadeProgress.blood} onChange={(on) => game.updateArcade((p) => ({ ...p, blood: on }))} labelledBy="ar-blood-label" />
-    </div>
+    <>
+      {(['blood', 'extreme'] as const).map((k) => (
+        <div class="ar-switch" key={k} data-look={k}>
+          <span>
+            <b id={`ar-${k}-label`}>{t(`arcade.${k}`)}</b>
+            <small id={`ar-${k}-text`}>{t(`arcade.${k}.text`)}</small>
+          </span>
+          <Toggle checked={game.arcadeProgress[k]} onChange={(on) => game.updateArcade((p) => ({ ...p, [k]: on }))} labelledBy={`ar-${k}-label`} describedBy={`ar-${k}-text`} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -76,7 +84,7 @@ export function PowerPanel({ power }: { power: FightPower }) {
           </Button>
         ) : null}
         <p class="ar-help__tip">{t('arcade.rankNote')}</p>
-        <BloodSwitch />
+        <ViolenceSwitches />
       </section>
     </>
   );

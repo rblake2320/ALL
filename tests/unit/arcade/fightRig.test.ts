@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createFight, step } from '../../../src/arcade/engine';
 import { BTN, BTN_MASK } from '../../../src/arcade/moves';
 import { sizeFor } from '../../../src/render/arcade/arcadeStage';
+import { Gore, woundGeometry, woundMaterial, Wounds } from '../../../src/render/arcade/gore';
 import { FightRig, reach } from '../../../src/render/arcade/fightRig';
 import { fighterPose, mirrorPose, mix, POSE_SIZE, STANCE } from '../../../src/render/arcade/poses';
 
@@ -155,5 +156,75 @@ describe('fight poses on every shipped body', () => {
     const out = new Float32Array(POSE_SIZE);
     mix(STANCE, p, 1, out);
     expect(Array.from(out)).toEqual(Array.from(p));
+  });
+});
+
+describe('blood', () => {
+  it('marks every shipped body more the more it is hurt, on its skin, and leaves nothing behind', () => {
+    const [g, m] = [woundGeometry(), woundMaterial()];
+    for (const f of FILES) {
+      const o = bodies.get(f)!;
+      const r = FightRig.on(o)!;
+      const nodes = (): number => { let n = 0; o.traverse(() => n++); return n; };
+      const before = nodes();
+      const shown = (): number => { let n = 0; o.traverse((x) => { if ((x as THREE.Mesh).geometry === g && x.visible) n++; }); return n; };
+      const w = new Wounds(o, (n) => r.joint(n), r.armLength, g, m);
+      w.set(1);
+      expect(w.count, f).toBe(0);
+      w.set(0.5);
+      const half = w.count;
+      w.set(0.05);
+      expect(half, f).toBeGreaterThan(0);
+      expect(w.count, f).toBeGreaterThan(half);
+      expect(shown(), f).toBe(w.count);
+      w.remove();
+      expect(nodes(), f).toBe(before);
+    }
+  });
+
+  it('drops and stains stay inside their fixed pools, land only on the ring, and a new match starts clean', () => {
+    const gore = new Gore(1, true);
+    for (let i = 0; i < 300; i++) {
+      if (i % 25 === 0) gore.spray(i % 75 === 0 ? 0 : i % 2 ? 4.3 : -4.3, 1.2, i % 2 ? 1 : -1, 1); // hits: some over the edge, some in the middle
+      if (i % 60 === 0) gore.burst(0, 1);
+      if (i % 50 === 0) gore.pool(9, 0.6);
+      gore.update(1 / 60, 1.7);
+      const { drops, stains } = gore.count();
+      expect(drops).toBeLessThanOrEqual(520);
+      expect(stains).toBeLessThan(170);
+    }
+    const stains = gore.group.children[1] as THREE.InstancedMesh;
+    const at = new THREE.Matrix4();
+    let seen = 0;
+    for (let i = 0; i < stains.count; i++) {
+      stains.getMatrixAt(i, at);
+      if (at.getMaxScaleOnAxis() < 1e-6) continue;
+      seen++;
+      expect(Math.abs(at.elements[12])).toBeLessThan(4.46);
+      expect(Number.isFinite(at.elements[14])).toBe(true);
+    }
+    expect(seen).toBeGreaterThan(50);
+    gore.clear();
+    gore.update(1 / 60, 1.7);
+    expect(gore.count()).toEqual({ drops: 0, stains: 0 });
+    gore.dispose();
+  });
+
+  it('no lens splash under Reduce motion', () => {
+    const splashes = (lens: boolean): number => {
+      const gore = new Gore(1, lens);
+      gore.burst(0, 1);
+      gore.update(1 / 60, 1.7);
+      const at = new THREE.Matrix4();
+      let n = 0;
+      for (let i = 0; i < gore.lens.count; i++) {
+        gore.lens.getMatrixAt(i, at);
+        if (Math.hypot(at.elements[0], at.elements[1]) > 1e-6) n++; // width on the glass; depth is always 1
+      }
+      gore.dispose();
+      return n;
+    };
+    expect(splashes(true)).toBe(22);
+    expect(splashes(false)).toBe(0);
   });
 });

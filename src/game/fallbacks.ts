@@ -27,6 +27,7 @@ export function noopArcadeStage(): ArcadeStage {
   return {
     setFighters: () => undefined,
     bodyStatus: () => 'ready',
+    setBlood: () => undefined,
     frame: () => undefined,
     resize: () => undefined,
     stats: () => ({ calls: 0, triangles: 0 }),

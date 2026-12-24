@@ -254,6 +254,8 @@ export interface ArcadeFrame {
 
 /** The Arcade Fight picture on its own canvas. Every method is safe to call at any time, also after dispose(). */
 export interface ArcadeStage {
+  /** Blood in the ring on or off (off until set). */
+  setBlood(on: boolean): void;
   setFighters(a: ZombieAppearance, b: ZombieAppearance): void;
   /** Whether the fighter shows the body it asked for (same meanings as PreviewStage.bodyStatus). */
   bodyStatus(side: 0 | 1): PreviewBodyStatus;

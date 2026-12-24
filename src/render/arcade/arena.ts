@@ -178,7 +178,8 @@ export function createArena(models: ModelLibrary | null, detail: boolean): Arena
   put('env_house_a', -14, -22, 0.25, 1.1);
   put('env_house_c', 13, -23, -0.3, 1.1);
 
-  const seats = [-3.6, -2.1, -0.7, 0.8, 2.2, 3.7].map((x, i) => ({ x, z: BACK - 1.15 - (i % 2) * 0.55 }));
+  // the first ones fill the front row, so a smaller crowd still looks like one
+  const seats = [-3.6, 0.8, -2.1, 3.7, -0.7, 2.2, -4.7, 4.8, -2.9, 1.5, 0, 3].map((x, i) => ({ x, z: BACK - (i < 6 ? 1.15 + (i % 2) * 0.45 : 2.2 + (i % 2) * 0.4) }));
   const flicker = new THREE.Color();
   return {
     group,

@@ -4,9 +4,22 @@
  * never reads or writes that world.
  */
 import { arcadeAllowedFor } from '../arcade/access';
+import { cleanProgress, type ArcadeProgress } from '../arcade/progress';
 import type { ArcadeStage } from '../render/contracts';
 import type { Core } from './core';
 import { noopArcadeStage } from './fallbacks';
+
+export const ARCADE_PROFILE_KEY = 'arcade';
+
+/** Change what was earned or chosen in the arcade, and store it. Refused for a profile that may not fight. */
+export function updateArcade(c: Core, change: (p: ArcadeProgress) => ArcadeProgress): void {
+  if (!arcadeAllowed(c)) return;
+  const next = cleanProgress(change(c.arcade));
+  if (JSON.stringify(next) === JSON.stringify(c.arcade)) return;
+  c.arcade = next;
+  void c.profileWriter.write(ARCADE_PROFILE_KEY, next);
+  c.notifier.notifyNow();
+}
 
 export { isAwayScreen, isWorldScreen } from './screens';
 
@@ -56,6 +69,7 @@ export function createArcadeStage(c: Core, canvas: HTMLCanvasElement): ArcadeSta
   const wrapped: ArcadeStage = {
     setFighters: (a, b) => call('setFighters', undefined, () => real.setFighters(a, b)),
     bodyStatus: (side) => call('bodyStatus', 'ready', () => real.bodyStatus(side)),
+    setBlood: (on) => call('setBlood', undefined, () => real.setBlood(on)),
     frame: (f, dt) => call('frame', undefined, () => real.frame(f, dt)),
     resize: (w, h) => call('resize', undefined, () => real.resize(w, h)),
     stats: () => call('stats', { calls: 0, triangles: 0 }, () => real.stats()),

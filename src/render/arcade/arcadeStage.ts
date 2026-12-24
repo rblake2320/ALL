@@ -4,18 +4,31 @@
  * once per displayed frame.
  */
 import * as THREE from 'three';
+import { RULES } from '../../arcade/moves';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { ArcadeFrame, ArcadeStage, CharacterFactory, ModelLibrary, PreviewBodyStatus, ZombieRig } from '../contracts';
 import type { ZombieAppearance } from '../../shared/appearance';
 import { defaultAppearance, intactLimbs } from '../../shared/appearance';
 import type { ThrottledWarn } from '../core/diagnostics';
 import type { QualitySettings } from '../core/quality';
+import { isPowerSlot, moveOf } from '../../arcade/powers';
 import { createArena, RING_HEIGHT } from './arena';
 import { ArcadeEffects } from './effects';
 import { FightRig } from './fightRig';
-import { fighterPose, hurtKind, mirrorPose, POSE_SIZE, STANCE, type HurtKind, type Pose } from './poses';
+import { Gore, woundGeometry, woundMaterial, Wounds } from './gore';
+import { ArcadeShow, itemGlow, powerGlow } from './show';
+import { Joints } from './motion';
+import { fighterPose, hurtKind, mirrorPose, POSE_SIZE, STANCE, strikeOf, type HurtKind, type Pose } from './poses';
+import { Trail } from './trails';
 
+const ORIGIN = { x: 0, y: 0 };
+const TIP = new THREE.Vector3();
 const FOV = 32;
+const EXPOSURE = 1.1;
 /** Fighters stand turned this far towards the viewer, so faces are seen (radians). */
 const OPEN = 0.34;
 
@@ -31,7 +44,8 @@ interface Actor {
   spot: THREE.Group;
   rig: ZombieRig;
   fight: FightRig | null;
-  drawn: Pose;
+  joints: Joints;
+  trail: Trail;
   target: Pose;
   /** 1 = fight pose, 0 = the clip underneath (entrance and victory). */
   weight: number;
@@ -40,6 +54,8 @@ interface Actor {
   face: string;
   hurt: HurtKind;
   flash: number;
+  wounds: Wounds | null;
+  drip: number;
 }
 
 export function createArcadeStage(
@@ -52,7 +68,8 @@ export function createArcadeStage(
     renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.level !== 'low', powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = EXPOSURE;
+    renderer.info.autoReset = false;
     renderer.shadowMap.enabled = quality.shadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setPixelRatio(Math.min(2, Math.max(0.5, Number.isFinite(deps.pixelRatio) ? deps.pixelRatio : 1)));
@@ -66,19 +83,23 @@ export function createArcadeStage(
   const detail = quality.level === 'high' || quality.level === 'ultra';
 
   // ── light: warm lanterns in front, green rim, violet night ──
-  const key = new THREE.DirectionalLight('#ffd9ad', 2.7);
+  const key = new THREE.DirectionalLight('#ffd2a0', 3.1);
   key.position.set(-3.2, 6.2, 5.2);
   key.castShadow = quality.shadows;
   key.shadow.mapSize.set(quality.shadowMapSize || 1024, quality.shadowMapSize || 1024);
   Object.assign(key.shadow.camera, { left: -5.4, right: 5.4, top: 4, bottom: -2.5, near: 1, far: 16 });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.025;
-  const rim = new THREE.DirectionalLight('#9fe870', 1.7);
+  const rim = new THREE.DirectionalLight('#9fe870', 2.9);
   rim.position.set(4, 3.4, -5);
-  const back = new THREE.DirectionalLight('#a58cf0', 1.8);
+  const back = new THREE.DirectionalLight('#a07cff', 3.1);
   back.position.set(-4, 4, -5);
-  const fill = new THREE.HemisphereLight('#cfc2ec', '#3a2a35', 1.15);
-  scene.add(key, rim, back, fill);
+  const fill = new THREE.HemisphereLight('#b9a8e6', '#2a1c2a', 0.72);
+  /** Follows whatever power is loose in the ring and lights both fighters in its colour. */
+  const powerLight = new THREE.PointLight('#ffffff', 0, 6, 1.6);
+  scene.add(key, rim, back, fill, powerLight);
+  /** 0..1: how far the ring has gone dark for a super. */
+  let dark = 0;
   let env: THREE.WebGLRenderTarget | null = null;
   if (renderer && quality.environment) {
     try {
@@ -98,6 +119,29 @@ export function createArcadeStage(
   scene.add(arena.group);
   const fx = new ArcadeEffects(quality.level === 'low' ? 0.5 : 1);
   scene.add(fx.group);
+  const show = new ArcadeShow(quality.level === 'low' ? 0.45 : quality.level === 'medium' ? 0.75 : 1, reduceMotion, detail ? 0.62 : 1);
+  scene.add(show.group);
+  const gore = new Gore(quality.level === 'low' ? 0.45 : 1, !reduceMotion);
+  scene.add(gore.group);
+  camera.add(gore.lens);
+  scene.add(camera);
+  const woundG = woundGeometry();
+  const woundM = woundMaterial();
+  let bloody = false;
+  /** Glow around bright things, on the higher levels only. */
+  let composer: EffectComposer | null = null;
+  let bloom: UnrealBloomPass | null = null;
+  if (renderer && detail) {
+    try {
+      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 }));
+      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass((bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 0.92)));
+      composer.addPass(new OutputPass());
+    } catch (e) {
+      warn.warn('arcade-bloom', 'arcade glow unavailable', e);
+      composer = null;
+    }
+  }
 
   const crowd: { rig: ZombieRig; jump: number }[] = [];
   let actors: [Actor, Actor] | null = null;
@@ -105,6 +149,8 @@ export function createArcadeStage(
   let disposed = false;
   let time = 0;
   let shake = 0;
+  /** 1 = just now: the camera jumps in and eases back. */
+  let punch = 0;
   let width = 1;
   let height = 1;
   const cam = { x: 0, y: 1.25, z: 7, look: 1, ready: false };
@@ -121,12 +167,17 @@ export function createArcadeStage(
     const spot = new THREE.Group();
     spot.add(rig.root);
     scene.add(spot);
-    return { spot, rig, fight: null, drawn: STANCE.slice(), target: new Float32Array(POSE_SIZE), weight: 0, yaw: side === 0 ? Math.PI / 2 - OPEN : OPEN - Math.PI / 2, anim: 'idle', face: 'neutral', hurt: 'head', flash: 0 };
+    const trail = new Trail(reduceMotion ? 0.25 : 0.55);
+    scene.add(trail.mesh);
+    return { spot, rig, fight: null, joints: new Joints(STANCE, reduceMotion), trail, target: new Float32Array(POSE_SIZE), weight: 0, yaw: side === 0 ? Math.PI / 2 - OPEN : OPEN - Math.PI / 2, anim: 'idle', face: 'neutral', hurt: 'head', flash: 0, wounds: null, drip: 0 };
   };
 
   const drop = (): void => {
     for (const a of actors ?? []) {
       try {
+        a.trail.mesh.removeFromParent();
+        a.trail.dispose();
+        a.wounds?.remove();
         a.fight?.restore();
         a.rig.root.removeFromParent();
         a.spot.removeFromParent();
@@ -148,9 +199,10 @@ export function createArcadeStage(
           { topColor: '#a8433f', hairColor: '#2d2233', height: 0.3 }, { topColor: '#3f7f8c', hairColor: '#7a4a2b', height: 0.7 }, { topColor: '#c98f3a', hairColor: '#443a5a', height: 0.5 },
           { topColor: '#6b8f4a', hairColor: '#8a3d2a', height: 0.8 }, { topColor: '#7a5aa8', hairColor: '#d9c48f', height: 0.4 }, { topColor: '#4a5a8f', hairColor: '#2b2b2b', height: 0.6 },
         ];
-        arena.seats.slice(0, detail ? 6 : 3).forEach((s, i) => {
-          const rig = characters.create({ ...defaultAppearance(), ...looks[i], skinTone: i % 4 }, intactLimbs());
+        arena.seats.slice(0, detail ? arena.seats.length : 4).forEach((s, i) => {
+          const rig = characters.create({ ...defaultAppearance(), ...looks[i % looks.length], skinTone: i % 4 }, intactLimbs());
           rig.setLite?.(true);
+          rig.root.traverse((o) => (o.castShadow = false)); // behind the ropes: nobody sees it, and it doubles the work
           rig.root.position.set(s.x, -RING_HEIGHT, s.z);
           rig.root.rotation.y = -s.x * 0.12;
           rig.setAnim(i % 3 === 0 ? 'cheer' : i % 3 === 1 ? 'idle' : 'wave');
@@ -189,6 +241,8 @@ export function createArcadeStage(
       a.spot.updateWorldMatrix(true, true);
       a.fight = FightRig.on(a.rig.root);
       a.spot.scale.setScalar(a.fight ? sizeFor(a.fight.stature) : 1);
+      a.wounds?.remove();
+      a.wounds = null;
     }
     return a.fight;
   };
@@ -217,14 +271,34 @@ export function createArcadeStage(
     if (!layer) return;
     const { blend } = fighterPose(me, { time, hurt: a.hurt, life: reduceMotion ? 0.3 : 1 }, a.target);
     if (me.facing === -1) mirrorPose(a.target);
-    const k = 1 - Math.exp(-dt * blend);
-    for (let j = 0; j < POSE_SIZE; j++) a.drawn[j] += (a.target[j] - a.drawn[j]) * k;
+    a.joints.update(a.target, blend, dt);
     a.weight += ((winning || entering ? 0 : 1) - a.weight) * (1 - Math.exp(-dt * 9));
     if (a.weight > 0.995) a.weight = 1;
-    layer.apply(a.drawn, a.weight);
-    if (me.act === 'attack' && me.move === 'power' && me.t < 20) {
+    layer.apply(a.joints.at, a.weight);
+    // the arc of the blow, from the last of the wind-up until it is spent
+    let tip: THREE.Object3D | null = null;
+    if (me.act === 'attack' && me.move !== null) {
+      const m = moveOf(me.power, me.move);
+      const limb = strikeOf(me, me.move).limb;
+      if (limb !== 'none' && me.t >= m.startup - 4 && me.t <= m.startup + m.active + 4) {
+        const left = (limb === 'handL') === (me.facing === 1);
+        tip = layer.joint(`${limb === 'footR' ? 'foot' : 'hand'}_${left ? 'L' : 'R'}`);
+      }
+    }
+    a.trail.update(tip ? tip.getWorldPosition(TIP) : null, me.move !== null && isPowerSlot(me.move) ? powerGlow(me.power) : '#ffd9a0', me.move === 'jab' ? 0.06 : 0.11, dt);
+    if (bloody) {
+      a.wounds ??= new Wounds(a.rig.root, (n) => layer.joint(n), layer.armLength, woundG, woundM);
+      const share = me.health / me.maxHealth;
+      a.wounds.set(share);
+      a.drip -= dt;
+      if (share < 0.45 && share > 0 && a.drip <= 0) {
+        a.drip = 0.12 + share * 0.8;
+        gore.drip(x, y + 0.8);
+      }
+    }
+    if (me.act === 'attack' && me.move !== null && isPowerSlot(me.move) && me.t < 20) {
       a.rig.setHighlight('selected');
-      fx.charge(x, y + 0.9);
+      fx.charge(x, y + 0.9, powerGlow(me.power));
     } else {
       a.flash = Math.max(0, a.flash - dt);
       a.rig.setHighlight(a.flash > 0 ? 'hover' : 'none');
@@ -239,32 +313,65 @@ export function createArcadeStage(
           if (foe) {
             foe.hurt = hurtKind(e.move);
             foe.flash = 0.1;
+            foe.joints.jolt(foe.hurt, f.state.fighters[e.side === 0 ? 1 : 0].facing, e.move === 'super' ? 1 : e.heavy ? 0.7 : 0.25);
           }
-          fx.hit(e.x / 1000, e.y / 1000, f.state.fighters[e.side].facing, e.heavy);
-          shake = Math.max(shake, e.heavy ? 0.085 : 0.03);
+          const dir = f.state.fighters[e.side].x <= f.state.fighters[e.side === 0 ? 1 : 0].x ? 1 : -1;
+          fx.hit(e.x / 1000, e.y / 1000, dir, e.heavy, bloody);
+          if (isPowerSlot(e.move)) fx.burst(e.x / 1000, e.y / 1000, powerGlow(f.state.fighters[e.side].power), e.move === 'super');
+          if (bloody) gore.spray(e.x / 1000, e.y / 1000, dir, e.move === 'super' ? 1 : e.heavy ? 0.7 : 0.34 + 0.06 * Math.min(5, e.combo));
+          shake = Math.max(shake, e.move === 'super' ? 0.15 : e.heavy ? 0.095 : 0.03);
+          if (e.heavy) punch = Math.max(punch, e.move === 'super' ? 1 : 0.5);
           break;
         }
+        case 'power':
+          if (e.move === 'super') {
+            punch = 1;
+            shake = Math.max(shake, 0.08);
+          }
+          break;
+        case 'clash':
+          fx.guard(e.x / 1000, e.y / 1000);
+          fx.hit(e.x / 1000, e.y / 1000, 0, false);
+          break;
+        case 'pickup':
+          fx.burst(e.x / 1000, 0.8, itemGlow(e.kind), false);
+          break;
         case 'throw':
           fx.dust(e.x / 1000, false);
           break;
         case 'block':
+          actors?.[e.side === 0 ? 1 : 0].joints.shove(0.4);
           fx.guard(e.x / 1000, e.y / 1000);
           break;
         case 'throwBreak':
           fx.guard(e.x / 1000, e.y / 1000);
           break;
         case 'fall':
+          actors?.[e.side].joints.thud();
           fx.dust(e.x / 1000, true);
+          if (bloody && f.state.fighters[e.side].health < f.state.fighters[e.side].maxHealth * 0.6) gore.pool(e.x / 1000, f.state.fighters[e.side].health <= 0 ? 0.62 : 0.28);
           shake = Math.max(shake, 0.06);
           break;
         case 'land':
+          actors?.[e.side].joints.land(1);
+          fx.dust(e.x / 1000, false);
+          break;
         case 'jump':
           fx.dust(e.x / 1000, false);
           break;
         case 'roundEnd':
           for (const c of crowd) c.rig.setAnim('cheer');
+          show.celebrate(4);
+          if (e.ending === 'ko') {
+            show.fire(2.2);
+            f.state.fighters.forEach((d) => {
+              if (bloody && d.health <= 0) gore.burst(d.x / 1000, d.y / 1000 + 1);
+            });
+          }
           break;
         case 'roundStart':
+          show.fire(1.2);
+          if (e.round === 1) gore.clear();
           crowd.forEach((c, i) => c.rig.setAnim(i % 3 === 0 ? 'cheer' : i % 3 === 1 ? 'idle' : 'wave'));
           break;
         default:
@@ -281,7 +388,9 @@ export function createArcadeStage(
     const tan = Math.tan((FOV * Math.PI) / 360);
     // wide enough for both fighters and a step of room, tall enough for the tallest body under the health bars
     const need = Math.abs(ax - bx) + 2.5;
-    const high = Math.max(2.75, Math.max(a.y, b.y) / 1000 + 2.45);
+    // where a jump is going, not where it is: the picture is there before the head is
+    const peak = (q: typeof a): number => (q.y + (q.vy > 0 ? (q.vy * q.vy) / (2 * RULES.gravity) : 0)) / 1000;
+    const high = Math.max(2.75, Math.max(peak(a), peak(b)) + 2.45);
     let dist = Math.max(need / (2 * tan * aspect), high / (2 * tan));
     let x = (ax + bx) / 2;
     const ko = f.state.phase === 'roundEnd' && f.state.ending === 'ko' && f.state.phaseT < 90;
@@ -292,17 +401,39 @@ export function createArcadeStage(
     }
     const room = Math.max(0, 4.9 - dist * tan * aspect);
     x = Math.min(room, Math.max(-room, x));
+    punch = Math.max(0, punch - dt * 2.6);
+    if (!reduceMotion) dist *= 1 - 0.09 * punch * punch;
     const k = cam.ready ? 1 - Math.exp(-dt * 7) : 1;
     cam.ready = true;
     cam.x += (x - cam.x) * k;
-    cam.z += (dist - cam.z) * k;
+    const rise = high > 2.75 && cam.ready ? Math.max(k, 1 - Math.exp(-dt * 16)) : k;
+    cam.z += (dist - cam.z) * (dist > cam.z ? rise : k);
     const look = 1.02 + Math.max(0, high - 2.75) * 0.4;
-    cam.look += (look - cam.look) * k;
+    cam.look += (look - cam.look) * (look > cam.look ? rise : k);
     shake = reduceMotion ? 0 : Math.max(0, shake - dt * 0.32);
     const sx = Math.sin(time * 71) * shake;
     const sy = Math.sin(time * 89 + 1) * shake;
     camera.position.set(cam.x + sx, cam.look + 0.42 + sy, cam.z);
     camera.lookAt(cam.x + sx * 0.6, cam.look + sy, 0);
+  };
+
+  /** Eased both ways, so a power never makes the picture flash. */
+  const light = (f: ArcadeFrame, dt: number): void => {
+    const s = f.state;
+    const casting = s.fighters.find((x) => x.act === 'attack' && x.move !== null && isPowerSlot(x.move));
+    const shot = s.shots.find((x) => !x.spent);
+    const owner = shot ? shot.power : casting?.power;
+    let want = 0;
+    if (owner) {
+      powerLight.color.set(powerGlow(owner));
+      powerLight.position.set((shot ? shot.x : (casting as { x: number }).x) / 1000, 1.3, 1.5);
+      want = (shot ? shot.move : casting?.move) === 'super' ? 8 : 3.5;
+    }
+    const k = 1 - Math.exp(-dt * 9);
+    powerLight.intensity += (want - powerLight.intensity) * k;
+    const superNow = casting?.move === 'super' || shot?.move === 'super';
+    dark += ((superNow && !reduceMotion ? 1 : 0) - dark) * (1 - Math.exp(-dt * 6));
+    if (renderer) renderer.toneMappingExposure = EXPOSURE * (1 - 0.42 * dark);
   };
 
   return {
@@ -314,6 +445,17 @@ export function createArcadeStage(
         .then(build);
     },
     bodyStatus: statusOf,
+    setBlood(on) {
+      bloody = on === true;
+      gore.group.visible = bloody;
+      gore.lens.visible = bloody;
+      if (bloody) return;
+      gore.clear();
+      for (const a of actors ?? []) {
+        a.wounds?.remove();
+        a.wounds = null;
+      }
+    },
     frame(f, dtIn) {
       if (disposed) return;
       const dt = Number.isFinite(dtIn) && dtIn > 0 ? Math.min(0.1, dtIn) : 0;
@@ -327,8 +469,15 @@ export function createArcadeStage(
         for (const c of crowd) c.rig.update(dt);
         arena.update(reduceMotion ? 0 : time);
         fx.update(dt);
+        show.update(f.state, [actors ? actors[0].spot.position : ORIGIN, actors ? actors[1].spot.position : ORIGIN], f.alpha, dt, time);
+        light(f, dt);
+        gore.update(dt, camera.aspect);
         aim(f, dt);
-        if (renderer && !renderer.getContext().isContextLost()) renderer.render(scene, camera);
+        if (renderer && !renderer.getContext().isContextLost()) {
+          renderer.info.reset(); // the glow pass draws several times: count the whole frame
+          if (composer) composer.render(dt);
+          else renderer.render(scene, camera);
+        }
       } catch (e) {
         warn.warn('arcade-frame', 'arcade frame failed', e);
       }
@@ -338,6 +487,8 @@ export function createArcadeStage(
       width = Math.floor(w);
       height = Math.floor(h);
       renderer?.setSize(width, height, false);
+      composer?.setPixelRatio(renderer?.getPixelRatio() ?? 1);
+      composer?.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       cam.ready = false;
@@ -352,6 +503,12 @@ export function createArcadeStage(
         c.rig.dispose();
       }
       fx.dispose();
+      show.dispose();
+      gore.dispose();
+      woundG.dispose();
+      woundM.dispose();
+      bloom?.dispose();
+      composer?.dispose();
       arena.dispose();
       env?.dispose();
       scene.environment = null;

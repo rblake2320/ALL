@@ -145,6 +145,7 @@ describe('the fight picture', () => {
     const real: ArcadeStage = {
       setFighters: () => { throw new Error('boom'); },
       bodyStatus: () => { throw new Error('boom'); },
+      setBlood: () => { throw new Error('boom'); },
       frame: () => { throw new Error('boom'); },
       resize: () => undefined,
       stats: () => ({ calls: 7, triangles: 8 }),

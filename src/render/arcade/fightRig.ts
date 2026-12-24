@@ -121,6 +121,7 @@ export class FightRig {
     const pelvisY = this.pelvisRest.y * p[P.hipY];
     hip.set(this.pelvisRest.x + p[P.hipX] * L, pelvisY, this.pelvisRest.z + p[P.hipZ] * L);
     turn.setFromAxisAngle(dirA.set(1, 0, 0), p[P.tumble] * DEG);
+    turn.premultiply(tmp.setFromAxisAngle(dirA.set(0, 1, 0), p[P.spin] * DEG));
     from.copy(hip).applyQuaternion(turn);
     to.copy(hip).sub(from);
     to.y += p[P.lift] * L;
@@ -128,14 +129,14 @@ export class FightRig {
     root.quaternion.slerp(turn, w);
 
     // trunk: the lean and twist build up from hips to chest
-    const part = (name: string, k: number): THREE.Quaternion => {
+    const part = (name: string, k: number, hips: number): THREE.Quaternion => {
       const q = this.world.get(name)!;
-      this.e.set(p[P.pitch] * k * DEG, p[P.yaw] * k * DEG, p[P.roll] * k * DEG, 'YXZ');
+      this.e.set(p[P.pitch] * k * DEG, (p[P.yaw] * k + p[P.hipYaw] * hips) * DEG, (p[P.roll] * k + p[P.hipRoll] * hips) * DEG, 'YXZ');
       return q.setFromEuler(this.e);
     };
-    const qPelvis = part('pelvis', 0.4);
-    const qSpine = part('spine', 0.7);
-    const qChest = part('chest', 1);
+    const qPelvis = part('pelvis', 0.4, 1);
+    const qSpine = part('spine', 0.7, 0.4);
+    const qChest = part('chest', 1, 0);
     this.bone('pelvis').position.lerp(hip, w);
     this.set('pelvis', qPelvis, null, w);
     this.set('spine', qSpine, qPelvis, w);
@@ -159,7 +160,8 @@ export class FightRig {
       from.add(tmpV.copy(this.bone(`upperarm_${s}`).position).applyQuaternion(tmp));
       const h = s === 'L' ? P.handL : P.handR;
       to.set(p[h], p[h + 1], p[h + 2]).multiplyScalar(this.armLength).add(from);
-      pole.set(side * 0.55, -1, -0.35);
+      const lift = p[s === 'L' ? P.elbowL : P.elbowR] * DEG;
+      pole.set(side * (0.55 + Math.sin(lift)), -Math.cos(lift), -0.35);
       this.limb(`upperarm_${s}`, `forearm_${s}`, `hand_${s}`, `shoulder_${s}`, qSh, from, to, pole, mid, end, dirA, dirB, w);
       // ── leg ──
       from.copy(hip).add(tmpV.copy(this.bone(`thigh_${s}`).position).applyQuaternion(qPelvis));

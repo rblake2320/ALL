@@ -74,8 +74,8 @@ export function padStyle(id: unknown): PadStyle {
   return typeof id === 'string' && /054c|sony|playstation|dualshock|dualsense/i.test(id) ? 'playstation' : 'xbox';
 }
 export const PAD_LABELS: Readonly<Record<PadStyle, Readonly<Record<string, string>>>> = {
-  xbox: { move: '←  →', jump: '↑', duck: '↓', block: 'LB / RB', punch: 'X', kick: 'A', heavy: 'Y', grab: 'B', power: 'RT', pause: 'Menu' },
-  playstation: { move: '←  →', jump: '↑', duck: '↓', block: 'L1 / R1', punch: '□', kick: '✕', heavy: '△', grab: '○', power: 'R2', pause: 'Options' },
+  xbox: { move: '←  →', jump: '↑', duck: '↓', block: 'LB / RB', punch: 'X', kick: 'A', heavy: 'Y', grab: 'B', power: 'RT', power2: '↓ + RT', pause: 'Menu' },
+  playstation: { move: '←  →', jump: '↑', duck: '↓', block: 'L1 / R1', punch: '□', kick: '✕', heavy: '△', grab: '○', power: 'R2', power2: '↓ + R2', pause: 'Options' },
 };
 
 interface Box {

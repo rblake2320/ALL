@@ -17,6 +17,9 @@ import { Portrait } from '../common/Portrait';
 import { Spinner } from '../common/Spinner';
 import { Truncate } from '../common/Truncate';
 import { cx } from '../common/cx';
+import { award, levelOf, xpGain } from '../../arcade/progress';
+import type { ItemKind } from '../../arcade/powers';
+import { BloodSwitch } from './PowerPanel';
 import { ControlsHelp, type Card } from './ArcadeScreen';
 import { ARCADE_KEYS, HeldButtons } from './controls';
 import { allPadsMask, connectedPads, PadGate, PAD_LABELS, padStyle, type PadStyle } from './gamepad';
@@ -55,7 +58,13 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
   const canvas = useRef<HTMLCanvasElement>(null);
   const held = useRef(new HeldButtons());
   const gate = useRef(new PadGate());
-  const [match] = useState(() => new ArcadeMatch(card.level, card.seed, !(game.settings.reduceMotion || osReducedMotion())));
+  const [match] = useState(() => new ArcadeMatch(card.level, card.seed, !(game.settings.reduceMotion || osReducedMotion()), { powers: [card.me.power, card.foe.power], stats: card.stats, drops: true }));
+  const blood = game.arcadeProgress.blood;
+  const bloodRef = useRef(blood);
+  bloodRef.current = blood;
+  /** What this match earned, once it is over. */
+  const [prize, setPrize] = useState<{ xp: number; level: number | null } | null>(null);
+  const [found, setFound] = useState<{ kind: ItemKind; at: number } | null>(null);
   const [hud, setHud] = useState<HudState>(() => hudState(match.state));
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -78,6 +87,9 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
     if (!el || !box) return;
     const stage: ArcadeStage = game.createArcadeStage(el);
     stage.setFighters(card.me.appearance, card.foe.appearance);
+    let bloodShown = bloodRef.current;
+    stage.setBlood(bloodShown);
+    let paid = false;
     const size = () => {
       const r = box.getBoundingClientRect();
       stage.resize(r.width, r.height);
@@ -120,6 +132,18 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
       const events = running || (go && match.state.phase === 'matchEnd') ? match.advance(dt, buttons) : [];
       playFightSounds(game.audio, events, pitch);
       for (const e of events) if (e.type === 'hit' && e.combo > 1) setCombo({ side: e.side, n: e.combo, at: now });
+      for (const e of events) {
+        if (e.type === 'pickup' && e.side === 0) setFound({ kind: e.kind, at: now });
+        if (e.type === 'matchEnd' && !paid) {
+          paid = true; // one match pays once
+          const result = e.winner === 0 ? 'won' : e.winner === 1 ? 'lost' : 'draw';
+          const was = levelOf(game.arcadeProgress.xp).level;
+          game.updateArcade((p) => award(p, card.level, result));
+          const is = levelOf(game.arcadeProgress.xp).level;
+          setPrize({ xp: xpGain(card.level, result), level: is > was ? is : null });
+        }
+      }
+      if (bloodShown !== bloodRef.current) stage.setBlood((bloodShown = bloodRef.current));
       stage.frame({ state: match.state, before: match.before, alpha: match.alpha, events }, running || match.state.phase === 'matchEnd' || !go ? dt : 0);
       const next = hudState(match.state);
       if (!sameHud(shown, next)) setHud((shown = next));
@@ -141,6 +165,12 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
     const id = setTimeout(() => setCombo(null), 1100);
     return () => clearTimeout(id);
   }, [combo]);
+
+  useEffect(() => {
+    if (!found) return;
+    const id = setTimeout(() => setFound(null), 1500);
+    return () => clearTimeout(id);
+  }, [found]);
 
   useEffect(() => {
     const keys = held.current;
@@ -199,7 +229,7 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
         type="button"
         key={b}
         tabIndex={-1}
-        class={cx('ar-pad__btn', `ar-pad__btn--${b}`, b === 'power' && hud.meter[0] >= 100 && 'is-ready')}
+        class={cx('ar-pad__btn', `ar-pad__btn--${b}`, b === 'power' && hud.can[0] !== 0 && 'is-ready', b === 'power' && hud.meter[0] >= 100 && 'is-super')}
         aria-label={t(`arcade.button.${b}`)}
         data-button={b}
         onPointerDown={(e) => {
@@ -236,8 +266,17 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
         </div>
         <div class={cx('ar-meter', hud.meter[i] >= 100 && 'is-full')} role="meter" aria-label={t('arcade.power', { name: names[i] })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.meter[i]}>
           <span style={{ transform: `scaleX(${hud.meter[i] / 100})` }} />
-          {hud.meter[i] >= 100 ? <b>{t('arcade.powerReady')}</b> : null}
+          {hud.meter[i] >= 100 ? <b>{t(`arcade.pw.${(i === 0 ? card.me : card.foe).power}.super`)}</b> : null}
         </div>
+        {hud.on[i] ? (
+          <div class="ar-on">
+            {hud.on[i].split(' ').map((k) => (
+              <span key={k} class={`ar-on__${k}`}>
+                {t(`arcade.on.${k}`)}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -261,6 +300,11 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
       {combo ? (
         <div class={cx('ar-combo', combo.side === 1 && 'ar-combo--foe')} key={`${combo.side}:${combo.at}`} aria-hidden="true">
           <b>{combo.n}</b> {t('arcade.combo')}
+        </div>
+      ) : null}
+      {found ? (
+        <div class="ar-found" key={found.at} role="status">
+          {t(`arcade.item.${found.kind}`)}
         </div>
       ) : null}
       {ready && banner ? (
@@ -292,6 +336,7 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
         <Modal onClose={() => setPaused(false)} title={t('arcade.paused')} size="sm" class="ar-dialog">
           <ControlsHelp />
           <p class="ar-help__tip">{t('arcade.tips')}</p>
+          <BloodSwitch />
           <div class="ar-dialog__acts">
             <Button variant="primary" block icon="play" onClick={() => setPaused(false)} data-autofocus>
               {t('arcade.resume')}
@@ -308,6 +353,12 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
       {hud.done ? (
         <Modal onClose={onChange} title={winner === null ? t('arcade.result.draw') : t('arcade.result.wins', { name: names[winner] })} subtitle={t(winner === 0 ? 'arcade.result.you' : winner === 1 ? 'arcade.result.computer' : 'arcade.result.drawText')} size="sm" class="ar-dialog" backdrop="none" showClose={false} closeOnBackdrop={false}>
           <div class="ar-dialog__acts" data-testid="arcade-result" data-winner={winner === null ? 'draw' : winner === 0 ? 'player' : 'computer'}>
+            {prize ? (
+              <p class="ar-prize" data-testid="arcade-prize">
+                <b>{t('arcade.result.xp', { n: prize.xp })}</b>
+                {prize.level !== null ? <span>{t('arcade.result.level', { n: prize.level })}</span> : null}
+              </p>
+            ) : null}
             <Button variant="primary" block icon="refresh" onClick={onRematch} data-autofocus>
               {t('arcade.rematch')}
             </Button>

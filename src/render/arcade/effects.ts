@@ -20,7 +20,7 @@ interface Bit {
   gravity: number;
 }
 
-const CAPACITY = 48;
+const CAPACITY = 72;
 
 function starGeometry(): THREE.BufferGeometry {
   const s = new THREE.Shape();
@@ -110,8 +110,19 @@ export class ArcadeEffects {
     for (let i = 0; i < k; i++) fn(i, k);
   }
 
-  hit(x: number, y: number, dir: number, heavy: boolean): void {
+  /** `messy`: blood flies as well, so fewer stars and no stuffing. */
+  hit(x: number, y: number, dir: number, heavy: boolean, messy = false): void {
     const r = this.rnd;
+    if (messy) {
+      // no comic stars over the blood: hot sparks and a small flash
+      this.many(heavy ? 14 : 6, () => {
+        const a = (r() - 0.5) * 2.4;
+        const v = (heavy ? 6 : 4) * (0.4 + r());
+        this.pools.spark.emit({ x, y, z: 0.35, vx: dir * Math.cos(a) * v, vy: Math.sin(a) * v + 0.4, vz: r(), size: 0.012 + r() * 0.02, spin: 14, max: 0.16 + r() * 0.16, gravity: 6 }, r() < 0.5 ? '#ffd9a0' : '#ff9a4a');
+      });
+      this.pools.star.emit({ x, y, z: 0.42, size: heavy ? 0.24 : 0.12, spin: 3, max: 0.09 }, '#ffe9c4');
+      return;
+    }
     this.many(heavy ? 9 : 5, (i, n) => {
       const a = (i / n) * Math.PI * 2 + r() * 0.6;
       const v = (heavy ? 3.4 : 2.3) * (0.6 + r() * 0.7);
@@ -140,12 +151,22 @@ export class ArcadeEffects {
     });
   }
 
-  /** Green wisps rising while a power move winds up. */
-  charge(x: number, y: number): void {
+  /** Wisps drawn in while a power winds up. */
+  charge(x: number, y: number, color = '#a6ff6e'): void {
     const r = this.rnd;
     if (r() > this.amount) return;
     const a = r() * Math.PI * 2;
-    this.pools.spark.emit({ x: x + Math.cos(a) * 0.55, y: y + Math.sin(a) * 0.55, z: 0.25, vx: -Math.cos(a) * 2.2, vy: -Math.sin(a) * 2.2 + 0.6, size: 0.05 + r() * 0.05, spin: 6, max: 0.24 }, '#a6ff6e');
+    this.pools.spark.emit({ x: x + Math.cos(a) * 0.6, y: y + Math.sin(a) * 0.6, z: 0.25, vx: -Math.cos(a) * 2.4, vy: -Math.sin(a) * 2.4 + 0.6, size: 0.02 + r() * 0.028, spin: 6, max: 0.24 }, color);
+  }
+
+  /** A power going off on somebody, in its own colours. */
+  burst(x: number, y: number, color: string, big: boolean): void {
+    const r = this.rnd;
+    this.many(big ? 30 : 14, () => {
+      const a = r() * Math.PI * 2;
+      const v = (big ? 4.6 : 3) * (0.35 + r() * 0.8);
+      this.pools.spark.emit({ x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 0.8, vz: r() * 1.2, size: 0.018 + r() * (big ? 0.05 : 0.032), spin: 12, max: 0.3 + r() * 0.35, gravity: 4 }, color);
+    });
   }
 
   update(dt: number): void {

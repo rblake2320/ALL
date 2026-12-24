@@ -2,7 +2,7 @@
 """Build the premium bodies (tools/blender/cast/premium/bodies.json) with the cast pipeline (../lib).
 
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/cast/premium/build_premium.py -- --src <dir of *_rigged.glb>
-        [--only a,b] [--out-dir DIR] [--preview] [--no-thumbs]
+        [--set premium|beasts] [--only a,b] [--out-dir DIR] [--preview] [--no-thumbs]
 
 Sources come from prep_source.py (one `<sourceId>_rigged.glb` per body). Every body is published twice, the same
 design on the same 22-bone cast rig:
@@ -10,6 +10,9 @@ design on the same 22-bone cast rig:
     public/assets/models/characters/premium/<id>_low.glb   `low`   (the unchanged cast budget)
 plus public/assets/ui/premium/<id>.webp and public/assets/manifest.premium.json. The 25-body cast kit, its
 manifest and its budget are not touched.
+
+`--set beasts` builds the Arcade Fight beasts (beasts.json) the same way into models/characters/beasts, ui/beasts and
+manifest.beasts.json.
 
 Publishing is staged: everything is built and verified in a staging folder, then the files are renamed into place
 one by one, the manifest last. A failed check publishes nothing and exits non-zero (also after an uncaught exception).
@@ -53,6 +56,19 @@ GLB_DIR_REL = 'models/characters/premium'
 THUMB_DIR_REL = 'ui/premium'
 MANIFEST_NAME = 'manifest.premium.json'
 OUT_DIR = os.path.join(PROJECT_ROOT, 'tools', 'blender', 'out', 'premium')
+
+
+def use_set(name: str) -> None:
+    global BODIES_JSON, GLB_DIR_REL, THUMB_DIR_REL, MANIFEST_NAME, OUT_DIR
+    if name == 'premium':
+        return
+    BODIES_JSON = os.path.join(HERE, f'{name}.json')
+    GLB_DIR_REL = f'models/characters/{name}'
+    THUMB_DIR_REL = f'ui/{name}'
+    MANIFEST_NAME = f'manifest.{name}.json'
+    OUT_DIR = os.path.join(PROJECT_ROOT, 'tools', 'blender', 'out', name)
+
+
 REP_KEYS = {'suffix', 'triTarget', 'triBudget', 'texBase', 'texNormal', 'texOrm', 'bytesBudget'}
 #: per-body pose tuning (same keys as lib/profiles.py)
 #: seat_forward / seat_lift / lie_lift (m) are measured, not guessed: seat_forward brings the lumbar back of the sit
@@ -68,6 +84,8 @@ PROFILES = {
     'waitress': {'plate_shift': {'standEat': (0.01, 0.0)}},
     'patient': {'seat_forward': 0.03, 'lie_lift': 0.02, 'plate_shift': {'standEat': (0.01, 0.01)}},
     'fisherman': {'arm_abduction': 12.0, 'seat_forward': 0.12, 'lie_lift': 0.025},
+    'slab': {'arm_abduction': 14.0},
+    'maw': {'arm_abduction': 10.0},
 }
 
 
@@ -109,11 +127,13 @@ def export_rep(res: dict, bdef: dict, rep: dict, path: str, zrot: dict, jpeg: in
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--src', required=True)
+    ap.add_argument('--set', default='premium', choices=('premium', 'beasts'))
     ap.add_argument('--only', default='')
     ap.add_argument('--out-dir', default=None)
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--no-thumbs', action='store_true')
     args = ap.parse_args(argv)
+    use_set(args.set)
     toolchain.require('characters/premium', scratch=bool(args.out_dir))
 
     spec = load_spec()
@@ -179,12 +199,17 @@ def main(argv: list[str]) -> int:
                 rep = reps[rname]
                 prof = dict(profiles.DEFAULT)
                 prof.update(PROFILES.get(bid, {}))
-                prof.update({'no_props': True, 'lift_per_clip': True, 'fit_book': True, 'settle_props': True,'tri_target': rep['triTarget'], 'base_size': rep['texBase'],
+                prof.update({'no_props': True, 'lift_per_clip': True, 'fit_book': True, 'settle_props': True, 'tri_target': rep['triTarget'], 'base_size': rep['texBase'],
                              'normal_size': rep['texNormal'], 'orm_size': rep['texOrm']})
                 if rname != 'high' and book_fixed:
                     prof['book_fixed'] = book_fixed
-                log(f'[premium] {bid}/{rname} <- {src_path}')
-                res = build_body(bdef, src_path, prof, zref, ztargets, log)
+                # a light version with its own baked maps, when the source has one (prep_source.py --low-tris)
+                own = os.path.join(args.src, f'{b["sourceId"]}_low_rigged.glb')
+                rep_src = own if rname == 'low' and os.path.isfile(own) else src_path
+                if rep_src != src_path:
+                    entry['lowSourceSha256'] = G.sha256(rep_src)
+                log(f'[premium] {bid}/{rname} <- {rep_src}')
+                res = build_body(bdef, rep_src, prof, zref, ztargets, log)
                 if rname == 'high':
                     book_fixed = {k: res['carry'][k] for k in ('read', 'sitRead') if k in res['carry']}
                 fname = f'{bid}{rep["suffix"]}.glb'

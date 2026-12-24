@@ -202,6 +202,41 @@ describe('arcade engine', () => {
     expect(run(ready(), 60, tap(BTN.grab), tap(BTN.grab)).map((e) => e.type)).toContain('throwBreak');
   });
 
+  it('a throw holds before it hurls: pulled in, kept on the feet for the whole hold, then thrown and floored', () => {
+    for (const side of [0, 1] as const) for (const at of [0, 3300, -3300]) {
+      const s = ready(700);
+      s.fighters[0].x += at;
+      s.fighters[1].x += at;
+      // the held one mashes everything: there is no way out, and no way to be hit again
+      const mash = (i: number) => (i > 14 ? BTN_MASK : 0);
+      while (!step(s, side === 0 ? BTN.grab : 0, side === 1 ? BTN.grab : 0).some((e) => e.type === 'throw')) if (s.phase !== 'fight') throw new Error('no throw');
+      const [me, foe] = [s.fighters[side], s.fighters[side === 0 ? 1 : 0]];
+      const health = foe.health;
+      while (s.hitstop > 0) step(s, 0, 0);
+      while (foe.act === 'thrown' && foe.t < RULES.holdFrames - 1) {
+        run(s, 1, side === 0 ? 0 : mash, side === 1 ? 0 : mash);
+        expect(foe.y).toBe(0);
+        if (foe.t > RULES.holdPull && Math.abs(at) < 3000) expect(Math.abs(Math.abs(foe.x - me.x) - RULES.holdGap), `side ${side} at ${foe.t}`).toBeLessThan(30);
+        expect(Math.abs(foe.x)).toBeLessThanOrEqual(RULES.wall);
+      }
+      expect(foe.t).toBe(RULES.holdFrames - 1);
+      run(s, 2, 0, 0);
+      expect(foe.y).toBeGreaterThan(0);
+      run(s, 60, 0, 0);
+      expect(foe.y).toBe(0);
+      expect(['down', 'getUp', 'free']).toContain(foe.act);
+      expect(foe.health).toBe(health);
+    }
+  });
+
+  it('a throw that beats the other hurls at once: the round does not wait for the hold', () => {
+    const s = ready(700);
+    s.fighters[1].health = 1;
+    const ev = run(s, 30, tap(BTN.grab), 0);
+    expect(ev.some((e) => e.type === 'roundEnd')).toBe(true);
+    expect(s.fighters[1].y).toBeGreaterThan(0);
+  });
+
   it('ducking slips punches and throws, not sweeps', () => {
     for (const [btn, lands] of [[BTN.punch, false], [BTN.grab, false], [BTN.down | BTN.kick, true]] as const) {
       const s = ready();

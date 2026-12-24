@@ -446,7 +446,13 @@ async function powers() {
     await until(page, () => window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
     return page.evaluate(() => window.__most);
   };
-  const [plain, wild, dry] = [await bleed(true, false), await bleed(true, true), await bleed(false, true)];
+  const marks = () => page.evaluate(() => window.__arcade.stage.stats().foeWounds);
+  const plain = await bleed(true, false);
+  const one = await marks();
+  const wild = await bleed(true, true);
+  const two = await marks();
+  const dry = await bleed(false, true);
+  check('wounds: every blow leaves its own, they stay, and Blood off takes them away', one >= 1 && two > one && (await marks()) === 0, `${one} ${two} ${await marks()}`);
   check('violence: extreme shows far more blood, and none with Blood off', plain > 0 && wild > plain * 1.5 && dry === 0, `${plain} ${wild} ${dry}`);
   const before = await page.evaluate(() => window.__afterlife.game.arcadeProgress.xp);
   // getting up after the knockdown, a fighter cannot be hit for a moment: a punch thrown then rightly misses
@@ -463,6 +469,53 @@ async function powers() {
   await page.waitForSelector('[data-testid="menu-modes"]', { timeout: 120_000 });
   const kept = await page.evaluate(() => window.__afterlife.game.arcadeProgress);
   check('levels: level, point, power and both violence choices are kept on the device', JSON.stringify(kept) === JSON.stringify(now) && kept.power === 'voltage' && !kept.blood && kept.extreme, JSON.stringify(kept));
+  await ctx.close();
+}
+
+/** The living-dead beasts: in the ring, and nowhere else. */
+async function beasts() {
+  const { ctx, page } = await open(30);
+  await page.locator('[data-testid="menu-modes"]').click();
+  await page.locator('[data-mode="arcade"]').click();
+  await page.waitForSelector('[data-testid="arcade-select"]');
+  const ids = ['slab', 'gnash', 'maw', 'oldkeys'];
+  for (const [w, h] of [[360, 740], [1280, 720]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const seen = await page.evaluate(async (list) => {
+      const out = [];
+      for (const id of list) {
+        const el = document.querySelector(`[data-body="${id}"]`);
+        el?.scrollIntoView({ block: 'center' });
+        const img = el?.querySelector('img');
+        if (img) await img.decode().catch(() => undefined);
+        const r = el?.getBoundingClientRect();
+        out.push(!!img && img.naturalWidth === 256 && r.left >= 0 && r.right <= innerWidth + 1);
+      }
+      return out;
+    }, ids);
+    check(`beasts: all four are offered with their picture at ${w}`, seen.every(Boolean), JSON.stringify(seen));
+  }
+  await shot(page, 'beasts-choice');
+  for (const [me, foe] of [['slab', 'gnash'], ['maw', 'oldkeys']]) {
+    for (const [side, id] of [['me', me], ['foe', foe]]) {
+      await page.locator(`[data-testid="arcade-${side}"]`).click();
+      await page.locator(`[data-body="${id}"]`).click();
+    }
+    await page.locator('[data-testid="arcade-start"]').click();
+    await inRing(page);
+    const got = await page.evaluate(() => [0, 1].map((i) => window.__arcade.stage.bodyStatus(i)));
+    check(`beasts: ${me} and ${foe} stand in the ring as themselves`, got.every((s) => s === 'ready'), JSON.stringify(got));
+    await page.evaluate(() => { const [a, b] = window.__arcade.match.state.fighters; a.x = b.x - 750; });
+    await page.keyboard.down('KeyL');
+    await until(page, () => window.__arcade.stage.stats().foeWounds > 0);
+    await page.keyboard.up('KeyL');
+    check(`beasts: a blow wounds ${foe}`, true);
+    await shot(page, `beasts-${me}-${foe}`);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[role="dialog"]');
+    await page.getByRole('button', { name: 'Change fighters' }).click();
+    await page.waitForSelector('[data-testid="arcade-select"]');
+  }
   await ctx.close();
 }
 
@@ -537,6 +590,7 @@ try {
   await Promise.all([child().then(fingers), keyboard()]);
   await Promise.all([home(), controller()]);
   await Promise.all([powers(), kits()]);
+  await beasts();
   check('nothing was sent', sent.length === 0, sent.slice(0, 3).join());
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

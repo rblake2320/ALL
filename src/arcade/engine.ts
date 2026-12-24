@@ -356,6 +356,13 @@ function land(f: Fighter, side: Side, events: FightEvent[]): void {
   if (f.act === 'attack' && f.move === 'airKick') setAct(f, 'free');
 }
 
+/** Out of the holder's hands, backwards. */
+function hurl(f: Fighter): void {
+  f.y = 1;
+  f.vy = 92;
+  f.vx = -f.facing * 46;
+}
+
 function advance(f: Fighter, side: Side, events: FightEvent[]): void {
   f.t++;
   if (f.safe > 0) f.safe--;
@@ -374,6 +381,8 @@ function advance(f: Fighter, side: Side, events: FightEvent[]): void {
       } else setAct(f, 'free');
     }
   } else if (f.act === 'thrown') {
+    if (f.t > RULES.holdPull && f.t <= RULES.holdFrames) f.vx = 0;
+    if (f.t === RULES.holdFrames) hurl(f);
     if (f.t >= f.len && !airborne(f)) {
       setAct(f, 'down', RULES.downFrames);
       events.push({ type: 'fall', side, x: f.x });
@@ -549,10 +558,10 @@ function resolve(a: Fighter, d: Fighter, side: Side, state: FightState, events: 
     gain(d, 60);
     if (has(a, 'wrangler', 1)) d.slow = Math.max(d.slow, slowFor(a, CN.throwSlow));
     setAct(d, 'thrown', RULES.throwFrames);
-    d.y = 1;
-    d.vy = 92;
-    d.vx = a.facing * 46;
     d.facing = a.facing === 1 ? -1 : 1;
+    // beaten by the grab itself: the round ends now, so it is hurled at once
+    if (d.health <= 0) hurl(d);
+    else d.vx = Math.trunc((clampX(a.x + a.facing * RULES.holdGap) - d.x) / RULES.holdPull);
     state.hitstop = Math.max(state.hitstop, m.hitstop);
     events.push({ type: 'throw', side, damage, x, y });
     return;

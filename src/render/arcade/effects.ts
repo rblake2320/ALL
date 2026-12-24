@@ -4,8 +4,9 @@
  */
 import * as THREE from 'three';
 import { mulberry32 } from '../core/math';
+import { puffPicture } from './surfaces';
 
-type Kind = 'star' | 'puff' | 'spark';
+type Kind = 'star' | 'puff' | 'spark' | 'flash';
 interface Bit {
   life: number;
   max: number;
@@ -92,6 +93,7 @@ export class ArcadeEffects {
   readonly group = new THREE.Group();
   private readonly pools: Record<Kind, Pool>;
   private readonly rnd = mulberry32(0xb0e5);
+  private readonly cloud = puffPicture();
 
   constructor(
     /** 0..1 share of the pieces to show (graphics level). */
@@ -99,7 +101,9 @@ export class ArcadeEffects {
   ) {
     this.pools = {
       star: new Pool(starGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })),
-      puff: new Pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true })),
+      puff: new Pool(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshLambertMaterial({ color: '#ffffff', map: this.cloud, transparent: true, opacity: 0.4, depthWrite: false })),
+      // a soft burst of light, for blows with blood on
+      flash: new Pool(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: '#ffffff', map: this.cloud, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })),
       spark: new Pool(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })),
     };
     for (const p of Object.values(this.pools)) this.group.add(p.mesh);
@@ -110,7 +114,7 @@ export class ArcadeEffects {
     for (let i = 0; i < k; i++) fn(i, k);
   }
 
-  /** `messy`: blood flies as well, so fewer stars and no stuffing. */
+  /** `messy`: blood flies as well, so hot sparks and a flash of light in place of comic stars and stuffing. */
   hit(x: number, y: number, dir: number, heavy: boolean, messy = false): void {
     const r = this.rnd;
     if (messy) {
@@ -120,7 +124,7 @@ export class ArcadeEffects {
         const v = (heavy ? 6 : 4) * (0.4 + r());
         this.pools.spark.emit({ x, y, z: 0.35, vx: dir * Math.cos(a) * v, vy: Math.sin(a) * v + 0.4, vz: r(), size: 0.012 + r() * 0.02, spin: 14, max: 0.16 + r() * 0.16, gravity: 6 }, r() < 0.5 ? '#ffd9a0' : '#ff9a4a');
       });
-      this.pools.star.emit({ x, y, z: 0.42, size: heavy ? 0.24 : 0.12, spin: 3, max: 0.09 }, '#ffe9c4');
+      this.pools.flash.emit({ x, y, z: 0.42, size: heavy ? 0.24 : 0.13, spin: 3, max: 0.1 }, '#ffcf94');
       return;
     }
     this.many(heavy ? 9 : 5, (i, n) => {
@@ -173,9 +177,11 @@ export class ArcadeEffects {
     this.pools.star.update(dt, false);
     this.pools.puff.update(dt, true);
     this.pools.spark.update(dt, false);
+    this.pools.flash.update(dt, false);
   }
 
   dispose(): void {
     for (const p of Object.values(this.pools)) p.dispose();
+    this.cloud.dispose();
   }
 }

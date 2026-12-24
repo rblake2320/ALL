@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "note": "Arcade Fight beasts: living-dead bodies with bite wounds, for the ring only (D-094). Never worn at home or in town and never dealt out. Same build and budgets as the premium bodies. Ids are stable: never rename.",
+  "representations": {
+    "high": {"suffix": "", "triTarget": 30000, "triBudget": 30500, "texBase": 2048, "texNormal": 1024, "texOrm": 1024, "bytesBudget": 4194304},
+    "low": {"suffix": "_low", "triTarget": 8800, "triBudget": 9000, "texBase": 1024, "texNormal": 512, "texOrm": 512, "bytesBudget": 921600}
+  },
+  "totalBytesBudget": 20971520,
+  "bodies": [
+    {"id": "slab", "sourceId": "slab", "name": "Slab", "height": 2.05, "blurb": "Two hundred kilos of bad mood in an apron."},
+    {"id": "gnash", "sourceId": "gnash", "name": "Gnash", "height": 1.8, "blurb": "Bitten once. Has not stopped biting since."},
+    {"id": "maw", "sourceId": "maw", "name": "Hollow Maw", "height": 2.0, "blurb": "Came up from under the old chapel. Hungry."},
+    {"id": "oldkeys", "sourceId": "oldkeys", "name": "Old Keys", "height": 1.85, "blurb": "Locks the cemetery gate at night. From the inside."}
+  ]
+}

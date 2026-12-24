@@ -10,6 +10,10 @@
       "generator": "Khronos glTF Blender I/O v5.2.41",
       "platform": "windows"
     },
+    "characters/beasts": {
+      "generator": "Khronos glTF Blender I/O v5.2.41",
+      "platform": "linux"
+    },
     "characters/premium": {
       "generator": "Khronos glTF Blender I/O v5.2.41",
       "platform": "windows"

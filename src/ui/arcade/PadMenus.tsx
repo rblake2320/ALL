@@ -5,13 +5,11 @@
  */
 import { useEffect } from 'preact/hooks';
 import { useGame } from '../hooks';
-import { connectedPads, nextBox, PAD, padMask, padPressed, type Dir } from './gamepad';
+import { connectedPads, HoldRepeat, nextBox, PAD, padMask, padPressed, type Dir } from './gamepad';
 import { BTN } from '../../arcade/moves';
 
 const SCREENS = new Set(['menu', 'modes', 'arcade']);
 const TARGETS = 'button:not([disabled]), a[href], summary, select, input:not([disabled]), [role="radio"]:not([aria-disabled="true"])';
-const FIRST_REPEAT_MS = 380;
-const REPEAT_MS = 130;
 
 function topLayer(): HTMLElement | null {
   const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]');
@@ -46,8 +44,8 @@ export function PadMenus() {
   useEffect(() => {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
     let raf = 0;
-    let was = { dir: '' as Dir | '', accept: true, back: true, start: true };
-    let repeatAt = 0;
+    let was = { accept: true, back: true, start: true };
+    const hold = new HoldRepeat();
     const tick = (now: number) => {
       const pads = connectedPads();
       if (pads.length === 0) {
@@ -58,7 +56,8 @@ export function PadMenus() {
       const mask = pads.reduce((m, p) => m | padMask(p), 0);
       const dir: Dir | '' = mask & BTN.up ? 'up' : mask & BTN.down ? 'down' : mask & BTN.left ? 'left' : mask & BTN.right ? 'right' : '';
       const any = (i: number) => pads.some((p) => padPressed(p, i));
-      const is = { dir, accept: any(PAD.accept), back: any(PAD.back), start: any(PAD.start) };
+      const move = hold.moves(dir, now);
+      const is = { accept: any(PAD.accept), back: any(PAD.back), start: any(PAD.start) };
       const before = was;
       was = is;
       if (!SCREENS.has(game.screen) || !document.hasFocus()) return;
@@ -67,12 +66,11 @@ export function PadMenus() {
         if (is.start && !before.start) escape(); // the fight's own Escape key pauses it
         return;
       }
-      if (is.dir || is.accept || is.back) document.documentElement.classList.add('pad-nav');
+      if (dir || is.accept || is.back) document.documentElement.classList.add('pad-nav');
       const ready = is.start && !before.start ? topLayer()?.querySelector<HTMLElement>('[data-testid="arcade-start"]') : null;
       if (ready) ready.click(); // Menu/Options starts the fight straight from fighter choice
-      else if (is.dir && (is.dir !== before.dir || now >= repeatAt)) {
-        repeatAt = now + (is.dir !== before.dir ? FIRST_REPEAT_MS : REPEAT_MS);
-        go(is.dir);
+      else if (dir) {
+        if (move) go(dir);
       } else if (is.accept && !before.accept) {
         const at = document.activeElement as HTMLElement | null;
         if (at && at !== document.body && topLayer()?.contains(at)) at.click();

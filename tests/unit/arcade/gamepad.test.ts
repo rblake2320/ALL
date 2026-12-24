@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BTN } from '../../../src/arcade/moves';
 import { CONTROL_ROWS } from '../../../src/ui/arcade/controls';
-import { allPadsMask, nextBox, PAD_BUTTONS, PAD_LABELS, PadGate, padMask, padStyle, type PadLike } from '../../../src/ui/arcade/gamepad';
+import { HoldRepeat, allPadsMask, nextBox, PAD_BUTTONS, PAD_LABELS, PadGate, padMask, padStyle, type PadLike } from '../../../src/ui/arcade/gamepad';
 
 const pad = (down: number[] = [], axes: number[] = [0, 0, 0, 0], id = 'Xbox Wireless Controller'): PadLike => ({
   id, connected: true, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })),
@@ -57,5 +57,23 @@ describe('game controllers', () => {
     expect(nextBox([], grid[0], 'up')).toBe(-1);
     // the far button in the same row, not a wide row just above it (Fight, past Controls and tips)
     expect(nextBox([b(250, 640, 770, 24), b(920, 684, 100)], b(255, 684, 176), 'right')).toBe(1);
+  });
+});
+
+describe('holding a direction in a menu', () => {
+  const count = (frames: number, ms: number): number => {
+    const h = new HoldRepeat();
+    let n = 0;
+    for (let i = 0; i < frames; i++) if (h.moves('down', i * ms)) n++;
+    return n;
+  };
+  it('a short press moves once, even when every frame takes half a second', () => {
+    expect(count(3, 16)).toBe(1);
+    expect(count(3, 500)).toBe(1);
+  });
+  it('a held one repeats, and letting go or changing direction starts again', () => {
+    expect(count(60, 16)).toBeGreaterThan(4);
+    const h = new HoldRepeat();
+    expect([h.moves('down', 0), h.moves('', 16), h.moves('down', 32), h.moves('up', 48), h.moves('', 64)]).toEqual([true, false, true, true, false]);
   });
 });

@@ -109,3 +109,29 @@ export function nextBox(boxes: readonly Box[], from: Box, dir: Dir): number {
   });
   return best;
 }
+
+/**
+ * When a held direction moves the focus: at once, then again and again while it stays down. Time alone is not enough:
+ * on a machine that stalls, one short press can span the whole delay, so it must also have been seen held for some frames.
+ */
+export class HoldRepeat {
+  private dir: Dir | '' = '';
+  private at = 0;
+  private seen = 0;
+  constructor(
+    private readonly first = 380,
+    private readonly next = 130,
+    private readonly frames = 6,
+  ) {}
+  moves(dir: Dir | '', now: number): boolean {
+    if (dir !== this.dir) {
+      this.dir = dir;
+      this.seen = 0;
+      this.at = now + this.first;
+      return dir !== '';
+    }
+    if (dir === '' || ++this.seen < this.frames || now < this.at) return false;
+    this.at = now + this.next;
+    return true;
+  }
+}

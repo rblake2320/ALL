@@ -18,6 +18,8 @@ import { MainMenu } from './shell/screens/MainMenu';
 import { NewGameScreen } from './shell/screens/NewGameScreen';
 import { CreateZombieScreen } from './shell/screens/CreateZombieScreen';
 import { GameOverScreen } from './shell/screens/GameOverScreen';
+import { ModesScreen } from './arcade/ModesScreen';
+import { ArcadeScreen } from './arcade/ArcadeScreen';
 import { ShellDialogs } from './shell/ShellDialogs';
 import { ShellToasts } from './shell/ShellToasts';
 import { FatalScreen } from './shell/FatalScreen';
@@ -47,6 +49,10 @@ function ScreenView({ screen }: { screen: Screen }) {
       return <Hud />;
     case 'gameOver':
       return <GameOverScreen />;
+    case 'modes':
+      return <ModesScreen />;
+    case 'arcade':
+      return <ArcadeScreen />;
     case 'boot':
     case 'loading':
     default:

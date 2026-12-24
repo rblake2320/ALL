@@ -1,0 +1,157 @@
+/**
+ * Fight poses on the REAL character files. Proves: every body the game ships takes the poses, arms and legs reach where
+ * the pose says, nothing is left behind in the skeleton afterwards, and a knocked-out body lies on the floor.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createFight, step } from '../../../src/arcade/engine';
+import { BTN, BTN_MASK } from '../../../src/arcade/moves';
+import { sizeFor } from '../../../src/render/arcade/arcadeStage';
+import { FightRig, reach } from '../../../src/render/arcade/fightRig';
+import { fighterPose, mirrorPose, mix, POSE_SIZE, STANCE } from '../../../src/render/arcade/poses';
+
+const DIR = path.resolve(__dirname, '../../../public/assets/models/characters');
+const FILES = ['zombie.glb', ...['cast', 'premium'].flatMap((d) => readdirSync(path.join(DIR, d)).filter((f) => f.endsWith('.glb')).map((f) => `${d}/${f}`))];
+
+/** The skeleton only: pictures cannot be decoded in Node and do not matter here. */
+async function load(file: string): Promise<THREE.Object3D> {
+  const raw = readFileSync(path.join(DIR, file));
+  const len = raw.readUInt32LE(12);
+  const json = JSON.parse(raw.subarray(20, 20 + len).toString('utf8'));
+  for (const k of ['textures', 'images', 'samplers', 'materials']) delete json[k];
+  for (const m of json.meshes ?? []) for (const p of m.primitives) delete p.material;
+  for (const k of ['extensionsUsed', 'extensionsRequired']) json[k] = (json[k] ?? []).filter((x: string) => !/texture|webp|materials/i.test(x));
+  let text = JSON.stringify(json);
+  while (Buffer.byteLength(text) % 4) text += ' ';
+  const head = Buffer.alloc(20);
+  const body = raw.subarray(20 + len);
+  raw.copy(head, 0, 0, 20);
+  head.writeUInt32LE(20 + Buffer.byteLength(text) + body.length, 8);
+  head.writeUInt32LE(Buffer.byteLength(text), 12);
+  const all = Buffer.concat([head, Buffer.from(text), body]);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.parseAsync(all.buffer.slice(all.byteOffset, all.byteOffset + all.byteLength) as ArrayBuffer, '');
+  gltf.scene.updateWorldMatrix(true, true);
+  return gltf.scene;
+}
+const bodies = new Map<string, THREE.Object3D>();
+beforeAll(async () => {
+  for (const [f, o] of await Promise.all(FILES.map(async (f) => [f, await load(f)] as const))) bodies.set(f, o);
+}, 60_000);
+
+const at = (o: THREE.Object3D, n: string) => {
+  o.updateWorldMatrix(true, true);
+  return o.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+};
+const snapshot = (o: THREE.Object3D) => {
+  const out: number[] = [];
+  o.traverse((n) => out.push(...n.position.toArray(), ...n.quaternion.toArray(), ...n.scale.toArray()));
+  return out;
+};
+
+describe('two-bone reach', () => {
+  it('ends on the target when it can, at full stretch when it cannot, with exact bone lengths', () => {
+    const [mid, end] = [new THREE.Vector3(), new THREE.Vector3()];
+    const from = new THREE.Vector3(0.1, 1, 0);
+    const pole = new THREE.Vector3(0, -1, 0);
+    for (const to of [[0.4, 1.1, 0.2], [0.1, 1, 0], [5, 5, 5], [0.1, 0.5, 0], [0.1, 1.5, 0]].map((v) => new THREE.Vector3(...(v as [number, number, number])))) {
+      reach(from, to, 0.3, 0.25, pole, mid, end);
+      expect(from.distanceTo(mid)).toBeCloseTo(0.3, 5);
+      expect(mid.distanceTo(end)).toBeCloseTo(0.25, 5);
+      const d = from.distanceTo(to);
+      if (d < 0.548 && d > 0.052) expect(end.distanceTo(to)).toBeLessThan(1e-5);
+    }
+  });
+});
+
+describe('fight poses on every shipped body', () => {
+  it('finds the skeleton in all of them, and in nothing else', () => {
+    expect(FILES.length).toBeGreaterThan(30);
+    for (const f of FILES) {
+      const r = FightRig.on(bodies.get(f)!);
+      expect(r, f).not.toBeNull();
+      expect(r!.legLength, f).toBeGreaterThan(0.2);
+      const k = sizeFor(r!.stature);
+      expect(k, f).toBeGreaterThan(0.69);
+      expect(k, f).toBeLessThan(1.46);
+    }
+    expect(FightRig.on(new THREE.Group())).toBeNull();
+    for (const v of [NaN, 0, -1, Infinity]) expect(sizeFor(v)).toBe(1);
+  });
+
+  it('stance: feet on the floor and apart, hands up in front', () => {
+    for (const f of FILES) {
+      const o = bodies.get(f)!;
+      const r = FightRig.on(o)!;
+      r.apply(STANCE);
+      const [l, rt, hand, chest] = ['foot_L', 'foot_R', 'hand_L', 'chest'].map((n) => at(o, n));
+      expect(l.y, `${f} left foot`).toBeLessThan(0.3);
+      expect(rt.y, `${f} right foot`).toBeLessThan(0.35);
+      expect(l.z - rt.z, f).toBeGreaterThan(0.12);
+      expect(hand.z - chest.z, f).toBeGreaterThan(0.1);
+      r.restore();
+    }
+  });
+
+  it('restore leaves the skeleton exactly as it was, however often poses are applied', () => {
+    for (const f of FILES) {
+      const o = bodies.get(f)!;
+      const before = snapshot(o);
+      const r = FightRig.on(o)!;
+      for (const w of [1, 0.4, 1]) r.apply(STANCE, w);
+      expect(snapshot(o), f).not.toEqual(before);
+      r.restore();
+      r.restore();
+      expect(snapshot(o), f).toEqual(before);
+      r.apply(new Float32Array(POSE_SIZE).fill(NaN));
+      r.apply(new Float32Array(3));
+      expect(snapshot(o), f).toEqual(before);
+    }
+  });
+
+  it('a whole fight of random buttons gives only finite poses, and a beaten fighter ends lying on the floor', () => {
+    const s = createFight();
+    const o = bodies.get('cast/crimson.glb')!;
+    const r = FightRig.on(o)!;
+    const drawn = Float32Array.from(STANCE);
+    const target = new Float32Array(POSE_SIZE);
+    const acts = new Set<string>();
+    let x = 7;
+    let b = [0, 0];
+    for (let i = 0; i < 12_000 && s.phase !== 'matchEnd'; i++) {
+      if (i % 9 === 0) b = [0, 1].map(() => ((x = (x * 48271) % 2147483647), x & (x >> 11) & BTN_MASK));
+      step(s, b[0], b[1] | (s.frame % 50 < 3 ? BTN.heavy : 0));
+      for (const m of s.fighters) {
+        acts.add(m.act);
+        const { blend } = fighterPose(m, { time: i / 60, hurt: 'head', life: 1 }, target);
+        expect(target.every(Number.isFinite), m.act).toBe(true);
+        expect(blend).toBeGreaterThan(0);
+        if (m.facing === -1) mirrorPose(target);
+        for (let j = 0; j < POSE_SIZE; j++) drawn[j] += (target[j] - drawn[j]) * 0.5;
+      }
+    }
+    for (const a of ['free', 'attack', 'hitstun', 'blockstun', 'down', 'getUp', 'ko', 'win']) expect(acts, a).toContain(a);
+    const f = { ...s.fighters[0], act: 'ko' as const, y: 0, vy: 0, t: 90, facing: 1 as const };
+    fighterPose(f, { time: 1, hurt: 'head', life: 1 }, target);
+    r.apply(target);
+    expect(at(o, 'head').y).toBeLessThan(0.6);
+    expect(at(o, 'pelvis').y).toBeLessThan(0.45);
+    expect(at(o, 'pelvis').y).toBeGreaterThan(0.05);
+    r.restore();
+  });
+
+  it('mirroring twice is the same pose, and mixing ends where it should', () => {
+    const p = Float32Array.from(STANCE);
+    mirrorPose(p);
+    expect(Array.from(p)).not.toEqual(Array.from(STANCE));
+    mirrorPose(p);
+    expect(Array.from(p)).toEqual(Array.from(STANCE));
+    const out = new Float32Array(POSE_SIZE);
+    mix(STANCE, p, 1, out);
+    expect(Array.from(out)).toEqual(Array.from(p));
+  });
+});

@@ -3,6 +3,7 @@
  * local state and notifies subscribers, so the HUD can be clicked through end to end without a real game.
  */
 import { DEFAULT_SETTINGS, type BuildTool, type BuyState, type DialogId, type GameController, type OpenMenu, type Settings, type Toast } from '../../../game/contracts';
+import { noopArcadeStage } from '../../../game/fallbacks';
 import type { BubbleAnchor, CameraState, Perspective, RendererAPI, ViewMode, WallMode, PreviewStage } from '../../../render/contracts';
 import type { AudioAPI, AudioVolumes } from '../../../audio/contracts';
 import type { MenuEntry } from '../../../sim/contracts';
@@ -281,6 +282,10 @@ export class MockController implements GameController {
   async startGame() {}
   createCazPreview(canvas: HTMLCanvasElement) {
     return this.renderer.createPreview(canvas);
+  }
+  readonly arcadeAllowed = false;
+  createArcadeStage() {
+    return noopArcadeStage();
   }
   async listSaves() {
     return [];

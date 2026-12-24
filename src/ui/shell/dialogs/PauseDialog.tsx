@@ -77,6 +77,16 @@ export function PauseDialog({ onClose }: { onClose: () => void }) {
       </ul>
       <div class="sh-pause__sep" role="separator" />
       <ul class="sh-pause__list">
+        {game.arcadeAllowed ? (
+          <PauseItem
+            icon="game"
+            label={t('pause.modes')}
+            onClick={() => {
+              closeAllShellDialogs(game);
+              game.goto('modes');
+            }}
+          />
+        ) : null}
         <PauseItem icon="house" label={t('pause.mainMenu')} onClick={() => setConfirmMenu(true)} />
         {game.canQuitApp ? <PauseItem icon="quit" label={t('pause.quit')} autofocus={focusFirst(childKey('confirmQuit'))} onClick={() => openChildDialog(game, 'confirmQuit')} /> : null}
       </ul>

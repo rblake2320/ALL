@@ -26,7 +26,7 @@ export const LOADING_RENDER_INTERVAL_MS = 250;
 export function simSpeed(c: Core, sim: SimulationAPI): Speed {
   if (c.fatal !== null) return 0;
   if (c.session && sim === c.session.sim) return c.screen === 'game' && !c.session.gameOver ? c.play.effectiveSpeed : 0;
-  return c.hidden ? 0 : 1;
+  return c.hidden || c.screen === 'arcade' ? 0 : 1;
 }
 
 export function frame(c: Core, dtSec: number, now: number, background: boolean): void {
@@ -41,7 +41,7 @@ export function frame(c: Core, dtSec: number, now: number, background: boolean):
   const sim = session?.sim ?? c.demo;
   if (sim) stepAndRoute(c, sim, dt, sim === session?.sim);
   c.input.frame(dt);
-  const demoScreen = c.screen === 'menu' || c.screen === 'newGame' || c.screen === 'caz';
+  const demoScreen = c.screen === 'menu' || c.screen === 'newGame' || c.screen === 'caz' || c.screen === 'modes';
   if (!session && c.demo && demoScreen && !c.settings.reduceMotion) c.input.camera.demoOrbit(dt);
   if (now >= c.nextSlowAt) {
     c.nextSlowAt = now + SLOW_TICK_MS;
@@ -51,7 +51,8 @@ export function frame(c: Core, dtSec: number, now: number, background: boolean):
   if (c.economy && session && c.screen === 'game') c.guard('economy.frame', () => c.economy?.onFrame(session.sim));
   if (session && c.screen === 'game' && !c.hidden) session.addPlayTime(dt * 1000);
   const behindLoading = c.screen === 'boot' || c.screen === 'loading';
-  if (!background && !c.hidden && c.rendererReady && (!behindLoading || now - c.lastRenderAt >= LOADING_RENDER_INTERVAL_MS)) {
+  // a fight covers the whole window with its own picture: drawing the world behind it would only cost frame rate
+  if (!background && !c.hidden && c.screen !== 'arcade' && c.rendererReady && (!behindLoading || now - c.lastRenderAt >= LOADING_RENDER_INTERVAL_MS)) {
     c.lastRenderAt = now;
     try {
       // throttled loading-screen frames are not frame times (Auto quality must not judge them, W-039)

@@ -4,10 +4,11 @@
  * (Gameplay, SaveFlow, InputController, FrameDriver) are wired in by controller.ts right after construction.
  */
 import type { CazState, Screen, Settings } from './contracts';
+import { isWorldScreen } from './screens';
 import { DEFAULT_SETTINGS } from './contracts';
 import type { ContentRegistry, LotTemplate, SimulationAPI } from '../sim/contracts';
 import type { AgentId, NotificationKind } from '../sim/types';
-import type { PreviewStage, RendererAPI } from '../render/contracts';
+import type { ArcadeStage, PreviewStage, RendererAPI } from '../render/contracts';
 import type { AudioAPI } from '../audio/contracts';
 import type { ProfileStore, SaveManager } from '../persistence/contracts';
 import type { SfxId } from '../shared/audioIds';
@@ -106,6 +107,8 @@ export class Core {
   quittingApp = false;
   readonly uninstallers: (() => void)[] = [];
   readonly previews = new Set<PreviewStage>();
+  /** Arcade Fight pictures the UI has open (released when the arcade screen is left). */
+  readonly arcadeStages = new Set<ArcadeStage>();
   assetsWaiter: (() => void) | null = null;
   renderFailures = 0;
   stepFailFrames = 0;
@@ -178,6 +181,14 @@ export class Core {
   /** True while a live (not game-over) world is on screen and nothing has crashed. */
   inGame(): boolean {
     return this.screen === 'game' && !!this.session && !this.session.gameOver && this.fatal === null;
+  }
+
+  /**
+   * True while a live world is being kept: on screen, or stopped behind the mode menu or a fight. Saving on quit, tab
+   * close and the autosave timer follow this, so a player who fights first and quits then loses nothing at home.
+   */
+  holdsWorld(): boolean {
+    return isWorldScreen(this.screen) && !!this.session && !this.session.gameOver && this.fatal === null;
   }
 
   setScreen(s: Screen): void {

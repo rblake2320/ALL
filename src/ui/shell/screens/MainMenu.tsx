@@ -14,6 +14,7 @@ import { Spinner } from '../../common/Spinner';
 import { formatNumber } from '../../common/format';
 import { Wordmark } from '../Brand';
 import { openRootDialog } from '../nav';
+import { useEconomy } from '../../store/useEconomy';
 import { APP_VERSION } from '../version';
 
 /** Most recent save (by savedAt, falling back to list order); null for empty/garbage lists. */
@@ -67,6 +68,7 @@ function MenuItem({ icon, label, detail, disabled, busy, primary, pressed, testI
 
 export function MainMenu() {
   const game = useGame();
+  useEconomy(); // answering the age question decides whether the mode menu shows
   const [slots, setSlots] = useState<SaveSlotInfo[] | null>(null);
   const [continuing, setContinuing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -149,6 +151,7 @@ export function MainMenu() {
             <MenuItem icon="play" primary={!!latest} label={t('menu.continue')} detail={continueDetail} disabled={slots === null || !latest} busy={continuing} onClick={onContinue} />
             <MenuItem icon="coffin" primary={slots !== null && !latest} label={t('menu.newGame')} detail={t('menu.newGameDetail')} onClick={() => game.goto('newGame')} />
             <MenuItem icon="load" label={t('menu.loadGame')} disabled={slots !== null && slots.length === 0} onClick={() => openRootDialog(game, 'saveLoad', { saveLoadMode: 'load' })} />
+            {game.arcadeAllowed ? <MenuItem icon="game" label={t('menu.modes')} detail={t('menu.modesDetail')} testId="menu-modes" onClick={() => game.goto('modes')} /> : null}
             <MenuItem icon="settings" label={t('menu.settings')} onClick={() => openRootDialog(game, 'settings')} />
             <MenuItem
               icon="music"

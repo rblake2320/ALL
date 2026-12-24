@@ -60,8 +60,14 @@ section {
 #message:empty {
   display: none;
 }
+/* stays in sight: the button that caused it can be far down the page */
 #message {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-width: none;
   padding: 0.625rem 0.875rem;
+  border: 1px solid var(--line);
   border-left: 0.25rem solid var(--go);
   background: var(--card);
 }

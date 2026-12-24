@@ -51,7 +51,7 @@ export function streetLines(s: ServerSummary, run: Pick<RunInfo, 'restarts'>): R
     info('Most zombies at once', whole(s.playersMax)),
     info('Messages received', `${one(s.msgsInPerSecond)} a second`),
     info('Data sent', `${whole(s.kbOutPerMinute)} kB a minute`),
-    info('Connections that ended', `${whole(s.ended)}, ${whole(s.dropped)} of them ended by the street`),
+    info('Connections that ended', s.ended === 0 ? 'none' : `${whole(s.ended)}, ${s.dropped === 0 ? 'none' : whole(s.dropped)} of them ended by the street`),
     info('Position reports held back from slow connections', whole(s.held)),
   ];
 }

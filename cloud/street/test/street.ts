@@ -261,6 +261,11 @@ export class TestStreet {
     const s = (await this.ask('invite', { label })) as OwnerState & { made: string };
     return s.invites.find((i) => i.id === s.made)!;
   }
+  /** The code of the first invite on the list, asked for with an owner key (the browser tests' own sign-in). */
+  async sealedForSam(ownerKey: string): Promise<string> {
+    const r = await this.post('state', {}, { cookie: `__Host-street-owner=${ownerKey}` });
+    return (r.body as OwnerState).invites.find((i) => i.label === 'Sam')!.code;
+  }
   /** A properly sealed invite that the owner never made. */
   async sealedButUnknown(): Promise<string> {
     return (await createSealer(this.key, INVITE)).code(newCodeId(INVITE));

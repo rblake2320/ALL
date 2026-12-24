@@ -1,0 +1,37 @@
+/** Somebody at the street page, in a browser window of their own. */
+import type { TestStreet } from '../street';
+import { watchErrors, type Browser, type Context, type Page } from './browser';
+
+export interface Visitor {
+  ctx: Context;
+  page: Page;
+  errors: string[];
+  /** every address the page asked for, and every connection it opened */
+  asked: string[];
+  sockets: string[];
+}
+export const visit = async (browser: Browser, s: TestStreet, path: string): Promise<Visitor> => {
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const v: Visitor = { ctx, page, errors: watchErrors(page), asked: [], sockets: [] };
+  page.on('request', (r: { url(): string }) => v.asked.push(r.url()));
+  page.on('websocket', (w: { url(): string }) => v.sockets.push(w.url()));
+  await page.goto(s.url.origin + path);
+  return v;
+};
+export const agree = (v: Visitor): Promise<void> => v.page.getByRole('button', { name: 'I am 18 or over. Go in' }).click();
+export const is = (v: Visitor, state: string): Promise<void> => v.page.waitForFunction((w: string) => document.body.dataset.town === w, state, { timeout: 60_000, polling: 100 });
+export const players = (v: Visitor, n: number): Promise<void> => v.page.waitForFunction((w: string) => document.body.dataset.town === 'inTown' && document.body.dataset.players === w, String(n), { timeout: 60_000, polling: 100 });
+export const status = (v: Visitor): Promise<string> => v.page.locator('#town-status').innerText();
+
+export interface At {
+  x: number;
+  z: number;
+  moving: boolean;
+}
+interface Facts {
+  __town: { self(): At; others(): At[]; corrections(): number };
+}
+export const self = (v: Visitor): Promise<At> => v.page.evaluate(() => (window as unknown as Facts).__town.self());
+export const others = (v: Visitor): Promise<At[]> => v.page.evaluate(() => (window as unknown as Facts).__town.others());
+export const pulls = (v: Visitor): Promise<number> => v.page.evaluate(() => (window as unknown as Facts).__town.corrections());

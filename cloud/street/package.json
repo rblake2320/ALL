@@ -7,9 +7,10 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p pages/tsconfig.json && tsc -p test/tsconfig.json",
+    "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p pages/tsconfig.json && tsc -p test/tsconfig.json && tsc -p test/browser/tsconfig.json",
     "build": "cf build",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {

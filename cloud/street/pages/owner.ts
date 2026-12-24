@@ -177,12 +177,22 @@ const showRuns = rows<RunInfo>(must('runs'), (r) => String(r.id), (first) => {
   const results = make('div', { hidden: true });
   const button = (text: string, work: () => Promise<void>): HTMLButtonElement => {
     const b = make('button', { type: 'button' }, text);
-    b.setAttribute('aria-label', `${text}: run ${first.id}`);
+    label(b, text);
     b.addEventListener('click', () => void run(b, work));
     return b;
   };
+  const label = (b: HTMLButtonElement, text: string): void => {
+    b.textContent = text;
+    b.setAttribute('aria-label', `${text}: run ${first.id}`);
+  };
   const read = (): Promise<RunDetail> => ask<RunDetail>('run/read', { id: r.id });
+  const fold = (away: boolean): void => {
+    results.hidden = away;
+    label(open, away ? 'Show the results' : 'Hide the results');
+    open.setAttribute('aria-expanded', String(!away));
+  };
   const open = button('Show the results', async () => {
+    if (!results.hidden) return fold(true);
     const d = await read();
     const cards = resultCards(d.run, d.rows);
     const v = verdict(cards);
@@ -194,8 +204,9 @@ const showRuns = rows<RunInfo>(must('runs'), (r) => String(r.id), (first) => {
           make('dd', {}, l.value, ...(l.target ? [make('span', { className: 'small' }, ` (target: ${l.target}) `)] : []), ...(l.ok === null ? [] : [mark(l.ok)])),
         ]))))),
     );
-    results.hidden = false;
+    fold(false);
   });
+  open.setAttribute('aria-expanded', 'false');
   const save = button('Download the numbers', async () => {
     const d = await read();
     const url = URL.createObjectURL(new Blob([runToCsv(pageRowsOf(d.rows), d.rows.map((x) => ({ at: x.at, d: x.street })))], { type: 'text/csv' }));

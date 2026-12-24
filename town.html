@@ -10,13 +10,19 @@
     <link rel="stylesheet" href="/src/town/town.css" />
   </head>
   <body>
-    <canvas id="town-canvas" aria-label="The shared street"></canvas>
-    <div id="town-labels" aria-hidden="true"></div>
-    <main id="town-panel">
-      <h1>Mildew Lane, shared (test)</h1>
-      <p id="town-status" role="status">Starting...</p>
-      <p id="town-more"></p>
-      <p id="town-help">Walk with W A S D or the arrow keys, or press and drag. Q and E turn the view. Nothing you do here is saved, and there is no chat. <a href="./">Back to the game</a></p>
+    <main>
+      <canvas id="town-canvas" aria-label="The shared street"></canvas>
+      <div id="town-labels" aria-hidden="true"></div>
+      <section id="town-panel" aria-label="About this street">
+        <h1>Mildew Lane, shared (test)</h1>
+        <p id="town-status" role="status">Starting...</p>
+        <p id="town-more"></p>
+        <details id="town-help" open hidden>
+          <summary>How to walk</summary>
+          <p>W A S D or the arrow keys, or press and drag. Q and E turn the view. Nothing you do here is saved, and there is no chat.</p>
+        </details>
+        <p id="town-back"><a href="./">Back to the game</a></p>
+      </section>
     </main>
     <script type="module" src="/src/town/main.ts"></script>
   </body>

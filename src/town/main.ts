@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   const moreEl = document.getElementById('town-more');
   const helpEl = document.getElementById('town-help');
   const labels = document.getElementById('town-labels');
-  if (!(canvas instanceof HTMLCanvasElement) || !panel || !statusEl || !moreEl || !helpEl || !labels) throw new Error('the page is missing its elements');
+  if (!(canvas instanceof HTMLCanvasElement) || !panel || !statusEl || !moreEl || !(helpEl instanceof HTMLDetailsElement) || !labels) throw new Error('the page is missing its elements');
 
   const stores = { session: storage('sessionStorage'), device: storage('localStorage') };
   let url = serverUrl();
@@ -136,7 +136,7 @@ async function main(): Promise<void> {
     statusEl.textContent = 'The shared town is not switched on for this copy of the game.';
     return;
   }
-  helpEl.hidden = false;
+  document.body.dataset.town = 'loading';
   statusEl.textContent = 'Loading the street...';
 
   const baseUrl = `${import.meta.env.BASE_URL}assets/`;
@@ -176,11 +176,11 @@ async function main(): Promise<void> {
       zombies: conn.core.playerCount,
     };
   };
-  const runText = make('h2', {});
+  const runText = make('strong', {});
   const autoBox = make('input', { type: 'checkbox', id: 'town-auto' });
-  const runBox = make('section', { id: 'town-run', hidden: true }, runText,
-    make('p', {}, 'This page is measuring how well it runs: speed, delay and dropped connections. Nothing about you.'),
-    make('label', { className: 'town-check' }, autoBox, 'Walk by itself (for a screen nobody is sitting at)'));
+  const runBox = make('div', { id: 'town-run', hidden: true },
+    make('p', {}, runText, ' This page measures how well it runs. Nothing about you.'),
+    make('label', { className: 'town-check' }, autoBox, 'Walk by itself, nobody is here'));
   panel.append(runBox);
   autoBox.addEventListener('change', () => (autoWalk = autoBox.checked ? new AutoWalk(scene.area, spot) : null));
   const onRun = (n: number, s: number): void => {
@@ -194,7 +194,7 @@ async function main(): Promise<void> {
       meter.restart(performance.now(), facts());
       reportTimer = setInterval(() => conn.report(run, meter.take(performance.now(), facts())), REPORT_EVERY_MS);
     } else run = 0;
-    runText.textContent = `Test run on. This is screen ${spot}.`;
+    runText.textContent = `Test run on, screen ${spot}.`;
     // a lost connection also ends the run for this page; the switch keeps its setting for when it is back
     runBox.hidden = n === 0;
   };
@@ -291,6 +291,11 @@ async function main(): Promise<void> {
     return { mx: sx * Math.cos(yaw) - sy * Math.sin(yaw), mz: -sx * Math.sin(yaw) - sy * Math.cos(yaw) };
   };
 
+  // the help folds away once the player walks, so that it does not lie over the street; opened again, it stays
+  const HELP_STEPS = 2 * TOWN_TICK_HZ;
+  let helpFolds = true;
+  if (matchMedia('(max-height: 24rem)').matches) helpEl.open = helpFolds = false; // a phone on its side has no room for it
+
   const labelEls = new Map<string, HTMLElement>();
   let following: string | null = null;
   let walking = false;
@@ -323,6 +328,7 @@ async function main(): Promise<void> {
         walking = false;
       }
     }
+    if (helpFolds && conn.core.stepsWalked > HELP_STEPS) helpEl.open = helpFolds = false;
     if (!run && conn.status().kind === 'inTown' && now - lastTouched > STILL_AFTER_MS) conn.leave();
 
     const self = conn.core.self(now);
@@ -373,6 +379,7 @@ async function main(): Promise<void> {
       moreEl.textContent = s.kind === 'inTown' ? `Town time ${clockText(conn.core.minute)}.` : view.again;
       action = view.action?.id ?? null;
       actionEl.hidden = !view.action;
+      helpEl.hidden = s.kind !== 'inTown';
       if (view.action) actionEl.textContent = view.action.label;
       document.body.dataset.town = s.kind;
       document.body.dataset.players = String(conn.core.playerCount);

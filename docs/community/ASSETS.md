@@ -10,6 +10,8 @@ what the submission must contain and what happens to it.
 | House-brand skins (logo + colours on an existing object) | [Creator Kit](../contributors/CREATOR_KIT.md): build, verify and gate a pack locally | Signing and publishing packs |
 | Furniture and props, houses, zombies, pets, vehicles, animations | Source files plus GLB through the **Asset submission** form; art review; a maintainer integrates it into `tools/blender/` or `public/assets/` | Installable object/body/creature packs (W-084); Asset Bank intake (W-040) |
 
+Playing as your own character on your own device needs none of this: see [OWN_CHARACTERS.md](OWN_CHARACTERS.md).
+
 Nothing reaches the game without art review and the gates in §3. A green automated check is not admission.
 
 ## 2. Style

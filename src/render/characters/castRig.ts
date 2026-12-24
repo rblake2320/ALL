@@ -257,6 +257,11 @@ export class CastRig implements RigImpl {
     this.applyLimbs();
   }
 
+  /** The template this rig was made from. */
+  get template(): CastTemplate {
+    return this.tpl;
+  }
+
   private seedFor(app: ZombieAppearance): number {
     let h = appearanceSeed(app) ^ 0x5bd1e995;
     for (let i = 0; i < this.body.length; i++) h = Math.imul(h ^ this.body.charCodeAt(i), 16777619);

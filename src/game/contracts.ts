@@ -156,6 +156,8 @@ export interface GameController {
    * null/undefined when the build or a test double has none (the store UI then renders nothing).
    */
   readonly economy?: import('../economy/facade').EconomyFacade | null;
+  /** Characters the player brought from a file (src/ownCharacters). Absent = the screens do not offer it. */
+  readonly ownCharacters?: import('../ownCharacters/contracts').OwnCharacters | null;
   /**
    * Player bug reports + feedback (src/game/feedback.ts, W-110): capture → dialog → crash-safe outbox → .alreport
    * export. Optional: null/undefined in test doubles (the UI then offers no report entry points).

@@ -3,20 +3,26 @@
  * which Create-a-Zombie options still apply to a cast body. Pure + DOM-free so it is unit-testable.
  */
 import type { ZombieAppearance } from '../../shared/appearance';
-import { SCULPTED_BODIES, SCULPTED_BODY_IDS, isCastBodyId, type CastBodyDef, type CastBodyId, type CastCategory } from '../../shared/cast';
+import { SCULPTED_BODIES, SCULPTED_BODY_IDS, castBody, isCastBodyId, type CastBodyDef, type CastBodyId, type CastCategory } from '../../shared/cast';
+import { isOwnBodyId, ownBody, type OwnBodyInfo } from '../../shared/ownBodies';
 import { isPremiumBodyId } from '../../shared/premiumBodies';
+import { t } from '../../i18n';
 
 /** Category order + i18n key of each heading in the CAZ body picker. */
-export const CAST_CATEGORY_ORDER: readonly CastCategory[] = ['premium', 'zombie', 'boss', 'turned'];
+export const CAST_CATEGORY_ORDER: readonly CastCategory[] = ['own', 'premium', 'zombie', 'boss', 'turned'];
 
 export interface CastGroup {
   category: CastCategory;
   bodies: CastBodyDef[];
 }
 
-/** Every sculpted body grouped by category in CAST_CATEGORY_ORDER (catalogue order inside a group). */
-export function castGroups(): CastGroup[] {
-  return CAST_CATEGORY_ORDER.map((category) => ({ category, bodies: SCULPTED_BODIES.filter((b) => b.category === category) }));
+/**
+ * Every sculpted body grouped by category in CAST_CATEGORY_ORDER (catalogue order inside a group), with the player's own
+ * characters first. No own characters = no such group.
+ */
+export function castGroups(own: readonly OwnBodyInfo[] = []): CastGroup[] {
+  const mine = own.map((o) => castBody(o.id));
+  return CAST_CATEGORY_ORDER.map((category) => ({ category, bodies: category === 'own' ? mine : SCULPTED_BODIES.filter((b) => b.category === category) })).filter((g) => g.category !== 'own' || g.bodies.length > 0);
 }
 
 /** The appearance's cast body, or null for the procedural ("classic") body — also for junk values. */
@@ -36,8 +42,18 @@ function assetBase(): string {
   return base.endsWith('/') ? base : `${base}/`;
 }
 
-/** URL of the square CAZ thumbnail baked by tools/blender/cast (public/assets/ui/cast/<id>.webp; premium: ui/premium). */
+/** Name of a body on the screens: the player's own name for a character they brought, else the translated name. */
+export function castName(id: CastBodyId | 'classic'): string {
+  if (isOwnBodyId(id)) return ownBody(id)?.name ?? t('ownChar.missingName');
+  return t(`cast.${id}`);
+}
+
+/**
+ * URL of the square CAZ thumbnail baked by tools/blender/cast (public/assets/ui/cast/<id>.webp; premium: ui/premium).
+ * An own character's picture was drawn on this device when it was added ('' = not on this device).
+ */
 export function castThumbUrl(id: CastBodyId): string {
+  if (isOwnBodyId(id)) return ownBody(id)?.thumb ?? '';
   return `${assetBase()}assets/ui/${isPremiumBodyId(id) ? 'premium' : 'cast'}/${id}.webp`;
 }
 
@@ -86,6 +102,7 @@ const CROP_OVERRIDES: Partial<Record<CastBodyId, Partial<FaceCrop>>> = {
 };
 
 export function castFaceCrop(id: CastBodyId): FaceCrop {
+  if (isOwnBodyId(id)) return { ...DEFAULT_CROP, ...(ownBody(id)?.crop ?? {}) };
   return { ...DEFAULT_CROP, ...(CROP_OVERRIDES[id] ?? {}) };
 }
 
@@ -102,7 +119,7 @@ export function faceCropRect(c: FaceCrop): { x: number; y: number; w: number; h:
 const NO_EYE_MATERIAL = new Set<CastBodyId>(SCULPTED_BODY_IDS);
 
 export function castEyeColorApplies(id: CastBodyId): boolean {
-  return !NO_EYE_MATERIAL.has(id);
+  return !isOwnBodyId(id) && !NO_EYE_MATERIAL.has(id);
 }
 
 /** Create-a-Zombie options and whether they still apply to `body` (null = classic: everything applies). */

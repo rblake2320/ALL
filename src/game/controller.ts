@@ -60,6 +60,8 @@ export interface GameControllerDeps {
   env?: GameEnv;
   /** Profile economy (src/economy/index.ts createEconomy); optional — absent in tests/fallbacks. */
   economy?: EconomyService | null;
+  /** Characters the player brought from a file (src/ownCharacters); optional — absent in tests/fallbacks. */
+  ownCharacters?: import('../ownCharacters/contracts').OwnCharacters | null;
 }
 
 /** GameController plus bootstrap hooks and the data CAZ/new-game screens need (docs/contract-requests/game.md). */
@@ -488,7 +490,10 @@ function createFeedback(c: Core): FeedbackService {
 
 /** The facade: getters read Core, methods delegate. */
 class Controller implements GameControllerImpl {
-  constructor(private readonly c: Core) {}
+  constructor(
+    private readonly c: Core,
+    private readonly own: GameControllerDeps['ownCharacters'],
+  ) {}
 
   get version(): number {
     return this.c.notifier.version;
@@ -519,6 +524,10 @@ class Controller implements GameControllerImpl {
   get fatalError(): string | null {
     return this.c.fatal;
   }
+  get ownCharacters() {
+    return this.own;
+  }
+
   get economy(): EconomyService | null {
     return this.c.economy;
   }
@@ -922,5 +931,5 @@ export function createGameController(deps: GameControllerDeps): GameControllerIm
   observeWorldClicks(core);
   core.uninstallers.push(log.attach(core.env.window, core.env.document), () => log.flush('dispose'));
   void log.init();
-  return new Controller(core);
+  return new Controller(core, deps.ownCharacters ?? null);
 }

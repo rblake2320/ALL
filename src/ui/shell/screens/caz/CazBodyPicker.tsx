@@ -1,5 +1,5 @@
 /**
- * Create-a-Zombie body-type picker: Classic + the 26 cast bodies (src/shared/cast.ts), grouped by category, as one
+ * Create-a-Zombie body-type picker: Classic, the player's own characters and the cast bodies (src/shared/cast.ts), grouped by category, as one
  * radio group with a roving tabindex. Arrow keys move spatially across the grouped grid (Up/Down jump between
  * category rows), Home/End go to the first/last body; selection follows focus like every other CAZ choice grid.
  * Each tile shows the baked thumbnail (assets/ui/cast/<id>.webp) or a silhouette placeholder if it fails to load.
@@ -11,7 +11,9 @@ import { t } from '../../../../i18n';
 import { Tooltip } from '../../../common/Tooltip';
 import { cx } from '../../../common/cx';
 import { useUid } from '../../../common/uid';
-import { castGroups, castThumbUrl } from '../../../common/castArt';
+import { castGroups, castName, castThumbUrl } from '../../../common/castArt';
+import { isOwnBodyId } from '../../../../shared/ownBodies';
+import { useOwnBodies } from './OwnCharactersPanel';
 import { spatialNeighbor, type TileRect } from './bodyNav';
 import type { EconomyFacade } from '../../../../economy/facade';
 import { BODY_UNLOCKS_LIVE, catalogEntry } from '../../../../economy/catalog';
@@ -56,7 +58,7 @@ export function CazBodyPicker({ value, onChange, labelledBy, economy, tryOn = nu
   const ref = useRef<HTMLDivElement>(null);
   const uid = useUid('body').replace(/[^A-Za-z0-9_-]/g, '');
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
-  const groups = castGroups();
+  const groups = castGroups(useOwnBodies());
   const order: BodyId[] = ['classic', ...groups.flatMap((g) => g.bodies.map((b) => b.id))];
   const current = order.includes(value) ? value : 'classic';
 
@@ -89,10 +91,11 @@ export function CazBodyPicker({ value, onChange, labelledBy, economy, tryOn = nu
 
   const tile = (id: BodyId, i: number) => {
     const checked = id === current;
-    const name = t(`cast.${id}`);
-    const blurb = t(`cast.${id}.blurb`);
+    const own = isOwnBodyId(id);
+    const name = castName(id);
+    const blurb = own ? t('ownChar.blurb') : t(`cast.${id}.blurb`);
     const descId = `${uid}-d-${id}`;
-    const failed = broken.has(id);
+    const failed = broken.has(id) || (id !== 'classic' && castThumbUrl(id) === '');
     const locked = isPremiumBodyId(id) && !canUseBody(id, economy);
     const canSeePrice = economy?.ready === true && (economy.age?.bracket === 'adult' || economy.age?.bracket === 'teen');
     const price = locked && canSeePrice ? catalogEntry(`body:${id}`).priceGG : undefined;

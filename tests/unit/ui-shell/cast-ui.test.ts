@@ -29,7 +29,8 @@ describe('castArt', () => {
     expect(g.slice(1).flatMap((x) => x.bodies.map((b) => b.id)).sort()).toEqual([...CAST_BODY_IDS].sort());
     expect(g[0].bodies.map((b) => b.id)).toEqual([...PREMIUM_BODY_IDS]);
     for (const grp of g) for (const b of grp.bodies) expect(b.category).toBe(grp.category);
-    expect(CAST_CATEGORY_ORDER).toHaveLength(new Set(SCULPTED_BODIES.map((b) => b.category)).size);
+    // plus the player's own characters, a group that is only there when there are some
+    expect([...CAST_CATEGORY_ORDER].sort()).toEqual(['own', ...new Set(SCULPTED_BODIES.map((b) => b.category))].sort());
   });
   it('castBodyOf reads only real cast ids', () => {
     expect(castBodyOf({ ...defaultAppearance(), body: 'gold' })).toBe('gold');

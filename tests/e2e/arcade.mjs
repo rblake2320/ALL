@@ -448,6 +448,8 @@ async function powers() {
   const [plain, wild, dry] = [await bleed(true, false), await bleed(true, true), await bleed(false, true)];
   check('violence: extreme shows far more blood, and none with Blood off', plain > 0 && wild > plain * 1.5 && dry === 0, `${plain} ${wild} ${dry}`);
   const before = await page.evaluate(() => window.__afterlife.game.arcadeProgress.xp);
+  // getting up after the knockdown, a fighter cannot be hit for a moment: a punch thrown then rightly misses
+  await until(page, () => window.__arcade.match.state.fighters.every((f) => f.safe === 0));
   await page.evaluate(() => { const [a, b] = window.__arcade.match.state.fighters; a.wins = 1; b.health = 1; a.x = b.x - 750; });
   await page.keyboard.down('KeyJ');
   await page.waitForSelector('[data-testid="arcade-prize"]', { timeout: 90_000 });

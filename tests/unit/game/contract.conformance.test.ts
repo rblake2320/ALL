@@ -52,6 +52,8 @@ const MEMBERS = {
   validateCazDetailed: 'method',
   startGame: 'async',
   createCazPreview: 'method',
+  arcadeAllowed: 'value',
+  createArcadeStage: 'method',
   listSaves: 'async',
   saveGame: 'async',
   saveSoon: 'method',
@@ -184,7 +186,7 @@ describe('GameController contract: member inventory', () => {
     }
     expect(missing).toEqual([]);
     expect(wrongKind).toEqual([]);
-    expect(Object.keys(MEMBERS).length).toBe(119); // world walkTo plus home services plus own characters; exhaustive via satisfies
+    expect(Object.keys(MEMBERS).length).toBe(121); // world walkTo plus home services plus own characters plus game modes; exhaustive via satisfies
   });
 });
 

@@ -11,6 +11,7 @@ import type {
   ModelLibrary,
   PickResult,
   PlacementGhost,
+  ArcadeStage,
   PreviewStage,
   AutoQualityStatus,
   GraphicsInfo,
@@ -65,6 +66,7 @@ import { resolvePick } from './picking/scenePick';
 import { encodeSnapshot } from './core/snapshot';
 import { ThumbnailRenderer } from './thumbs/thumbnails';
 import { createPreviewStage } from './thumbs/previewStage';
+import { createArcadeStage } from './arcade/arcadeStage';
 import { clamp, finiteOr, safeReady, delay } from './core/math';
 import { WorldView, type WorldViewStats } from './world/worldView';
 import { followFrameOffset, type FollowOffset } from './camera/followFraming';
@@ -1463,6 +1465,17 @@ export class Renderer implements RendererAPI, RendererDebug {
     };
     previews.add(wrapped);
     return wrapped;
+  }
+
+  createArcadeStage(canvas: HTMLCanvasElement): ArcadeStage {
+    return createArcadeStage(canvas, {
+      characters: this.characters,
+      models: this.models,
+      warn: this.warn,
+      quality: this.quality,
+      pixelRatio: effectivePixelRatio(this.quality.level, this.devicePixelRatio, this.cssWidth, this.cssHeight, this.pixelRatioExplicit),
+      reduceMotion: this.reduceMotionSetting || prefersReducedMotion(),
+    });
   }
 
   snapshot(width: number, height: number): string {

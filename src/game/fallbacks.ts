@@ -2,11 +2,11 @@
  * Degraded-mode stand-ins used by the bootstrap / controller when a dependency fails, so the game still starts:
  *  - memory SaveManager (storage blocked, e.g. private mode with IndexedDB disabled) — saves last for the session
  *  - memory ProfileStore
- *  - no-op PreviewStage (CAZ preview could not get a WebGL context)
+ *  - no-op PreviewStage / ArcadeStage (the preview or the fight could not get a WebGL context)
  * These are adapters inside GAME's own files, not replacements for PLATFORM's implementations.
  */
 import type { LoadResult, ProfileStore, SaveManager, SaveMeta, SaveResult, SaveSlotInfo, StorageBackend } from '../persistence/contracts';
-import type { PreviewStage } from '../render/contracts';
+import type { ArcadeStage, PreviewStage } from '../render/contracts';
 import type { WorldState } from '../sim/types';
 import { newWorldLineage } from '../persistence/lineage';
 
@@ -18,6 +18,18 @@ export function noopPreviewStage(): PreviewStage {
     setExpression: () => undefined,
     setYaw: () => undefined,
     resize: () => undefined,
+    dispose: () => undefined,
+  };
+}
+
+/** The fight still runs and can be heard and read in the health bars when no picture is possible. */
+export function noopArcadeStage(): ArcadeStage {
+  return {
+    setFighters: () => undefined,
+    bodyStatus: () => 'ready',
+    frame: () => undefined,
+    resize: () => undefined,
+    stats: () => ({ calls: 0, triangles: 0 }),
     dispose: () => undefined,
   };
 }

@@ -32,7 +32,10 @@ export function chooseMusic(c: MusicContext): MusicChoice {
       return 'none';
     case 'loading':
     case 'menu':
+    case 'modes':
       return 'menu';
+    case 'arcade':
+      return 'party';
     case 'newGame':
     case 'caz':
       return 'caz';

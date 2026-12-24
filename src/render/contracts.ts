@@ -243,6 +243,26 @@ export interface PreviewStage {
   dispose(): void;
 }
 
+/** One displayed frame of an Arcade Fight (docs/ARCADE_FIGHT.md): read only, the picture never changes the fight. */
+export interface ArcadeFrame {
+  state: import('../arcade/engine').FightState;
+  /** Positions one engine frame earlier, and how far between the two to draw (0..1). */
+  before: readonly [{ x: number; y: number }, { x: number; y: number }];
+  alpha: number;
+  events: readonly import('../arcade/engine').FightEvent[];
+}
+
+/** The Arcade Fight picture on its own canvas. Every method is safe to call at any time, also after dispose(). */
+export interface ArcadeStage {
+  setFighters(a: ZombieAppearance, b: ZombieAppearance): void;
+  /** Whether the fighter shows the body it asked for (same meanings as PreviewStage.bodyStatus). */
+  bodyStatus(side: 0 | 1): PreviewBodyStatus;
+  frame(frame: ArcadeFrame, dtSec: number): void;
+  resize(w: number, h: number): void;
+  stats(): { calls: number; triangles: number };
+  dispose(): void;
+}
+
 /** The camera-follow seam of the renderer (W-025 S5): `CameraFollowApi` from src/shared/world.ts. */
 export type RendererCameraFollow = CameraFollowApi;
 export type PreviewBodyStatus = 'ready' | 'loading' | 'offline' | 'unavailable';
@@ -356,6 +376,8 @@ export interface RendererAPI {
   thumbnail(modelId: string, tint?: string | null): Promise<string>;
   /** Turntable character preview for Create-a-Zombie. */
   createPreview(canvas: HTMLCanvasElement): PreviewStage;
+  /** Arcade Fight's own stage on its own canvas (docs/ARCADE_FIGHT.md). Optional for stand-ins. */
+  createArcadeStage?(canvas: HTMLCanvasElement): ArcadeStage;
   /** Screenshot of the current view (JPEG data URL, ≤ 64 KB; quality steps down to fit; '' without a GL context) for save thumbnails. */
   snapshot(width: number, height: number): string;
   /** Approximate frames per second (for the perf overlay / auto quality). */

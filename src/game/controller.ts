@@ -17,7 +17,7 @@ import type { BuildTool, BuyState, CazState, DialogId, GameController, OpenMenu,
 import type { BuildCommand, CommandResult, ContentRegistry, HomeCommand, JobCommand, LotTemplate, PetCommand, MenuEntry, NewMemberSpec, SimulationAPI } from '../sim/contracts';
 import type { AgentId, EdgeKey, ObjectId, Speed, TargetRef } from '../sim/types';
 import type { WorldRouteResult, WorldRouteTarget } from '../shared/world';
-import type { GraphicsInfo, Perspective, PreviewStage, RendererAPI, ViewMode, WallMode } from '../render/contracts';
+import type { ArcadeStage, GraphicsInfo, Perspective, PreviewStage, RendererAPI, ViewMode, WallMode } from '../render/contracts';
 import type { AudioAPI } from '../audio/contracts';
 import type { LoadResult, ProfileStore, SaveManager, SaveResult, SaveSlotInfo } from '../persistence/contracts';
 import type { SfxId } from '../shared/audioIds';
@@ -45,6 +45,7 @@ import { updateMusic } from './media';
 import { frame, onRenderError } from './frame';
 import * as life from './lifecycle';
 import * as cazFlow from './cazFlow';
+import * as modes from './modes';
 import type { EconomyService } from '../economy/service';
 import { FeedbackService } from './feedback';
 import { SessionLogService } from './sessionLog';
@@ -584,6 +585,12 @@ class Controller implements GameControllerImpl {
   }
   createCazPreview(canvas: HTMLCanvasElement): PreviewStage {
     return cazFlow.createCazPreview(this.c, canvas);
+  }
+  get arcadeAllowed(): boolean {
+    return modes.arcadeAllowed(this.c);
+  }
+  createArcadeStage(canvas: HTMLCanvasElement): ArcadeStage {
+    return modes.createArcadeStage(this.c, canvas);
   }
 
   // saves

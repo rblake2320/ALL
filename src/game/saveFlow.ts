@@ -22,6 +22,7 @@ import type { RendererAPI } from '../render/contracts';
 import type { AgentId, NotificationKind } from '../sim/types';
 import type { SfxId } from '../shared/audioIds';
 import type { Screen, Settings } from './contracts';
+import { isWorldScreen } from './screens';
 import type { GameEnv } from './env';
 import type { GameSession } from './session';
 import { AutosaveScheduler, formatSaveLabel, type AutosaveOutcome, type AutosaveWriteResult } from './autosave';
@@ -116,7 +117,7 @@ export class SaveFlow {
       },
       canAutosave: () => {
         const s = host.session();
-        return host.screen() === 'game' && !!s && !s.gameOver && !host.choicePending();
+        return isWorldScreen(host.screen()) && !!s && !s.gameOver && !host.choicePending();
       },
       signature: () => {
         const s = host.session();

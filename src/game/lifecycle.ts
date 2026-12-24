@@ -23,12 +23,13 @@ import { fatalMessage, installGlobalErrorHandlers } from './fatal';
 import { describeError } from './diagnostics';
 import { isValidSlotId, withResponsiveTimeout, withTimeout } from './saves';
 import { disposePreviews, validateCaz } from './cazFlow';
+import { disposeArcadeStages, isAwayScreen, openMode } from './modes';
 import { freeTextNamesForBracket, isPresetHouseholdName } from './names';
 import { readOwnData } from './settings';
 import { checkPersistentStorage } from './storageGuard';
 import { unownedPetLook, unownedPremiumBody } from './premiumAccess';
 
-const SCREENS: readonly Screen[] = ['boot', 'menu', 'newGame', 'caz', 'loading', 'game', 'gameOver'];
+const SCREENS: readonly Screen[] = ['boot', 'menu', 'newGame', 'caz', 'loading', 'game', 'gameOver', 'modes', 'arcade'];
 export const ASSET_TIMEOUT_MS = 90_000;
 /** Responsive time (withResponsiveTimeout): a main thread busy booting must not read as "no stored settings" (W-134). */
 const PROFILE_TIMEOUT_MS = 5_000;
@@ -247,12 +248,12 @@ export function syncAudioMute(c: Core): void {
 function bestEffortSave(c: Core, reason: string): void {
   // The journal first: a small write that lands even when the page dies before the full autosave does.
   if (c.session) void c.saveFlow.flushJournal();
-  if (c.inGame()) void c.saveFlow.autosaveNow(reason);
+  if (c.holdsWorld()) void c.saveFlow.autosaveNow(reason);
   void c.profileWriter.flush();
 }
 
 function onBeforeUnload(c: Core, e: BeforeUnloadEvent): void {
-  const dirty = c.inGame() && c.saveFlow.autosave.dirty();
+  const dirty = c.holdsWorld() && c.saveFlow.autosave.dirty();
   bestEffortSave(c, 'unload');
   // Browser-only "leave site?" guard while unsaved progress is being written. Never in Electron (it would silently
   // block closing the window) and never under automation (it would cancel test navigations).
@@ -461,6 +462,7 @@ export function dispose(c: Core): void {
   // A boot still waiting for assets resolves now (and its 90 s timer is cleared).
   c.assetsWaiter?.();
   disposePreviews(c);
+  disposeArcadeStages(c);
   c.router.stopAll(c.audio);
   void c.profileWriter.flush();
   // Final journal flush + release its cross-window lock (HMR / a second bootstrap must not keep it).
@@ -486,9 +488,20 @@ export function goto(c: Core, target: Screen): void {
   }
   const cur = c.screen;
   if (target === cur || cur === 'boot' || cur === 'loading') return;
+  // a world waiting behind the mode menu or a fight is still being played: leaving it saves it, like leaving the game
+  const inWorld = cur === 'game' || (isAwayScreen(cur) && c.session !== null);
+  if (cur === 'arcade') {
+    disposeArcadeStages(c);
+    // when saving the world on the way out fails the player stays in the app: on the mode menu, not in an empty ring
+    if (inWorld && target !== 'game' && target !== 'modes') c.setScreen('modes');
+  }
   switch (target) {
+    case 'modes':
+    case 'arcade':
+      openMode(c, target);
+      return;
     case 'menu':
-      if (cur === 'game') void quitToMenu(c);
+      if (inWorld) void quitToMenu(c);
       else {
         if (cur === 'gameOver') teardownSession(c);
         enterMenu(c);
@@ -496,7 +509,7 @@ export function goto(c: Core, target: Screen): void {
       return;
     case 'newGame':
     case 'caz':
-      if (cur === 'game') {
+      if (inWorld) {
         void quitToMenu(c).then(() => {
           if (c.screen === 'menu') openCaz(c, target, true);
         });
@@ -519,7 +532,7 @@ export function goto(c: Core, target: Screen): void {
 export function beginNewGame(c: Core): void {
   const cur = c.screen;
   if (cur === 'boot' || cur === 'loading' || c.fatal !== null || c.disposed) return;
-  if (cur === 'game') {
+  if (cur === 'game' || (isAwayScreen(cur) && c.session !== null)) {
     void quitToMenu(c).then(() => {
       if (c.screen === 'menu') openCaz(c, 'caz', true);
     });
@@ -731,10 +744,10 @@ export function quitToMenu(c: Core): Promise<void> {
     async () => {
       const s = c.session;
       if (!s) {
-        if (c.screen === 'newGame' || c.screen === 'caz' || c.screen === 'gameOver') enterMenu(c);
+        if (c.screen === 'newGame' || c.screen === 'caz' || c.screen === 'gameOver' || isAwayScreen(c.screen)) enterMenu(c);
         return;
       }
-      if (c.inGame()) {
+      if (c.holdsWorld()) {
         const anyway = c.env.now() < c.quitAnywayUntil;
         if (!anyway) {
           c.play.hold('transition');
@@ -768,7 +781,7 @@ export function quitApp(c: Core): void {
   c.quittingApp = true;
   void (async () => {
     try {
-      if (c.inGame()) await withTimeout(c.saveFlow.autosaveNow('quitApp'), QUIT_SAVE_TIMEOUT_MS, c.env, () => 'failed' as const);
+      if (c.holdsWorld()) await withTimeout(c.saveFlow.autosaveNow('quitApp'), QUIT_SAVE_TIMEOUT_MS, c.env, () => 'failed' as const);
       await withTimeout(c.profileWriter.flush().then(() => true), 2000, c.env, () => false);
       native.quit();
     } catch (e) {

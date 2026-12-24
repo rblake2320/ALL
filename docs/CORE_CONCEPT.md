@@ -60,6 +60,7 @@ and each kind plays differently, so there is always another one to try.
 | Duo | 2 | You and a friend |
 | Crew run | 4 | The standard group: a full household, or four friends with one zombie each |
 | Raid | 8 | Two crews, harder bosses, the best rewards |
+| Arcade Fight | 1 | One on one against the computer, from the Game Modes menu ([ARCADE_FIGHT.md](ARCADE_FIGHT.md)). Built |
 | Versus arena | by queue | Player against player, only for those who queue for it |
 | Home attack / defence | crew | The scheduled event of section 5 |
 

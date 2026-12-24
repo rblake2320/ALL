@@ -7,7 +7,7 @@
  * whatever they need from the controller/sim on each notification (use the `useGame()` hook in src/ui/hooks.ts).
  */
 import type { SimulationAPI, MenuEntry, NewGameOptions, NewMemberSpec, BuildCommand, CommandResult } from '../sim/contracts';
-import type { RendererAPI, WallMode, Perspective, ViewMode, AutoQualityLevel, QualitySetting, GraphicsInfo, PreviewStage } from '../render/contracts';
+import type { RendererAPI, WallMode, Perspective, ViewMode, AutoQualityLevel, QualitySetting, GraphicsInfo, PreviewStage, ArcadeStage } from '../render/contracts';
 import type { AudioAPI, AudioVolumes } from '../audio/contracts';
 import type { SaveSlotInfo, LoadResult, SaveResult } from '../persistence/contracts';
 import type { Speed, AgentId, ObjectId, TargetRef, Notification, EdgeKey } from '../sim/types';
@@ -15,7 +15,7 @@ import type { Rot } from '../shared/dimensions';
 import type { WorldRouteResult, WorldRouteTarget } from '../shared/world';
 import type { SfxId } from '../shared/audioIds';
 
-export type Screen = 'boot' | 'menu' | 'newGame' | 'caz' | 'loading' | 'game' | 'gameOver';
+export type Screen = 'boot' | 'menu' | 'newGame' | 'caz' | 'loading' | 'game' | 'gameOver' | 'modes' | 'arcade';
 
 export interface Settings {
   /** 'auto' (default, W-039): GPU tier + first-run probe pick Low/Medium/High, downgraded at runtime when too slow. */
@@ -198,6 +198,16 @@ export interface GameController {
   }[];
   startGame(): Promise<void>;
   createCazPreview(canvas: HTMLCanvasElement): PreviewStage;
+
+  // Game modes (docs/ARCADE_FIGHT.md)
+  /**
+   * May this profile open Arcade Fight (and so the mode menu)? 15 and over only; an unanswered age question, a child
+   * profile and a missing economy are all false. goto('modes') / goto('arcade') refuse without it. Opened from a
+   * running game, both keep that world in memory, stopped, until goto('game').
+   */
+  readonly arcadeAllowed: boolean;
+  /** The fight's picture on its own canvas; released when the arcade screen is left. */
+  createArcadeStage(canvas: HTMLCanvasElement): ArcadeStage;
 
   // Saves
   listSaves(): Promise<SaveSlotInfo[]>;

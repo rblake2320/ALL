@@ -3,11 +3,12 @@
  * transitions (menu → new game → CAZ → loading → game → pause/settings/saves …), in-memory saves, mock
  * renderer/audio. Not shipped.
  */
+import { noopArcadeStage } from '../../../game/fallbacks';
 import { DEFAULT_SETTINGS, type BuildTool, type BuyState, type CazState, type DialogId, type GameController, type OpenMenu, type Screen, type Settings, type Toast } from '../../../game/contracts';
 import type { SaveResult, LoadResult, SaveSlotInfo } from '../../../persistence/contracts';
 import type { BuildCommand, CommandResult, ContentRegistry, MenuEntry, NewMemberSpec, SimulationAPI } from '../../../sim/contracts';
 import type { AgentId, EdgeKey, ObjectId, Speed, TargetRef } from '../../../sim/types';
-import type { PreviewStage, ViewMode, WallMode } from '../../../render/contracts';
+import type { ArcadeStage, PreviewStage, ViewMode, WallMode } from '../../../render/contracts';
 import { ACCESSORIES, BOTTOM_STYLES, EYE_STYLES, HAIR_STYLES, SKIN_TONES, TOP_STYLES, defaultAppearance, type ZombieAppearance } from '../../../shared/appearance';
 import type { SfxId } from '../../../shared/audioIds';
 import { CLOTHES_COLORS, EYE_COLORS, FALLBACK_ASPIRATIONS, FALLBACK_TRAITS, HAIR_COLORS, MAX_MEMBERS, SHOE_COLORS } from '../data';
@@ -304,6 +305,11 @@ export class MockGame implements GameController {
   }
   createCazPreview(canvas: HTMLCanvasElement): PreviewStage {
     return this.renderer.createPreview(canvas);
+  }
+
+  readonly arcadeAllowed = true;
+  createArcadeStage(): ArcadeStage {
+    return noopArcadeStage();
   }
 
   // ── saves ──

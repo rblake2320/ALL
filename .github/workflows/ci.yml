@@ -256,6 +256,12 @@ jobs:
         if: hashFiles('tests/e2e/own-character.mjs') != ''
         run: npm run e2e:own-character -- --no-build
 
+      # Game modes and Arcade Fight: closed to profiles under 15, playable with keys and fingers, the home behind it
+      # unchanged, and every screen fits from 360 px up. Uses the dist/ built above.
+      - name: e2e game modes and Arcade Fight
+        if: hashFiles('tests/e2e/arcade.mjs') != ''
+        run: npm run e2e:arcade -- --no-build
+
       # tests/e2e/run.mjs writes report.json + screenshots to dev/out/e2e (E2E_OUT overrides it).
 
       # GitHub artifact storage has its own quota (run 43144265722: "Artifact storage quota has been hit" failed a job

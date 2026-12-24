@@ -167,9 +167,12 @@ try {
     await page.waitForTimeout(6000);
     await shot('game');
   }
-  await ctx.setOffline(false);
-  const portrait = await page.evaluate((id) => document.querySelector(`[data-cast="${id}"] image`)?.getAttribute('href')?.slice(0, 15) ?? null, c.id);
+  // the household panel is drawn a moment after the game starts; still offline here
+  const portraitOf = (id) => document.querySelector(`[data-cast="${id}"] image`)?.getAttribute('href')?.slice(0, 15) ?? null;
+  await until(portraitOf, c.id).catch(() => undefined);
+  const portrait = await page.evaluate(portraitOf, c.id);
   check('its portrait is the picture made on this device', portrait === 'data:image/webp', String(portrait));
+  await ctx.setOffline(false);
 
   // ───────── remove ─────────
   await page.evaluate((id) => window.__afterlife.game.ownCharacters.remove(id), c.id);

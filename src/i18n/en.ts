@@ -165,6 +165,7 @@ export const en = {
   'arcade.leave': 'Leave the ring',
   'arcade.pad': 'Fight buttons',
   'arcade.hint': 'J punch · K kick · L heavy · U throw · Space block · I power · Esc pause',
+  'arcade.hintPad': '{punch} punch · {kick} kick · {heavy} heavy · {grab} throw · {block} block · {power} power · {pause} pause',
   'arcade.button.left': 'Left',
   'arcade.button.right': 'Right',
   'arcade.button.up': 'Jump',

@@ -19,6 +19,7 @@ import { Truncate } from '../common/Truncate';
 import { cx } from '../common/cx';
 import { ControlsHelp, type Card } from './ArcadeScreen';
 import { ARCADE_KEYS, HeldButtons } from './controls';
+import { allPadsMask, connectedPads, PadGate, PAD_LABELS, padStyle, type PadStyle } from './gamepad';
 import { hudState, sameHud, type HudState } from './hudState';
 import { playFightSounds } from './sounds';
 
@@ -53,12 +54,15 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const held = useRef(new HeldButtons());
+  const gate = useRef(new PadGate());
   const [match] = useState(() => new ArcadeMatch(card.level, card.seed, !(game.settings.reduceMotion || osReducedMotion())));
   const [hud, setHud] = useState<HudState>(() => hudState(match.state));
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const [paused, setPaused] = useState(false);
   const [touch, setTouch] = useState(coarsePointer);
+  /** Set once a controller is used in this fight, so the hint names its buttons. */
+  const [padKind, setPadKind] = useState<PadStyle | null>(null);
   const [combo, setCombo] = useState<{ side: 0 | 1; n: number; at: number } | null>(null);
   const blocked = paused || game.dialog !== null || hud.done;
   const blockedRef = useRef(blocked);
@@ -87,6 +91,8 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
     const began = prev;
     let go = false;
     let shown = hudState(match.state);
+    let padSeen = false;
+    let wasRunning = false;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.25, Math.max(0, (now - prev) / 1000));
@@ -100,8 +106,18 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
         }
       }
       const running = go && !blockedRef.current;
+      const padHeld = allPadsMask();
+      // also on the frame it goes on: the menu may have closed earlier in this same frame
+      if (!running || !wasRunning) gate.current.hold(padHeld);
+      wasRunning = running;
+      const buttons = held.current.mask | gate.current.read(padHeld);
+      if (padHeld !== 0 && !padSeen) {
+        padSeen = true;
+        setPadKind(padStyle(connectedPads()[0]?.id));
+        setTouch(false);
+      }
       // the ending keeps moving behind the result window
-      const events = running || (go && match.state.phase === 'matchEnd') ? match.advance(dt, held.current.mask) : [];
+      const events = running || (go && match.state.phase === 'matchEnd') ? match.advance(dt, buttons) : [];
       playFightSounds(game.audio, events, pitch);
       for (const e of events) if (e.type === 'hit' && e.combo > 1) setCombo({ side: e.side, n: e.combo, at: now });
       stage.frame({ state: match.state, before: match.before, alpha: match.alpha, events }, running || match.state.phase === 'matchEnd' || !go ? dt : 0);
@@ -159,12 +175,14 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', away);
+    window.addEventListener('gamepaddisconnected', away); // a flat battery must not lose the round
     window.addEventListener('pointerdown', finger);
     document.addEventListener('visibilitychange', hidden);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', away);
+      window.removeEventListener('gamepaddisconnected', away);
       window.removeEventListener('pointerdown', finger);
       document.removeEventListener('visibilitychange', hidden);
       keys.clear();
@@ -267,7 +285,7 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
         </div>
       ) : (
         <div class="ar-hint" aria-hidden="true">
-          {t('arcade.hint')}
+          {padKind ? t('arcade.hintPad', PAD_LABELS[padKind] as Record<string, string>) : t('arcade.hint')}
         </div>
       )}
       {paused && !hud.done ? (

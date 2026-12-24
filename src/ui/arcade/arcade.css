@@ -476,3 +476,10 @@ html.reduce-motion .ar-banner {
     animation: none;
   }
 }
+
+/* with a controller the focus is always shown, also on choices that are not tab stops */
+html.pad-nav .ui-root :focus,
+html.pad-nav .ui-portal :focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

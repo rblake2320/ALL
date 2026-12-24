@@ -20,6 +20,7 @@ import { CreateZombieScreen } from './shell/screens/CreateZombieScreen';
 import { GameOverScreen } from './shell/screens/GameOverScreen';
 import { ModesScreen } from './arcade/ModesScreen';
 import { ArcadeScreen } from './arcade/ArcadeScreen';
+import { PadMenus } from './arcade/PadMenus';
 import { ShellDialogs } from './shell/ShellDialogs';
 import { ShellToasts } from './shell/ShellToasts';
 import { FatalScreen } from './shell/FatalScreen';
@@ -92,6 +93,7 @@ function Shell() {
       <ShellDialogs />
       <StoreLayer screen={screen} />
       <FeedbackLayer />
+      <PadMenus />
       {/* In game the HUD owns toasts; elsewhere the shell shows them (import/export results, failed loads…). */}
       {screen !== 'game' ? <ShellToasts /> : null}
     </div>

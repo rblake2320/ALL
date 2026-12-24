@@ -5,7 +5,7 @@
  *   node tests/e2e/arcade.mjs [--shots=<dir>] [--no-build] [--url=<running game>]
  *
  * Proves (1) a profile under 15 never sees or reaches the modes, (2) menu, fighter choice, fight, result and rematch work
- * with the keyboard and with fingers, (3) the ring shows the chosen bodies and really moves, (4) Escape and a lost window
+ * with the keyboard, with fingers and with a (simulated) controller, (3) the ring shows the chosen bodies and really moves, (4) Escape and a lost window
  * pause the fight, (5) a home that was being played stands still, is saved and comes back, (6) every screen fits
  * from 360 px to 1920 px and at 200% zoom with long names, and (7) nothing is sent anywhere.
  * Exit 0 = every check passed.
@@ -40,8 +40,9 @@ const errors = [];
 const sent = [];
 let crashed = null;
 
-async function open(age, opts = {}) {
+async function open(age, opts = {}, init = null) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts });
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   page.setDefaultTimeout(60_000);
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -273,10 +274,85 @@ async function fingers() {
   await ctx.close();
 }
 
+/** A simulated pad (standard layout): no hand touches the keyboard or mouse from the main menu to the result. */
+async function controller() {
+  const { ctx, page } = await open(30, {}, () => {
+    window.__pad = { id: 'DualSense Wireless Controller (Vendor: 054c)', index: 0, connected: false, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => (window.__pad.connected ? [null, window.__pad] : []);
+  });
+  const set = (i, on) => page.evaluate(([i, on]) => { window.__pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, [i, on]);
+  // a press lasts two drawn frames, not a time: on a busy machine a timed one can fall between two frames unseen
+  const tap = (i) => page.evaluate(async (i) => {
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    window.__pad.buttons[i] = { pressed: true, value: 1 };
+    await frame();
+    await frame();
+    window.__pad.buttons[i] = { pressed: false, value: 0 };
+    await frame();
+    await frame();
+  }, i);
+  const focused = (sel) => page.evaluate((s) => !!document.activeElement?.closest(s), sel);
+  const walkTo = async (sel, dir) => {
+    for (let i = 0; i < 40 && !(await focused(sel)); i++) await tap(dir);
+    return focused(sel);
+  };
+  await page.evaluate(() => { window.__pad.connected = true; window.dispatchEvent(new Event('gamepadconnected')); });
+  check('controller: the main menu reaches Game Modes', await walkTo('[data-testid="menu-modes"]', 13));
+  await tap(0);
+  await page.waitForSelector('[data-testid="modes"]');
+  await walkTo('[data-mode="arcade"]', 15);
+  await tap(0);
+  await page.waitForSelector('[data-testid="arcade-select"]');
+  check('controller: the focus shows', await page.evaluate(() => document.documentElement.classList.contains('pad-nav') && getComputedStyle(document.activeElement).outlineStyle === 'solid'));
+  await walkTo('[data-testid="arcade-me"]', 12);
+  check('controller: down from the fighters reaches the bottom row', await walkTo('.ar-select .sh-newgame__foot', 13));
+  check('controller: and Fight is on it', await walkTo('[data-testid="arcade-start"]', 15));
+  await shot(page, 'pad-select');
+  await tap(0);
+  await inRing(page);
+  await page.evaluate(() => { window.__arcade.match.rival = () => 0; });
+  const x = await page.evaluate(() => window.__arcade.match.state.fighters[0].x);
+  await page.evaluate(() => { window.__pad.axes[0] = 1; });
+  await until(page, (v) => window.__arcade.match.state.fighters[0].x > v + 200, x);
+  await page.evaluate(() => { window.__pad.axes[0] = 0; });
+  await until(page, () => window.__arcade.match.state.fighters[0].walking === 0);
+  await page.evaluate(() => { const [a, b] = window.__arcade.match.state.fighters; a.x = b.x - 750; });
+  await set(2, true);
+  await until(page, () => window.__arcade.match.state.fighters[1].health < 1000);
+  await set(2, false);
+  check('controller: the stick walks and Square punches', true);
+  check('controller: the hint names its own buttons', /□ punch/.test(await page.locator('.ar-hint').innerText()));
+  await tap(9);
+  await page.waitForSelector('[role="dialog"]');
+  // back closes the pause window; that press must not come out as a throw, whichever loop reads it first
+  await page.evaluate(() => { const m = window.__arcade.match; const drive = m.advance.bind(m); window.__moves = []; m.advance = (dt, b) => { const ev = drive(dt, b); window.__moves.push(...ev.filter((e) => e.type === 'swing' && e.side === 0).map((e) => e.move)); return ev; }; });
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) await tap(9);
+    await page.waitForSelector('[role="dialog"]');
+    await tap(1);
+    await until(page, () => !document.querySelector('[role="dialog"]'));
+    await page.waitForTimeout(150);
+  }
+  const moves = await page.evaluate(() => window.__moves);
+  check('controller: Options pauses, Circle resumes without throwing', moves.length === 0, moves.join());
+  await page.evaluate(() => { window.__pad.connected = false; window.dispatchEvent(new Event('gamepaddisconnected')); });
+  await page.waitForSelector('[role="dialog"]');
+  check('controller: losing it pauses the fight', true);
+  await page.evaluate(() => window.__afterlife.game.goto('modes'));
+  await page.waitForSelector('[data-testid="modes"]');
+  await page.evaluate(() => { window.__pad.connected = true; window.dispatchEvent(new Event('gamepadconnected')); window.__afterlife.game.goto('arcade'); });
+  await page.waitForSelector('[data-testid="arcade-select"]');
+  await page.waitForTimeout(300);
+  await tap(9);
+  await inRing(page);
+  check('controller: Options starts the fight from fighter choice', true);
+  await ctx.close();
+}
+
 try {
   // independent profiles: two at a time keeps the software renderer honest
   await Promise.all([child().then(fingers), keyboard()]);
-  await home();
+  await Promise.all([home(), controller()]);
   check('nothing was sent', sent.length === 0, sent.slice(0, 3).join());
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

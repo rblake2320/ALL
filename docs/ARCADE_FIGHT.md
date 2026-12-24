@@ -25,17 +25,22 @@ Fighters: every body the profile may use, the player's own characters, and the z
 **A body is only a look:** health, speed, reach and damage are the same for all. Very tall and very small bodies are
 drawn closer to one size, because they share one reach.
 
-| Key | Touch | Does |
-|---|---|---|
-| A, D or arrows | Left, Right | Walk |
-| W or Up | Jump | Jump; any strike in the air is a jump kick |
-| S or Down | Duck | Duck: punches and throws miss |
-| Space | Block | Stops strikes, not throws |
-| J | Punch | Press again as it lands: jab, cross, hook |
-| K | Kick | While ducking: a sweep |
-| L | Heavy | Slow and strong; while ducking: an uppercut |
-| U | Throw | Beats a block |
-| I | Power | Grave Slam, when the power bar is full |
+| Key | Touch | Controller (Xbox / PlayStation) | Does |
+|---|---|---|---|
+| A, D or arrows | Left, Right | Pad or left stick | Walk |
+| W or Up | Jump | Up | Jump; any strike in the air is a jump kick |
+| S or Down | Duck | Down | Duck: punches and throws miss |
+| Space | Block | LB, RB, LT / L1, R1, L2 | Stops strikes, not throws |
+| J | Punch | X / Square | Press again as it lands: jab, cross, hook |
+| K | Kick | A / Cross | While ducking: a sweep |
+| L | Heavy | Y / Triangle | Slow and strong; while ducking: an uppercut |
+| U | Throw | B / Circle | Beats a block |
+| I | Power | RT / R2 | Grave Slam, when the power bar is full |
+
+**Controllers.** Any pad the browser reports works, mapped by the standard button layout. In the main menu, the mode menu,
+fighter choice and their windows the pad moves the focus, A / Cross presses and B / Circle goes back; Menu / Options
+starts the fight from fighter choice and pauses a fight. A controller that disconnects pauses the fight. Typing (the first-run age question) and Home Life still
+need a keyboard, mouse or touch. Tested with a simulated controller only.
 
 Hits beat throws, throws beat blocks, blocks beat hits.
 
@@ -57,7 +62,7 @@ and what they are doing, 15 to 34 frames late depending on the level. It never s
 | Real time to steps, knock-out slow motion | `src/arcade/match.ts` |
 | Arena, camera, effects | `src/render/arcade/` |
 | Poses: one table for every body, hands and feet placed by two-bone reach | `src/render/arcade/poses.ts`, `fightRig.ts` |
-| Screens | `src/ui/arcade/` |
+| Screens, keys, touch, controllers | `src/ui/arcade/` |
 
 The rules import nothing from the home simulation, so a fight cannot change a save. The same buttons and seed give the
 same fight on every machine, at any frame rate.
@@ -68,8 +73,8 @@ Reduce motion turns off camera shake, slow motion, camera zoom and banner moveme
 
 - `npx vitest run tests/unit/arcade`: rules, fairness between the sides, computer, age limit, waiting home, and the
   poses on every shipped character file.
-- `npm run e2e:arcade`: the built game in a browser, keyboard and touch, from 360 to 1920 pixels wide.
+- `npm run e2e:arcade`: the built game in a browser, keyboard, touch and a simulated controller, from 360 to 1920 pixels wide.
 
 ## Not built
 
-A second player, gamepads, rewards, more arenas and online fights.
+A second player, rewards, more arenas and online fights.

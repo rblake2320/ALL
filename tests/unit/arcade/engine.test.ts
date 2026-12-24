@@ -171,6 +171,22 @@ describe('arcade engine', () => {
     for (let i = 0; i < 60; i++) for (const e of step(s, i % 2 ? BTN.punch : 0, 0)) if (e.type === 'hit') seen.push(e.move);
     expect(seen.slice(0, 3)).toEqual(['jab', 'cross', 'hook']);
     expect(seen[3] ?? 'jab').toBe('jab');
+    // a kick that landed is not cut short by a punch, but is by a heavy
+    for (const [next, chains] of [[BTN.punch, false], [BTN.kick, false], [BTN.heavy, true]] as const) {
+      const k = ready(700);
+      while (k.fighters[0].contact === 0) step(k, k.fighters[0].act === 'free' ? BTN.kick : 0, 0);
+      const swings = run(k, MOVES.kick.hitstop + 6, (i) => (i > 1 ? next : 0), 0).filter((e) => e.type === 'swing');
+      expect(swings.length, String(next)).toBe(chains ? 1 : 0);
+    }
+  });
+
+  it('the seventh hit of a combo knocks down, whatever it was', () => {
+    for (const [before, falls] of [[RULES.comboCap - 2, false], [RULES.comboCap - 1, true]] as const) {
+      const s = ready(700);
+      Object.assign(s.fighters[1], { act: 'hitstun', len: 60, t: 0, comboTaken: before });
+      while (s.fighters[1].comboTaken === before) step(s, s.fighters[0].act === 'free' ? BTN.punch : 0, 0);
+      expect(s.fighters[1].falling).toBe(falls);
+    }
   });
 
   it('hits beat throws, throws beat blocks, blocks beat hits', () => {

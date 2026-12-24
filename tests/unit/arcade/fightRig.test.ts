@@ -100,6 +100,8 @@ describe('fight poses on every shipped body', () => {
   it('restore leaves the skeleton exactly as it was, however often poses are applied', () => {
     for (const f of FILES) {
       const o = bodies.get(f)!;
+      // as a clip would leave them: somewhere no fight pose puts them
+      for (const n of ['pelvis', 'root']) o.getObjectByName(n)!.position.addScalar(0.0371);
       const before = snapshot(o);
       const r = FightRig.on(o)!;
       for (const w of [1, 0.4, 1]) r.apply(STANCE, w);

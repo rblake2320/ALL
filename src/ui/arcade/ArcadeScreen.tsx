@@ -15,6 +15,7 @@ import { useEconomy } from '../store/useEconomy';
 import { CazBodyPicker } from '../shell/screens/caz/CazBodyPicker';
 import { useOwnBodies } from '../shell/screens/caz/OwnCharactersPanel';
 import { CONTROL_ROWS } from './controls';
+import { connectedPads, PAD_LABELS, padStyle } from './gamepad';
 import { bodyFighter, fighterBodies, homeFighters, surpriseFighter, tellApart, type FighterChoice } from './fighters';
 import { FightView } from './FightView';
 import './arcade.css';
@@ -32,11 +33,13 @@ const last: { me: FighterChoice | null; foe: FighterChoice | null; level: Level 
 const seedNow = (): number => Math.floor(Math.random() * 0xffffffff);
 
 export function ControlsHelp() {
+  const pads = connectedPads();
+  const labels = pads.length > 0 ? PAD_LABELS[padStyle(pads[0].id)] : null;
   return (
     <ul class="ar-keys">
       {CONTROL_ROWS.map((r) => (
         <li key={r.id}>
-          <Kbd keys={[...r.keys]} />
+          {labels ? <kbd class="ui-kbd">{labels[r.id]}</kbd> : <Kbd keys={[...r.keys]} />}
           <span>{t(`arcade.key.${r.id}`)}</span>
         </li>
       ))}

@@ -1,5 +1,5 @@
 /**
- * Puts the street online, or updates it. Run in cloud/street after `npx cf auth login`:
+ * Puts the street online, or updates it. Run in cloud/street after signing in (SIGN_IN in steps.mjs):
  *
  *   npm run deploy                          the first time: makes the two secrets, uploads, and gives you the one-time
  *                                           owner link. Later: uploads the new code; invites, owner and results stay

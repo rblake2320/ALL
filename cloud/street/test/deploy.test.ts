@@ -104,7 +104,7 @@ describe('an update', () => {
 
 describe('stops without changing anything', () => {
   const stops: [string, World, RegExp][] = [
-    ['not signed in', { ...FIRST, whoami: json({ authenticated: false, error: 'Not logged in' }) }, /npx cf auth login/],
+    ['not signed in', { ...FIRST, whoami: json({ authenticated: false, error: 'Not logged in' }) }, /npx cf auth login --scopes account:read user:read workers_scripts:write$/],
     ['the sign-in cannot be read', { ...FIRST, whoami: { code: 1, out: 'oops', all: 'oops' } }, /not signed in/],
     ['the search fails and the secrets do too', { search: { code: 1, out: '', all: 'fetch failed' }, secrets: { code: 1, out: '', all: 'fetch failed' } }, /did not say clearly.*fetch failed/s],
     ['the search fails, though the secrets say it is not there', { search: { code: 1, out: '', all: 'timeout' }, secrets: NOT_THERE }, /did not say clearly/],

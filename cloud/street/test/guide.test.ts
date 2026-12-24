@@ -11,7 +11,7 @@ import { PAGE_FIELDS, REPORT_EVERY_MS, SERVER_FIELDS, TARGETS } from '../../../s
 import { ROOM_CAPACITY, SNAP_EVERY_TICKS, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
 import { MAX_INVITES, MAX_LABEL, RUN_LIMIT_MS, RUNS_KEPT } from '../src/book';
 import { SETUP_LASTS_MS } from '../src/setup';
-import { WORKER } from '../scripts/steps.mjs';
+import { SIGN_IN, WORKER } from '../scripts/steps.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 /** One line per paragraph, so that a sentence is found wherever its line breaks are. */
@@ -45,6 +45,11 @@ describe('the guide says what the code does', () => {
     ['the name', `npx cf workers delete ${WORKER}`],
   ])('%s', (_what, line) => {
     expect(guide).toContain(line);
+  });
+  it('the sign-in asks for three permissions, never for the whole account', () => {
+    expect(SIGN_IN).toBe('npx cf auth login --scopes account:read user:read workers_scripts:write');
+    expect(guide.split('cf auth login').length - 1).toBe(1);
+    expect(guide).toContain(SIGN_IN);
   });
   it('a forgotten run ends after two hours', () => {
     expect(RUN_LIMIT_MS).toBe(2 * 3_600_000);

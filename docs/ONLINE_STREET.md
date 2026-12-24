@@ -21,10 +21,11 @@ cd cloud/street
 npm ci
 ```
 
-Sign in to Cloudflare. A page opens in your browser; approve it there:
+Sign in to Cloudflare. A page opens in your browser; approve it there within five minutes. The three permissions are all
+the street needs; without `--scopes` the tool asks for everything in the account, billing and DNS included:
 
 ```powershell
-npx cf auth login
+npx cf auth login --scopes account:read user:read workers_scripts:write
 ```
 
 Put the street online:
@@ -189,7 +190,7 @@ page request, and leaves the address bar at once.
 
 | What you see | Cause | What to do |
 |---|---|---|
-| `You are not signed in to Cloudflare` | No sign-in on this computer, or it ran out | `npx cf auth login` |
+| `You are not signed in to Cloudflare` | No sign-in on this computer, or it ran out | Sign in as in [Put it online](#put-it-online) |
 | `Cloudflare did not say clearly whether the street exists already` | The account could not be read; the lines under it say why. Nothing was changed | With several accounts, name one: `$env:CLOUDFLARE_ACCOUNT_ID = "<id from the dashboard>"`. Otherwise try again |
 | `This account has something else named afterlife-street` | Another project uses the name | Rename that one, or change the name in `cloudflare.config.ts` and `WORKER` in `scripts/steps.mjs` |
 | `has not answered with this version` | A brand-new address can take a few minutes | Open `/healthz` in a browser and wait for the `code` the message names |
@@ -230,5 +231,5 @@ Linux and Windows, the browser checks on Linux. It has no account and no secrets
 | `crowd`, `slow` | 7 | A full street keeps its pace; a slow or stuck connection holds up nobody else |
 | `book`, `runs`, `results` | 40 | Lists and results survive restarts and crashes; a run records only the listed numbers; the results judge them rightly |
 | `deploy` | 30 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind |
-| `guide` | 29 | This page and [SHARED_TOWN.md](SHARED_TOWN.md) name the limits, targets, data, buttons and messages that the code has |
+| `guide` | 30 | This page and [SHARED_TOWN.md](SHARED_TOWN.md) name the limits, targets, data, buttons and messages that the code has |
 | `test/browser/` | 23 | Two people meet and see each other walk; the owner page works; both pages fit from 360 to 1920 px and at 200% zoom and pass the axe accessibility rules |

@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const WORKER = 'afterlife-street';
+/** Without --scopes Cloudflare's tool asks for everything in the account, billing and DNS included. */
+export const SIGN_IN = 'npx cf auth login --scopes account:read user:read workers_scripts:write';
 const SECRETS = ['INVITE_KEY', 'SETUP_CODE'];
 const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -57,7 +59,7 @@ export async function deploy(o, t) {
   let exists = false;
   if (o.linkFile && !existsSync(path.dirname(o.linkFile))) throw new Stop(`There is no folder ${path.dirname(o.linkFile)} for the owner link, so nothing was changed.`);
   if (!o.dryRun) {
-    if (parsed((await t.cf(['auth', 'whoami', '--json'], false)).out)?.authenticated !== true) throw new Stop('You are not signed in to Cloudflare. Run this first, then try again:  npx cf auth login');
+    if (parsed((await t.cf(['auth', 'whoami', '--json'], false)).out)?.authenticated !== true) throw new Stop(`You are not signed in to Cloudflare. Run this first, then try again:  ${SIGN_IN}`);
     // first time or an update? An unclear answer stops here: taking an update for a first time would end every invite
     const found = await t.cf(['workers', 'scripts', 'search', '--name', WORKER, '--per-page', '100'], false);
     const list = found.code === 0 ? parsed(found.out) : null;

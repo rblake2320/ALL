@@ -1,0 +1,21 @@
+{
+  "name": "afterlife-street",
+  "private": true,
+  "description": "The invite-only test street of Afterlife Lease, for a Cloudflare account. Needs the repository's own `npm ci` first: the page is built from the game's sources, and Vitest, TypeScript and ws come from there.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p pages/tsconfig.json && tsc -p test/tsconfig.json",
+    "build": "cf build",
+    "test": "vitest run",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/test-server": "0.3.2",
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "vite": "7.3.7"
+  }
+}

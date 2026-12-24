@@ -63,6 +63,13 @@ const PING_S = 4;
 const PING_RUN_S = 1;
 /** A visit this long counts as a success, so the next wait starts from one second again. */
 const SETTLED_MS = 10_000;
+/** A street that has not let the page in after this long counts as not answering. */
+export const ANSWER_MS = 15_000;
+/**
+ * A line on which nothing has arrived for this long is dead: the street sends positions 15 times a second and answers
+ * every keep-alive. A phone that changes networks or a laptop that wakes up may never be told by its browser.
+ */
+export const SILENT_MS = 10_000;
 /** A page in the background this long leaves the street: browsers slow its timers down until the server drops it. */
 export const AWAY_AFTER_MS = 60_000;
 
@@ -78,10 +85,14 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
   let status: TownStatus = { kind: 'connecting' };
   let tries = 0;
   let joinedAt = -1;
+  let heardAt = 0;
+  /** Keep-alives sent since anything was heard. */
+  let unanswered = 0;
   let run = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let awayTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setTimeout> | null = null;
+  let answerTimer: ReturnType<typeof setTimeout> | null = null;
   let pingCount = 0;
   const pingsOut = new Map<number, number>();
 
@@ -100,6 +111,9 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
   };
   const ping = (): void => {
     if (pingTimer) clearTimeout(pingTimer);
+    // two keep-alives as well as the time: after a sleep or a long stall the answers may still be on their way in
+    if (unanswered >= 2 && performance.now() - heardAt > SILENT_MS) return ended(null);
+    unanswered += 1;
     pingCount = (pingCount + 1) >>> 0;
     pingsOut.set(pingCount, performance.now());
     if (pingsOut.size > 60) pingsOut.delete(pingsOut.keys().next().value!);
@@ -111,14 +125,28 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
   const hangUp = (): void => {
     if (retryTimer) clearTimeout(retryTimer);
     if (pingTimer) clearTimeout(pingTimer);
+    if (answerTimer) clearTimeout(answerTimer);
     retryTimer = null;
     pingTimer = null;
+    answerTimer = null;
     pingsOut.clear();
     const old = ws;
     ws = null; // its close event is now somebody else's business
     old?.close();
     core.reset();
     setRun(0, 0);
+  };
+
+  /** The connection is over: the street said why, or (null) it was lost or never made. */
+  const ended = (bye: ByeReason | null): void => {
+    const visit = joinedAt < 0 ? 0 : performance.now() - joinedAt;
+    hangUp();
+    if (bye && FINAL.includes(bye)) return set({ kind: 'stopped', reason: bye });
+    tries = visit > SETTLED_MS ? 1 : tries + 1;
+    // spread the tries, so that everybody dropped at once does not come back at once
+    const wait = retryWait(tries, bye) * 1000 * (0.85 + Math.random() * 0.3);
+    set({ kind: 'retrying', at: performance.now() + wait, tries, reason: bye });
+    retryTimer = setTimeout(open, wait);
   };
 
   const open = (): void => {
@@ -132,7 +160,9 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
     }
     ws = sock;
     joinedAt = -1;
-    let bye: ByeReason | null = null;
+    heardAt = performance.now();
+    unanswered = 0;
+    answerTimer = setTimeout(() => ended(null), ANSWER_MS);
     sock.onopen = () => {
       if (ws !== sock) return;
       send({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name: me.name, look: me.look });
@@ -144,8 +174,12 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
       const msg = parseServerMessage(ev.data);
       if (!msg) return; // a malformed message is ignored, never acted on
       const now = performance.now();
+      heardAt = now;
+      unanswered = 0;
       if (msg.t === 'welcome') {
-        if (msg.v !== TOWN_PROTOCOL_VERSION || !core.welcome(msg, now)) return sock.close();
+        if (msg.v !== TOWN_PROTOCOL_VERSION || !core.welcome(msg, now)) return ended(null);
+        if (answerTimer) clearTimeout(answerTimer);
+        answerTimer = null;
         joinedAt = now;
         hooks.onConnected?.();
         set({ kind: 'inTown' });
@@ -163,18 +197,11 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
         pingsOut.delete(msg.c);
         if (at !== undefined) hooks.onDelay?.(now - at);
       } else if (msg.t === 'run') setRun(msg.run, msg.spot);
-      else bye = msg.reason;
+      // the goodbye is the end, whether or not the close that should follow it ever arrives
+      else ended(msg.reason);
     };
     sock.onclose = () => {
-      if (ws !== sock) return;
-      const visit = joinedAt < 0 ? 0 : performance.now() - joinedAt;
-      hangUp();
-      if (bye && FINAL.includes(bye)) return set({ kind: 'stopped', reason: bye });
-      tries = visit > SETTLED_MS ? 1 : tries + 1;
-      // spread the tries, so that everybody dropped at once does not come back at once
-      const wait = retryWait(tries, bye) * 1000 * (0.85 + Math.random() * 0.3);
-      set({ kind: 'retrying', at: performance.now() + wait, tries, reason: bye });
-      retryTimer = setTimeout(open, wait);
+      if (ws === sock) ended(null);
     };
   };
 

@@ -10,7 +10,7 @@ import { stepWalkDir, TOWN_TICK_HZ, WALK_SPEED, type Walker } from '../../../src
 import { canStand, spawnPoint, townStreetArea } from '../../../src/shared/townNet/street';
 import { toStepDir } from '../../../src/shared/townNet/client';
 import { newCodeId, INVITE, randomCode } from '../../../src/shared/townNet/seal';
-import { AWAY_AFTER_MS, connectToTown, retryWait, type TownHooks, type TownStatus } from '../../../src/town/connection';
+import { ANSWER_MS, AWAY_AFTER_MS, connectToTown, retryWait, SILENT_MS, type TownHooks, type TownStatus } from '../../../src/town/connection';
 import { MANY_TRIES, statusView } from '../../../src/town/status';
 import { RunMeter, SLOW_FRAME_MS, type PageFacts } from '../../../src/town/meter';
 import { AutoWalk } from '../../../src/town/autowalk';
@@ -24,6 +24,8 @@ class FakeSocket {
   static all: FakeSocket[] = [];
   readyState = 0;
   sent: ClientMsg[] = [];
+  /** A street that has gone silent: it neither answers nor closes. */
+  silent = false;
   onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
   onmessage: ((e: { data: unknown }) => void) | null = null;
@@ -35,6 +37,7 @@ class FakeSocket {
     const m = parseClientMessage(t);
     if (!m) throw new Error(`the page sent something the server refuses: ${t}`);
     this.sent.push(m);
+    if (m.t === 'ping' && !this.silent) setTimeout(() => this.readyState === 1 && !this.silent && this.say({ t: 'pong', c: m.c }), 20);
   }
   close(): void {
     if (this.readyState === 3) return;
@@ -59,6 +62,11 @@ class FakeSocket {
   bye(reason: ByeReason): void {
     this.say({ t: 'bye', reason });
     this.drop();
+  }
+  /** A goodbye whose close never arrives. */
+  byeOnly(reason: ByeReason): void {
+    this.silent = true;
+    this.say({ t: 'bye', reason });
   }
 }
 const last = (): FakeSocket => FakeSocket.all.at(-1)!;
@@ -141,8 +149,9 @@ describe('connecting again, and knowing when not to', () => {
   it('control: after a good long visit the first new try comes after one second again', () => {
     connect();
     for (let i = 0; i < 4; i++) {
+      const tried = FakeSocket.all.length;
       last().drop();
-      vi.advanceTimersByTime(60_000);
+      while (FakeSocket.all.length === tried) vi.advanceTimersByTime(100);
     }
     join();
     vi.advanceTimersByTime(20_000);
@@ -246,6 +255,66 @@ describe('connecting again, and knowing when not to', () => {
     expect(FakeSocket.all).toHaveLength(2);
   });
 
+  it('the goodbye alone is enough: it does not wait for a close that may never come', () => {
+    const c = connect();
+    last().accept();
+    last().byeOnly('invite');
+    expect(c.status()).toEqual({ kind: 'stopped', reason: 'invite' });
+    expect(last().readyState).toBe(3); // and it closes its own side
+    const d = connect();
+    last().accept();
+    last().byeOnly('full');
+    expect(d.status()).toMatchObject({ kind: 'retrying', reason: 'full' });
+  });
+
+  it('a street that does not answer, or takes the call and never lets the page in, is given up within 15 seconds and tried again', () => {
+    for (const how of ['no answer', 'silent', 'pongs only'] as const) {
+      FakeSocket.all = [];
+      const c = connect();
+      if (how !== 'no answer') last().accept();
+      last().silent = how === 'silent';
+      const from = performance.now();
+      while (c.status().kind === 'connecting') vi.advanceTimersByTime(100);
+      expect(performance.now() - from, how).toBeLessThanOrEqual(ANSWER_MS + 100);
+      expect(c.status(), how).toMatchObject({ kind: 'retrying', tries: 1, reason: null });
+      vi.advanceTimersByTime(1100);
+      expect(FakeSocket.all, how).toHaveLength(2);
+      c.close();
+    }
+  });
+
+  it('a line that went dead without a word is noticed within 16 seconds; control: one ping answer a while keeps it', () => {
+    const c = connect();
+    join();
+    vi.advanceTimersByTime(600_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    last().silent = true;
+    const from = performance.now();
+    while (c.status().kind === 'inTown') vi.advanceTimersByTime(100);
+    expect(performance.now() - from).toBeGreaterThan(SILENT_MS - 4000);
+    expect(performance.now() - from).toBeLessThan(16_000);
+    vi.advanceTimersByTime(1100);
+    expect(FakeSocket.all).toHaveLength(2);
+    join();
+    expect(c.status().kind).toBe('inTown');
+  });
+
+  it('after a laptop slept for an hour the answers on their way in are waited for; a dead line is not', () => {
+    for (const dead of [false, true]) {
+      FakeSocket.all = [];
+      const c = connect();
+      join();
+      vi.advanceTimersByTime(20_000);
+      const clock = performance.now.bind(performance);
+      const ahead = vi.spyOn(performance, 'now').mockImplementation(() => clock() + 3_600_000); // the timers stood still meanwhile
+      last().silent = dead;
+      vi.advanceTimersByTime(20_000);
+      expect(FakeSocket.all.length, dead ? 'dead' : 'alive').toBe(dead ? 2 : 1);
+      ahead.mockRestore();
+      c.close();
+    }
+  });
+
   it('closed for good, it opens nothing any more', () => {
     const c = connect();
     last().drop();
@@ -271,8 +340,13 @@ describe('keep-alive, delay and test runs', () => {
     last().say({ t: 'run', run: 7, spot: 2 });
     expect(runs).toEqual([[7, 2]]);
     const before = last().sent.length;
-    vi.advanceTimersByTime(10_000);
-    expect(last().sent.length - before).toBe(10);
+    vi.advanceTimersByTime(9990);
+    expect(last().sent.length - before).toBe(9);
+    expect(delays).toHaveLength(11); // the first one on joining, one as the run began
+    for (const d of delays) expect(d).toBeCloseTo(20, 0);
+    delays.length = 0;
+    last().silent = true;
+    vi.advanceTimersByTime(10);
     const ping = last().sent.at(-1) as Extract<ClientMsg, { t: 'ping' }>;
     vi.advanceTimersByTime(42);
     last().say({ t: 'pong', c: ping.c });

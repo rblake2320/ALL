@@ -1,0 +1,3 @@
+# For a run on your own computer only (`npx cf dev` or the tests): copy to .dev.vars. Never use these values online.
+INVITE_KEY="local-only-local-only-local-only-local-only-1234"
+SETUP_CODE="zzzzzz.local-only-local-only-local-only-local-only"

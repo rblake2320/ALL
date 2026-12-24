@@ -17,7 +17,7 @@ You run a household of zombies. How you play it is your choice, and you can swit
 |---|---|---|
 | **Run the household** | The classic life sim from above: needs, jobs, bills, pets, building a home | Playable |
 | **Roam** | Over the shoulder or first person as one zombie, walking the town | Views playable; shared town: first test only |
-| **Missions** | Separate fights and challenges you choose to enter, alone or in a group | Not built |
+| **Missions** | Separate fights and challenges you choose to enter, alone or in a group | Arcade Fight (one on one against the computer) playable; the rest not built |
 
 ## 2. Your household is yours, at your own pace
 
@@ -140,12 +140,14 @@ The world is meant to keep growing through what people add to it.
 | | Who | What they add | How |
 |---|---|---|---|
 | **Code builders** | Anyone who forks the repository | New systems, modes, objects, careers, fixes | A pull request ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
-| **In-game builders** | Anyone with the play link; no code | Homes, and buildings for the shared town such as a shop, a diner or a mart | The game's own Build and Buy tools; a finished lot is saved as a small file and submitted for the town |
+| **In-game builders** | For your own home on your own device: anyone. For the shared town: contributors who applied and were approved by the owner. No code | Homes, and buildings for the shared town such as a shop, a diner or a mart | The game's own Build and Buy tools; a finished lot is saved as a small file and submitted for the town |
 
 **Fixed rule 7.** Nothing reaches the shared town without review: code by pull request, in-game builds by a
-maintainer's approval. An in-game build is data, never code.
+maintainer's approval. An in-game build is data, never code. Only approved contributors may submit one, every item is
+checked and signed, the town refuses anything unsigned, and approval can be withdrawn (owner, 2026-12-24, decision D-098).
 
-In-game building of your own home is playable today. Submitting a lot to a shared town is not built: see "shared
+In-game building of your own home is playable today, and so is wearing a 3D character of your own on your own device
+([OWN_CHARACTERS.md](community/OWN_CHARACTERS.md)). Applying, signing and submitting a lot to a shared town are not built (W-184): see "shared
 building" in [DESIGN_OPEN_WORLD.md §4.10](DESIGN_OPEN_WORLD.md).
 
 ## 8. What we are not building

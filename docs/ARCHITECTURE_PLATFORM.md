@@ -38,7 +38,7 @@ features cannot be "done", and the checklist says so.
    │                visit permissions — interiors only to invited accounts (DESIGN_HOMES §8 privacy)
    ├─ Social        friends, invites, feed, contests, newsletter; messaging tiers + filters
    ├─ UGC           pack upload → automated gates → moderation queue → signing → CDN publish
-   ├─ Sessions      WebSocket hosts for parties/visits (small rooms, host-authoritative)
+   ├─ Live places   streets, visits, parties, missions: small rooms, each decided by its own server (D-099)
    └─ Telemetry     consent-gated events, no PII (W-045)
         ▼
  PostgreSQL (accounts, ledger, world, social) · object storage (saves, packs, photos) · Redis (sessions, rate limits, queues)
@@ -53,16 +53,22 @@ features cannot be "done", and the checklist says so.
    *Proposed, not implemented:* Bones earned offline are reconciled by the server against replayable journals
    with caps. Offline signing cannot help (any key in the client is public), so until the server exists the client
    only closes cheap, shareable exploits (security review H-1 fix, W-106) and marks its ledger local-unverified.
-3. **The shared world is asynchronous, not an MMO.** A town is a set of owned lots with published exterior
-   snapshots; visiting loads a snapshot. Live presence is only for small sessions (party of ≤ 8). This is what lets
-   the world grow to cities/states/countries without one huge real-time server.
+3. **One world, made of many small live places (D-099, decided 2026-12-24).** People meet on streets and in rooms that
+   are live, each run by one small server near its players; more places open as people come. What does not need
+   people at the same moment stays asynchronous: a town is a set of owned lots with published exterior snapshots, and
+   passing a home whose owner is away loads its snapshot. This is what lets the world grow to
+   cities/states/countries without one huge real-time server. The first live place exists as an invite-only test
+   ([ONLINE_STREET.md](ONLINE_STREET.md)).
 4. **Sharding by town.** Each town (≈ 50–200 lots) is a unit of storage and caching; cities/states are indexes over
    towns. Hot towns get cached at the edge.
 5. **User-built content goes through the same gates as ours** (schema, budgets, clipping detector, balance harness,
    malware/asset scan, E10+ review), then is signed by the service and served from the CDN. Contributors use their
    own AI tokens via the Creator Kit; the platform only pays for review + hosting.
-6. **Stack:** Python FastAPI services (the owner's stack) + PostgreSQL + Redis + S3-compatible object storage + CDN,
-   containerised. Steamworks for Steam login/purchases/cloud; platform IAP on mobile.
+6. **Stack.** Live places: the game's own TypeScript rules on Cloudflare Workers and Durable Objects (D-095, D-099);
+   server and page have to work out the same step, so they run the same code.
+   Accounts, saves, ledger, social, content: open until that work starts (W-096 to W-099); the proposal of 2026-11-05 was
+   Python FastAPI services (the owner's stack) + PostgreSQL + Redis + S3-compatible object storage + CDN,
+   containerised (D-010). Steamworks for Steam login/purchases/cloud; platform IAP on mobile.
 
 ## 2. Hosting (decision needed — W-097)
 Options to choose from (prices and quotas must be checked live before deciding; none are assumed here):

@@ -28,6 +28,17 @@ rows without a published source are marked "measured here".
 | Hit stop grows with the blow. Street Fighter V holds 8, 12 and 15 frames for light, medium and hard; this game holds 5 to 11 | The player feels the difference between blows | `src/arcade/moves.ts` (`hitstop`) | [De Heras on hit feel](https://www.jasondeheras.com/gamedesign/2021/4/23/how-do-3rd-person-melee-combat-games-communicate-game-and-hit-feel) | 2026-12-24 | 2027-06-24 |
 | The picture never decides the fight | Same result on every device, and online play later | `tests/unit/arcade/contact.test.ts` and `fightRig.test.ts`: same fight with the picture on and off | measured here | 2026-12-24 | 2027-12-24 |
 
+## Motion: how fluid is right
+
+Fluid between blows, sharp inside one. A fight that is smooth everywhere looks like swimming; one that is sharp everywhere looks like a doll.
+
+| Rule | Why | Checked by | Source | Checked | Re-check by |
+|---|---|---|---|---|---|
+| Few frames, strong poses. A jab takes 5 frames of 60 a second to land and a heavy blow 15; half of that or more is winding up | With no time for in-betweens, the wind-up and the key pose carry the power | `tests/unit/arcade/motion.test.ts`: the fist is on its target on the very frame the engine lands the blow | [Cartwright on Skullgirls, GDC 2014](https://www.gamedeveloper.com/production/video-creating-fluid-and-powerful-animations-for-i-skullgirls-i-) | 2026-12-24 | 2027-06-24 |
+| The body arrives in order: hips, trunk, hand. The hand goes past the target and comes back | Everything arriving at once reads as a machine | the same file: hips go first, the hand carries on past the target | [notes from the same talk](https://80.lv/articles/tips-on-making-fluid-and-powerful-animations) (overshoot, follow-through) | 2026-12-24 | 2027-06-24 |
+| A change of move keeps the speed the body already has. No cross-fade from one pose to the next | A cross-fade slides all limbs along together | a damped spring in every joint (`src/render/arcade/motion.ts`); the same file: the same motion at 30, 60 and 144 pictures a second | [Bollo on Gears of War 4, SIGGRAPH 2017](https://history.siggraph.org/?p=84136), which also dropped blended transitions | 2026-12-24 | 2027-06-24 |
+| Nobody ever stands frozen, and every kind of blow throws the body its own way | A still body between moves is what makes a fighter a mannequin | the same file: nothing freezes for a tenth of a second | measured here | 2026-12-24 | 2027-06-24 |
+
 ## Light and picture
 
 | Rule | Why | Checked by | Source | Checked | Re-check by |

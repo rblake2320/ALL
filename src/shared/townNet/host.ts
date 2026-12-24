@@ -266,8 +266,8 @@ export class TownHost<T> {
 }
 
 /**
- * When the next tick is due, on a clock that only goes forward. A timer that fires late is caught up by running up to
- * `maxCatchUp` ticks at once; time lost beyond that is given up, so a server that was asleep does not race.
+ * When the next tick is due. A timer that fires late is caught up by running up to `maxCatchUp` ticks at once; time
+ * lost beyond that is given up, so a server that was asleep does not race.
  */
 export class TickClock {
   private next: number;
@@ -283,6 +283,12 @@ export class TickClock {
 
   /** How many ticks to run now (0 when it is too early). */
   due(nowMs: number): number {
+    // a clock that was set back would otherwise stop the town until it had caught up again
+    if (this.next - nowMs > this.stepMs + 1) {
+      this.next = nowMs + this.stepMs;
+      this.lastAt = nowMs;
+      return 1;
+    }
     let n = 0;
     while (nowMs >= this.next && n < this.maxCatchUp) {
       this.next += this.stepMs;
@@ -295,9 +301,9 @@ export class TickClock {
     return n;
   }
 
-  /** Milliseconds until the next tick is due. */
+  /** Milliseconds until the next tick is due, never more than one tick. */
   wait(nowMs: number): number {
-    return Math.max(0, this.next - nowMs);
+    return Math.min(this.stepMs, Math.max(0, this.next - nowMs));
   }
 
   /** The longest time between two runs of ticks since this was last asked. */

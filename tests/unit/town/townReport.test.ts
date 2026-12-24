@@ -6,14 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { median, p95, packReport, packServerRow, PAGE_FIELDS, parseReport, parseServerRow, REPORT_LAYOUT, runToCsv, SERVER_FIELDS, summarizePages, summarizeServer, type PageField, type PageRow, type ServerField } from '../../../src/shared/townNet/report';
 
 const page = (over: Partial<Record<PageField, number>> = {}): number[] =>
-  packReport({ ms: 10_000, hiddenMs: 0, frames: 600, frameP95: 17, frameMax: 30, slowFrames: 0, delay: 40, delayMax: 60, updates: 150, gapMax: 90, pulls: 0, pullCm: 0, steps: 200, connects: 1, kb: 30, memMb: 200, kpx: 900, noGpu: 0, zombies: 4, ...over });
+  packReport({ ms: 10_000, hiddenMs: 0, frames: 600, frameP95: 17, frameMax: 30, slowFrames: 0, delay: 40, delayMax: 60, updates: 150, gapMax: 90, pulls: 0, pullCm: 0, steps: 200, connects: 1, kb: 30, memMb: 200, kpx: 900, noGpu: 0, zombies: 4, level: 3, ...over });
 const street = (over: Partial<Record<ServerField, number>> = {}): number[] =>
   packServerRow({ ms: 10_000, ticks: 300, gapMax: 36, players: 4, msgsIn: 400, msgsOut: 640, kbOut: 120, held: 0, ended: 0, dropped: 0, faults: 0, ...over });
 
 describe('a report is the listed whole numbers and nothing else', () => {
   it('the lists are fixed: a change must raise REPORT_LAYOUT, or old results are read under the wrong headings', () => {
     expect(REPORT_LAYOUT).toBe(1);
-    expect(PAGE_FIELDS.map((f) => f.id)).toEqual(['ms', 'hiddenMs', 'frames', 'frameP95', 'frameMax', 'slowFrames', 'delay', 'delayMax', 'updates', 'gapMax', 'pulls', 'pullCm', 'steps', 'connects', 'kb', 'memMb', 'kpx', 'noGpu', 'zombies']);
+    expect(PAGE_FIELDS.map((f) => f.id)).toEqual(['ms', 'hiddenMs', 'frames', 'frameP95', 'frameMax', 'slowFrames', 'delay', 'delayMax', 'updates', 'gapMax', 'pulls', 'pullCm', 'steps', 'connects', 'kb', 'memMb', 'kpx', 'noGpu', 'zombies', 'level']);
     expect(SERVER_FIELDS.map((f) => f.id)).toEqual(['ms', 'ticks', 'gapMax', 'players', 'msgsIn', 'msgsOut', 'kbOut', 'held', 'ended', 'dropped', 'faults']);
   });
   it('whatever a page measures, the packed report is accepted: rounded, held inside the limits, never not-a-number', () => {
@@ -62,11 +62,16 @@ describe('the summary says what the rows say', () => {
     expect(two.fps).toBeCloseTo(50, 9);
     expect(two.pullsPerMinute).toBeCloseTo(4, 9);
   });
-  it('time a page was hidden does not count against its picture rate', () => {
+  it('time a page was hidden does not count against its picture rate, and is shown', () => {
     const [s] = summarizePages([{ at: 10, spot: 1, d: page({ hiddenMs: 5000, frames: 300 }) }]);
     expect(s.fps).toBe(60);
+    expect(s.hidden).toBe(0.5);
     const [never] = summarizePages([{ at: 10, spot: 1, d: page({ hiddenMs: 10_000, frames: 0 }) }]);
     expect(never.fps).toBe(0);
+  });
+  it('shows when the game turned the picture quality down during a run: a high picture rate at low quality is not the same result', () => {
+    const [s] = summarizePages([{ at: 10, spot: 1, d: page({ level: 3 }) }, { at: 20, spot: 1, d: page({ level: 1 }) }]);
+    expect([s.levelMin, s.levelMax]).toEqual([1, 3]);
   });
   it('the street\'s own numbers', () => {
     const s = summarizeServer([{ at: 10, d: street() }, { at: 20, d: street({ ticks: 240, gapMax: 700, players: 6, faults: 1, dropped: 2 }) }]);

@@ -141,7 +141,7 @@ describe('reports and hooks', () => {
     const seen: number[][] = [];
     const { town, join } = setup({ onReport: (_c, run, d) => seen.push([run, ...d]) });
     const a = join();
-    const good = PAGE_FIELDS.map((_, i) => (i === 17 ? 1 : i));
+    const good = PAGE_FIELDS.map((f, i) => Math.min(i, f.max));
     town.message(a.c, JSON.stringify({ t: 'rep', run: 4, d: good }));
     expect(seen).toEqual([[4, ...good]]);
     for (const d of [good.slice(1), [...good, 1], good.map(String), good.map((n) => n + 0.5), good.map(() => -1), 'text', null]) {
@@ -204,5 +204,15 @@ describe('the tick clock keeps the pace', () => {
     expect(clock.due(60_034)).toBe(1);
     expect(clock.takeLongestGap()).toBe(60_000);
     expect(clock.takeLongestGap()).toBe(0);
+  });
+  it('a machine whose clock is set back an hour goes on at the same pace instead of standing still for an hour', () => {
+    const clock = new TickClock(3_600_000);
+    let ticks = 0;
+    for (let now = 0; now < 1000; now += Math.max(1, Math.ceil(clock.wait(now)))) ticks += clock.due(now);
+    expect(ticks).toBeGreaterThanOrEqual(TOWN_TICK_HZ - 2);
+    expect(ticks).toBeLessThanOrEqual(TOWN_TICK_HZ + 1);
+  });
+  it('asked again at the very moment it was made, it is too early for a tick', () => {
+    for (const at of [0, 1000.1, 86_400_000.7, 1.7e12 + 0.3]) expect(new TickClock(at).due(at), String(at)).toBe(0);
   });
 });

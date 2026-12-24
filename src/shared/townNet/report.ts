@@ -42,6 +42,7 @@ export const PAGE_FIELDS = [
   { id: 'kpx', max: 10_000_000, what: 'Picture size (thousand pixels)' },
   { id: 'noGpu', max: 1, what: 'Drawn without a graphics chip (1 = yes)' },
   { id: 'zombies', max: 1000, what: 'Zombies on the street' },
+  { id: 'level', max: 4, what: 'Picture quality the game chose (1 low, 2 medium, 3 high, 4 ultra, 0 unknown)' },
 ] as const satisfies readonly FieldDef[];
 
 export const SERVER_FIELDS = [
@@ -123,6 +124,11 @@ export interface SpotSummary {
   kpx: number;
   noGpu: boolean;
   zombies: number;
+  /** Lowest and highest picture quality the game chose (1 low to 4 ultra, 0 unknown). */
+  levelMin: number;
+  levelMax: number;
+  /** Share of the time the page was in the background, 0 to 1. Its picture rate leaves that time out. */
+  hidden: number;
 }
 
 /** What counts as holding up. The results page marks anything outside these; docs/SHARED_TOWN.md lists the same numbers. */
@@ -161,6 +167,8 @@ export function summarizePages(rows: readonly PageRow[]): SpotSummary[] {
       kbPerMinute: minutes > 0 ? sum('kb') / minutes : 0,
       memStartMb: mem[0] ?? 0, memEndMb: mem[mem.length - 1] ?? 0,
       kpx: top('kpx'), noGpu: top('noGpu') === 1, zombies: top('zombies'),
+      levelMin: Math.min(...col('level')), levelMax: top('level'),
+      hidden: ms > 0 ? (ms - seen) / ms : 0,
     });
   }
   return out.sort((a, b) => a.spot - b.spot);

@@ -114,7 +114,7 @@ These run only on developer and CI machines. None of their code is in the shippe
 | Tool | Version | License |
 |---|---|---|
 | TypeScript | 5.9.3 | Apache-2.0 |
-| Vite | 7.3.7 | MIT |
+| Vite | 7.3.7 (the online street: 7.3.8) | MIT |
 | Rollup (via Vite) | 4.67.5 | MIT |
 | esbuild (via Vite, and used directly to bundle the town server) | 0.28.2 | MIT |
 | ws (WebSocket library; bundled into `dist-server/town-server.mjs`, the optional shared-town server, never into the game) | 8.23.0 | MIT |

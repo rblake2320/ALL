@@ -1,7 +1,7 @@
 /** The steps of a deployment. deploy.mjs starts them; test/deploy.test.ts runs them against a pretend account. */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,7 @@ const parsed = (out) => {
  */
 export async function deploy(o, t) {
   let exists = false;
+  if (o.linkFile && !existsSync(path.dirname(o.linkFile))) throw new Stop(`There is no folder ${path.dirname(o.linkFile)} for the owner link, so nothing was changed.`);
   if (!o.dryRun) {
     if (parsed((await t.cf(['auth', 'whoami', '--json'], false)).out)?.authenticated !== true) throw new Stop('You are not signed in to Cloudflare. Run this first, then try again:  npx cf auth login');
     // first time or an update? An unclear answer stops here: taking an update for a first time would end every invite
@@ -149,10 +150,10 @@ export const runCf = (args, show) =>
     child.on('close', (code) => resolve({ code: code ?? 1, out, all }));
   });
 
-/** The commit this is built from, marked when files differ from it. */
+/** The commit this is built from, with the time behind it when files differ from it: two such builds are two versions. */
 export function versionTag() {
   const git = (/** @type {string[]} */ ...a) => spawnSync('git', a, { cwd: HERE, encoding: 'utf8' });
   const sha = git('rev-parse', '--short=12', 'HEAD');
   if (sha.status !== 0) return `t${Date.now().toString(36)}`;
-  return sha.stdout.trim() + (git('status', '--porcelain', ':/').stdout.trim() ? '-changed' : '');
+  return sha.stdout.trim() + (git('status', '--porcelain', ':/').stdout.trim() ? `-${Math.floor(Date.now() / 1000).toString(36)}` : '');
 }

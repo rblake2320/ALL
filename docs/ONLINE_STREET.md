@@ -42,7 +42,7 @@ then shows your **owner key** once. Save it in a password manager; you need it o
 ### Confirm that it works
 
 1. Open `https://afterlife-street.<your account's name>.workers.dev/healthz`. It answers `{"ok":true,"v":2,"code":"..."}`,
-   where `code` is the commit that is running.
+   where `code` is the commit that is running (with the time behind it when files had been changed).
 2. On the owner page press **Check now**. Two test zombies come in through the front door, one watches the other walk,
    a made-up invite is refused, and switching an invite off sends its visitors away. The page must say
    **All 8 checks passed**.
@@ -229,6 +229,6 @@ Linux and Windows, the browser checks on Linux. It has no account and no secrets
 | `door`, `attack` | 81 | Forged, altered, switched-off and deleted invites are refused; other web sites, floods, broken and oversized messages, stolen cookies and used setup links get nowhere |
 | `crowd`, `slow` | 7 | A full street keeps its pace; a slow or stuck connection holds up nobody else |
 | `book`, `runs`, `results` | 40 | Lists and results survive restarts and crashes; a run records only the listed numbers; the results judge them rightly |
-| `deploy` | 28 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind |
+| `deploy` | 30 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind |
 | `guide` | 28 | This page and [SHARED_TOWN.md](SHARED_TOWN.md) name the limits, targets and data that the code has |
 | `test/browser/` | 23 | Two people meet and see each other walk; the owner page works; both pages fit from 360 to 1920 px and at 200% zoom and pass the axe accessibility rules |

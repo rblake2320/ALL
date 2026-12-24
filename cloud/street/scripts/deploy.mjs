@@ -14,13 +14,18 @@
  */
 import { deploy, readOptions, runCf, Stop, versionTag } from './steps.mjs';
 
-// Ctrl+C also reaches Cloudflare's tool, which ends; this process then still removes the secrets file
-process.on('SIGINT', () => {});
+// Ctrl+C also reaches Cloudflare's tool, which ends; this process then still removes the secrets file. Only when nothing
+// is left to do but wait for the street does it end at once.
+let waiting = false;
+process.on('SIGINT', () => {
+  if (waiting) process.exit(130);
+});
 try {
   await deploy(readOptions(process.argv.slice(2)), {
     cf: runCf,
     say: (line) => console.log(line),
     ask: async (address) => {
+      waiting = true;
       try {
         return /** @type {{ ok?: boolean, code?: string }} */ (await (await fetch(`${address}/healthz`, { signal: AbortSignal.timeout(8000) })).json());
       } catch {

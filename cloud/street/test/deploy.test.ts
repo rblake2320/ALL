@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, inject, it } from 'vitest';
-import { deploy, readOptions, setupCode, Stop } from '../scripts/steps.mjs';
+import { deploy, readOptions, setupCode, Stop, versionTag } from '../scripts/steps.mjs';
 import { setupCodeWorks, SETUP_LASTS_MS } from '../src/setup';
 import { ELSEWHERE } from './build';
 
@@ -125,6 +125,11 @@ describe('stops without changing anything', () => {
     const r = await run([], { search: json([{ script_name: 'afterlife-street-old' }]), secrets: NOT_THERE });
     expect([r.error, Object.keys(r.uploaded!)]).toEqual(['', ['INVITE_KEY', 'SETUP_CODE']]);
   });
+  it('a link file in a folder that does not exist', async () => {
+    const r = await run(['--link-file', path.join(tmpdir(), 'no-such-folder', 'owner.txt')], FIRST);
+    expect(r.error).toMatch(/There is no folder .*no-such-folder/);
+    expect(r.calls).toEqual([]);
+  });
   it('an option it does not know, or a link file without a name', () => {
     for (const bad of [['--new_owner'], ['--link-file'], ['--link-file', '--dry-run'], ['now']]) expect(() => readOptions(bad), bad.join(' ')).toThrow(Stop);
   });
@@ -166,6 +171,10 @@ describe('the link in a file', () => {
     expect(r.text).not.toContain(r.uploaded!.SETUP_CODE);
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
   });
+});
+
+it('a version is named after the commit, short enough for Cloudflare, and says nothing else', () => {
+  expect(versionTag()).toMatch(/^(?:[0-9a-f]{12}(?:-[0-9a-z]{6,7})?|t[0-9a-z]{8,9})$/);
 });
 
 describe('the real rehearsal that made the build under test (test/build.ts)', () => {

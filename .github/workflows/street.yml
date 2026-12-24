@@ -11,6 +11,8 @@ on:
       - 'src/town/**'
       - 'src/shared/**'
       - 'electron/csp.ts'
+      - 'docs/ONLINE_STREET.md' # both are checked against the code (test/guide.test.ts)
+      - 'docs/SHARED_TOWN.md'
       - 'package-lock.json'
       - '.github/workflows/street.yml'
   pull_request:

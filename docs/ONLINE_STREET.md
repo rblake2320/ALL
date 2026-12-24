@@ -230,5 +230,5 @@ Linux and Windows, the browser checks on Linux. It has no account and no secrets
 | `crowd`, `slow` | 7 | A full street keeps its pace; a slow or stuck connection holds up nobody else |
 | `book`, `runs`, `results` | 40 | Lists and results survive restarts and crashes; a run records only the listed numbers; the results judge them rightly |
 | `deploy` | 30 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind |
-| `guide` | 28 | This page and [SHARED_TOWN.md](SHARED_TOWN.md) name the limits, targets and data that the code has |
+| `guide` | 29 | This page and [SHARED_TOWN.md](SHARED_TOWN.md) name the limits, targets, data, buttons and messages that the code has |
 | `test/browser/` | 23 | Two people meet and see each other walk; the owner page works; both pages fit from 360 to 1920 px and at 200% zoom and pass the axe accessibility rules |

@@ -75,6 +75,19 @@ describe('docs/SHARED_TOWN.md says what is sent', () => {
   });
 });
 
+it('every button and message the guide names is on the pages', () => {
+  const files = ['cloud/street/owner.html', 'cloud/street/street.html', 'cloud/street/pages/owner.ts', 'cloud/street/pages/results.ts', 'cloud/street/src/api.ts', 'cloud/street/src/index.ts', 'cloud/street/scripts/steps.mjs', 'src/town/status.ts', 'src/town/main.ts'];
+  const pages = files.map((f) => readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replaceAll('${WORKER}', WORKER);
+  // the bold words that are Cloudflare's or the browser's own, and those that are not a button
+  const elsewhere = ['Workers & Pages', 'Deployments', 'Rollback', 'Logs', 'Use graphics acceleration when available', 'WebGL: Hardware accelerated', 'test for invited adults', 'owner link', 'owner key', 'Before', 'The runs.', 'After.', 'What these runs cannot show:'];
+  const bold = [...guide.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]).filter((w) => !elsewhere.includes(w));
+  const quoted = [...guide.split('## Troubleshooting')[1].split('## For developers')[0].matchAll(/^\| (?:"([^"]+)"|`([^`]+)`)/gm)].map((m) => m[1] ?? m[2]);
+  expect(bold.length).toBeGreaterThan(8);
+  expect(quoted.length).toBeGreaterThan(6);
+  // "All 8 checks passed" has its number put in
+  expect([...bold, ...quoted].filter((words) => !words.split(/ \d+ /).every((part) => pages.includes(part)))).toEqual([]);
+});
+
 it('every link in the two documents leads somewhere', () => {
   for (const file of ['docs/ONLINE_STREET.md', 'docs/SHARED_TOWN.md']) {
     const text = readFileSync(path.join(ROOT, file), 'utf8');

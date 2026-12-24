@@ -9,6 +9,7 @@ export default defineConfig({
   test: {
     include: ['test/browser/**/*.e2e.ts'],
     environment: 'node',
+    globalSetup: './test/build.ts',
     testTimeout: 240_000,
     hookTimeout: 180_000,
     // one long story per file: what follows a failed step says nothing

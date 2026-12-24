@@ -23,6 +23,8 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      /** Which version is running, for /healthz: scripts/deploy.mjs waits until the new one answers. */
+      VERSION: bindings.versionMetadata(),
       /** Tries to enter the street, per internet address and minute. */
       JOIN_LIMIT: bindings.rateLimit({ namespace: '7301', simple: { limit: 60, period: 60 } }),
       /** Tries to become or sign in as the owner. */

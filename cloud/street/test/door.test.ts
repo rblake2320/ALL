@@ -66,7 +66,7 @@ describe('the pages', () => {
     expect((await get('/', { method: 'POST' })).status).toBe(405);
     const head = await get('/', { method: 'HEAD' });
     expect([head.status, await head.text()]).toEqual([200, '']);
-    expect(await (await get('/healthz')).json()).toEqual({ ok: true, v: 2 });
+    expect(await (await get('/healthz')).json()).toEqual({ ok: true, v: 2, code: 'local' });
     expect(await (await get('/robots.txt')).text()).toBe('User-agent: *\nDisallow: /\n');
   });
 });

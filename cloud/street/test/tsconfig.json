@@ -1,7 +1,8 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "ws"]
+    "types": ["node", "ws"],
+    "allowJs": true
   },
   "include": [".", "../vite.config.ts", "../vitest.config.ts", "../vitest.browser.config.ts"],
   "exclude": ["browser"]

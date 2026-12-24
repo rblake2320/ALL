@@ -153,7 +153,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       return join(req, url, env, ctx);
     case '/healthz':
       await sealers(env); // fails when the signing key is missing
-      return json(200, JSON.stringify({ ok: true, v: TOWN_PROTOCOL_VERSION }));
+      return json(200, JSON.stringify({ ok: true, v: TOWN_PROTOCOL_VERSION, code: env.VERSION.tag || 'local' }));
     case '/robots.txt':
       return text(200, 'User-agent: *\nDisallow: /\n');
   }

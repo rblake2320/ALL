@@ -1,0 +1,90 @@
+/**
+ * The guide (docs/ONLINE_STREET.md, docs/SHARED_TOWN.md) and the rules for agents say what the code does. Every number
+ * here comes from the code, so changing a limit without its line in the guide fails. Data collected: none.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { GIVE_UP_TICKS, HOLD_TICKS, DEFAULT_MESSAGES_PER_SECOND } from '../../../src/shared/townNet/host';
+import { MAX_CLIENT_MESSAGE_BYTES, MAX_STEPS_PER_MESSAGE, TOWN_NAMES, TOWN_PROTOCOL_VERSION } from '../../../src/shared/townNet/protocol';
+import { PAGE_FIELDS, REPORT_EVERY_MS, SERVER_FIELDS, TARGETS } from '../../../src/shared/townNet/report';
+import { ROOM_CAPACITY, SNAP_EVERY_TICKS, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
+import { MAX_INVITES, MAX_LABEL, RUN_LIMIT_MS, RUNS_KEPT } from '../src/book';
+import { SETUP_LASTS_MS } from '../src/setup';
+import { WORKER } from '../scripts/steps.mjs';
+
+const ROOT = path.join(import.meta.dirname, '..', '..', '..');
+/** One line per paragraph, so that a sentence is found wherever its line breaks are. */
+const read = (file: string): string => readFileSync(path.join(ROOT, file), 'utf8').replace(/([^\n|])\n(?=[^\n|#\-])\s*/g, '$1 ');
+const guide = read('docs/ONLINE_STREET.md');
+const town = read('docs/SHARED_TOWN.md');
+const config = readFileSync(path.join(import.meta.dirname, '..', 'cloudflare.config.ts'), 'utf8');
+const perMinute = (name: string): number => Number(new RegExp(`${name}: bindings\\.rateLimit\\(\\{[^}]*limit: (\\d+), period: 60`).exec(config)?.[1]);
+/** street.ts needs Cloudflare to be imported, so its one number is read from the text. */
+const windows = Number(/WINDOWS_PER_INVITE = (\d+)/.exec(readFileSync(path.join(import.meta.dirname, '..', 'src', 'street.ts'), 'utf8'))?.[1]);
+const thousand = (n: number): string => n.toLocaleString('en-US');
+
+describe('the guide says what the code does', () => {
+  it.each([
+    ['players', `| Players at once | ${ROOM_CAPACITY} |`],
+    ['invites', `| Invites; nickname | ${MAX_INVITES}; ${MAX_LABEL} characters |`],
+    ['windows', `| Windows for one invite | ${windows} |`],
+    ['tries to enter', `| Tries to enter from one address | ${perMinute('JOIN_LIMIT')} a minute`],
+    ['tries to sign in', `| Tries to sign in as the owner | ${perMinute('OWNER_LIMIT')} a minute`],
+    ['messages', `| ${MAX_CLIENT_MESSAGE_BYTES} characters; ${DEFAULT_MESSAGES_PER_SECOND} a second |`],
+    ['falling behind', `Gets no more positions after ${HOLD_TICKS / TOWN_TICK_HZ} seconds, ended ${GIVE_UP_TICKS / TOWN_TICK_HZ} seconds later`],
+    ['owner link', `it works once, for ${SETUP_LASTS_MS / 3_600_000} hours`],
+    ['runs kept', `The street keeps the last ${RUNS_KEPT} runs and switches a forgotten one off after two hours`],
+    ['how often a run notes', `note their numbers every ${REPORT_EVERY_MS / 1000} seconds`],
+    ['version', `{"ok":true,"v":${TOWN_PROTOCOL_VERSION},`],
+    ['pictures', `| ${TARGETS.fps} or more; ${TARGETS.frameP95} ms |`],
+    ['delay', `| Delay to the street and back, middle and worst | ${TARGETS.delay} ms |`],
+    ['news', `| Longest wait for news of the others | ${thousand(TARGETS.gapMax)} ms |`],
+    ['pulled back', `| Times a minute, biggest jump | ${TARGETS.pullsPerMinute} a minute |`],
+    ['the street', `| ${TARGETS.tickRate} or more; ${TARGETS.serverGapMax} ms; none; none |`],
+    ['the name', `npx cf workers delete ${WORKER}`],
+  ])('%s', (_what, line) => {
+    expect(guide).toContain(line);
+  });
+  it('a forgotten run ends after two hours', () => {
+    expect(RUN_LIMIT_MS).toBe(2 * 3_600_000);
+  });
+});
+
+describe('docs/SHARED_TOWN.md says what is sent', () => {
+  it.each([
+    ['positions', `Positions, ${TOWN_TICK_HZ / SNAP_EVERY_TICKS} times a second`],
+    ['names', `(${TOWN_NAMES.length} names, \`TOWN_NAMES\`)`],
+    ['run numbers', `the ${PAGE_FIELDS.length} whole numbers of \`PAGE_FIELDS\``],
+    ['pace', `| Walking pace | ${WALK_SPEED} tiles a second`],
+    ['message', `| Message size | ${MAX_CLIENT_MESSAGE_BYTES} characters, at most ${MAX_STEPS_PER_MESSAGE} steps |`],
+    ['rate', `| Messages per connection | ${DEFAULT_MESSAGES_PER_SECOND} a second |`],
+    ['players', `| Players per room | ${ROOM_CAPACITY} |`],
+  ])('%s', (_what, line) => {
+    expect(town).toContain(line);
+  });
+  it('what the page asks a visitor to agree to names everything a run sends', () => {
+    const gate = readFileSync(path.join(import.meta.dirname, '..', 'street.html'), 'utf8');
+    for (const words of ['speed, size and quality of the picture', 'delay', 'dropped connections', 'memory', 'whether a graphics chip is used']) {
+      expect(gate, `the gate: ${words}`).toContain(words);
+      expect(town, `the document: ${words}`).toContain(words);
+    }
+  });
+  it('the decision names the right count', () => {
+    expect(read('docs/DECISIONS.md')).toContain(`${PAGE_FIELDS.length} numbers from each page and ${SERVER_FIELDS.length} from the street every ${REPORT_EVERY_MS / 1000} seconds`);
+  });
+});
+
+it('every link in the two documents leads somewhere', () => {
+  for (const file of ['docs/ONLINE_STREET.md', 'docs/SHARED_TOWN.md']) {
+    const text = readFileSync(path.join(ROOT, file), 'utf8');
+    const links = [...text.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]).filter((l) => !/^https?:/.test(l));
+    expect(links.length).toBeGreaterThan(1);
+    for (const link of links) {
+      const [to, part] = link.split('#');
+      const target = to === '' ? path.join(ROOT, file) : path.resolve(path.join(ROOT, 'docs'), to);
+      const headings = readFileSync(target).toString('utf8').matchAll(/^#+ (.+)$/gm);
+      if (part) expect([...headings].map((h) => h[1].toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-')), `${file}: ${link}`).toContain(part);
+    }
+  }
+});

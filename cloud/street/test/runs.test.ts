@@ -111,7 +111,7 @@ describe('a test run', () => {
     await s.ask('run', { on: false });
   });
 
-  it('the whole store after all of this: the lists that docs/SHARED_TOWN.md names, and nothing about anybody', async () => {
+  it('the whole store after all of this: the lists that docs/ONLINE_STREET.md names, and nothing about anybody', async () => {
     const tables = await s.sql<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB '_*' ORDER BY name");
     expect(tables.map((t) => t.name)).toEqual(['invites', 'meta', 'run_rows', 'runs']);
     const columns = async (t: string): Promise<string[]> => (await s.sql<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`)).map((c) => c.name);

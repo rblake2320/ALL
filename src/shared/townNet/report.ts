@@ -131,7 +131,7 @@ export interface SpotSummary {
   hidden: number;
 }
 
-/** What counts as holding up. The results page marks anything outside these; docs/SHARED_TOWN.md lists the same numbers. */
+/** What counts as holding up. The results page marks anything outside these; docs/ONLINE_STREET.md lists the same numbers. */
 export const TARGETS = { fps: 30, frameP95: 50, delay: 150, gapMax: 1000, pullsPerMinute: 1, reconnects: 0, tickRate: 29, serverGapMax: 500 } as const;
 
 export interface PageRow {

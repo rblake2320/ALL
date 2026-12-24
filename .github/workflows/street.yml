@@ -1,0 +1,85 @@
+# The invite-only street on Cloudflare (cloud/street): typecheck, a rehearsal of the deployment, and the attack, crowd
+# and storage tests on Cloudflare's own server software running on the machine itself. Nothing here can deploy: it has
+# no account and no secrets. The game's own CI does not cover this folder.
+name: Street
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'cloud/street/**'
+      - 'src/town/**'
+      - 'src/shared/**'
+      - 'electron/csp.ts'
+      - 'package-lock.json'
+      - '.github/workflows/street.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: street-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: 'true'
+  npm_config_fund: 'false'
+  npm_config_audit: 'false'
+  CF_SEND_TELEMETRY: 'false'
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  street:
+    name: Street (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows too: that is where the owner deploys from.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cloud/street/package-lock.json
+
+      # The page is built from the game's sources; Vitest, TypeScript and ws come from here too.
+      - name: Install the repository's packages
+        run: npm ci
+
+      - name: Install the street's packages
+        working-directory: cloud/street
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: cloud/street
+        run: npm run typecheck
+
+      # Builds first, by rehearsing the deployment (test/build.ts). One file at a time: some tests measure time, and a
+      # shared runner is slow.
+      - name: Tests on Cloudflare's server software
+        working-directory: cloud/street
+        run: npx vitest run --no-file-parallelism
+
+      # The same versions as in ci.yml; Playwright is not in any package.json.
+      - name: Install Playwright + Chromium
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save playwright@1.63.0 axe-core@4.10.3
+          npx playwright install --with-deps chromium
+
+      - name: Tests in real browsers
+        if: runner.os == 'Linux'
+        working-directory: cloud/street
+        run: npx vitest run --config vitest.browser.config.ts --no-file-parallelism

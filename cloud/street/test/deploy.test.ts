@@ -1,5 +1,5 @@
 /**
- * scripts/deploy.mjs: what it does and does not do to an account, with a stand-in for Cloudflare's tool that answers
+ * scripts/deploy.mjs (its steps are steps.mjs): what it does and does not do to an account, with a stand-in for Cloudflare's tool that answers
  * as told and keeps what it was given; and one real rehearsal with the real tool. No account is touched.
  * Data collected: none.
  */
@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, inject, it } from 'vitest';
-import { deploy, readOptions, setupCode, Stop } from '../scripts/deploy.mjs';
+import { deploy, readOptions, setupCode, Stop } from '../scripts/steps.mjs';
 import { setupCodeWorks, SETUP_LASTS_MS } from '../src/setup';
 import { ELSEWHERE } from './build';
 

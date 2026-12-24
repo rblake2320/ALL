@@ -10,10 +10,18 @@
  */
 import { ACCESSORIES, BOTTOM_STYLES, EYE_STYLES, HAIR_STYLES, SKIN_TONES, TOP_STYLES, type ZombieAppearance } from '../appearance';
 import { CAST_BODY_IDS } from '../cast';
+import { parseReport, type RunReport } from './report';
 
-export const TOWN_PROTOCOL_VERSION = 1;
-/** Largest message the server reads, in bytes (a hello with a look is about 330). */
+/** 2 (2026-12): several steps per message, the page says which report it has received, invites, test runs. */
+export const TOWN_PROTOCOL_VERSION = 2;
+/** The WebSocket subprotocol name of the version above. A server that needs an invite answers with this name only. */
+export const TOWN_SUBPROTOCOL = `street.v${TOWN_PROTOCOL_VERSION}`;
+/** Largest message the server reads, in characters (a hello with a look is about 330). */
 export const MAX_CLIENT_MESSAGE_BYTES = 640;
+/** Most steps one message may carry. The page sends three at a time; the rest is room for a page that fell behind. */
+export const MAX_STEPS_PER_MESSAGE = 8;
+/** A direction travels as whole thousandths: -1000..1000 on each axis. */
+export const DIR_SCALE = 1000;
 
 /** Preset names. A player picks one by index; the list can grow at the end but an index never changes meaning. */
 export const TOWN_NAMES = [
@@ -32,18 +40,31 @@ export interface HelloMsg {
   name: number;
   look: TownLook;
 }
-/** One step of walking: a direction with length 0..1 in world axes. `seq` rises by one per message. */
+/** One step of walking: a direction in world axes, whole thousandths (`DIR_SCALE`) on each axis. */
+export type StepDir = [mx: number, mz: number];
+/**
+ * Steps of walking, oldest first. `seq` numbers the FIRST one; each following step counts one higher, and a page never
+ * uses a number twice. `k` is the newest position report the page has received (0 = none yet): the server uses it to
+ * stop sending to a connection that has fallen behind.
+ */
 export interface InputMsg {
   t: 'in';
   seq: number;
-  mx: number;
-  mz: number;
+  k: number;
+  m: StepDir[];
 }
 export interface PingMsg {
   t: 'ping';
   c: number;
+  k: number;
 }
-export type ClientMsg = HelloMsg | InputMsg | PingMsg;
+/** While a test run is on: how smoothly this page has been running. Whole numbers only (report.ts). */
+export interface ReportMsg {
+  t: 'rep';
+  run: number;
+  d: RunReport;
+}
+export type ClientMsg = HelloMsg | InputMsg | PingMsg | ReportMsg;
 
 export interface PlayerInfo {
   id: number;
@@ -85,12 +106,27 @@ export interface PongMsg {
   t: 'pong';
   c: number;
 }
-export type ByeReason = 'full' | 'version' | 'badMessage' | 'tooFast' | 'idle' | 'shutdown';
+/** A test run is on (`run` >= 1, and this page is number `spot` in it) or off (both 0). */
+export interface RunMsg {
+  t: 'run';
+  run: number;
+  spot: number;
+}
+/**
+ * Why the server ends a connection.
+ *   full      no free place                         version    page and server speak different versions
+ *   badMessage  something that is not in this file  tooFast    more messages than the limit
+ *   idle      nothing heard for too long            slow       the connection fell too far behind the street
+ *   shutdown  the server is stopping                invite     no invite, or one that is unknown or switched off
+ *   closed    the owner has closed the street       replaced   the same invite was opened somewhere else
+ */
+export const BYE_REASONS = ['full', 'version', 'badMessage', 'tooFast', 'idle', 'slow', 'shutdown', 'invite', 'closed', 'replaced'] as const;
+export type ByeReason = (typeof BYE_REASONS)[number];
 export interface ByeMsg {
   t: 'bye';
   reason: ByeReason;
 }
-export type ServerMsg = WelcomeMsg | JoinMsg | LeaveMsg | SnapMsg | PongMsg | ByeMsg;
+export type ServerMsg = WelcomeMsg | JoinMsg | LeaveMsg | SnapMsg | PongMsg | RunMsg | ByeMsg;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const hasExactly = (o: Record<string, unknown>, keys: readonly string[]): boolean => {
@@ -142,9 +178,12 @@ export function lookOf(app: ZombieAppearance): TownLook {
   return look;
 }
 
+const MAX_SEQ = 0xffffffff;
+const thousandths = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= -DIR_SCALE && v <= DIR_SCALE;
+
 /**
- * Read one message from a browser. `text` is the raw frame; anything that is not exactly one of the three known
- * messages, with exactly the known fields in range, gives null.
+ * Read one message from a browser. `text` is the raw frame; anything that is not exactly one of the known messages,
+ * with exactly the known fields in range, gives null.
  */
 export function parseClientMessage(text: unknown): ClientMsg | null {
   if (typeof text !== 'string' || text.length === 0 || text.length > MAX_CLIENT_MESSAGE_BYTES) return null;
@@ -156,16 +195,25 @@ export function parseClientMessage(text: unknown): ClientMsg | null {
   }
   if (!isObj(raw)) return null;
   if (raw.t === 'in') {
-    if (!hasExactly(raw, ['t', 'seq', 'mx', 'mz'])) return null;
-    const { seq, mx, mz } = raw;
-    if (!uint(seq, 0xffffffff) || seq === 0) return null;
-    if (typeof mx !== 'number' || typeof mz !== 'number' || !Number.isFinite(mx) || !Number.isFinite(mz)) return null;
-    if (mx < -1 || mx > 1 || mz < -1 || mz > 1) return null;
-    return { t: 'in', seq, mx, mz };
+    if (!hasExactly(raw, ['t', 'seq', 'k', 'm'])) return null;
+    const { seq, k, m } = raw;
+    if (!Array.isArray(m) || m.length === 0 || m.length > MAX_STEPS_PER_MESSAGE) return null;
+    if (!uint(seq, MAX_SEQ - m.length) || seq === 0 || !uint(k, Number.MAX_SAFE_INTEGER)) return null;
+    const steps: StepDir[] = [];
+    for (const s of m) {
+      if (!Array.isArray(s) || s.length !== 2 || !thousandths(s[0]) || !thousandths(s[1])) return null;
+      steps.push([s[0], s[1]]);
+    }
+    return { t: 'in', seq, k, m: steps };
   }
   if (raw.t === 'ping') {
-    if (!hasExactly(raw, ['t', 'c']) || !uint(raw.c, 0xffffffff)) return null;
-    return { t: 'ping', c: raw.c };
+    if (!hasExactly(raw, ['t', 'c', 'k']) || !uint(raw.c, MAX_SEQ) || !uint(raw.k, Number.MAX_SAFE_INTEGER)) return null;
+    return { t: 'ping', c: raw.c, k: raw.k };
+  }
+  if (raw.t === 'rep') {
+    if (!hasExactly(raw, ['t', 'run', 'd']) || !uint(raw.run, 0x7fffffff) || raw.run === 0) return null;
+    const d = parseReport(raw.d);
+    return d ? { t: 'rep', run: raw.run, d } : null;
   }
   if (raw.t === 'hello') {
     if (!hasExactly(raw, ['t', 'v', 'name', 'look'])) return null;
@@ -214,7 +262,7 @@ export function parseServerMessage(text: unknown): ServerMsg | null {
     case 'leave':
       return uint(raw.id, 0x7fffffff) ? { t: 'leave', id: raw.id } : null;
     case 'snap': {
-      if (!uint(raw.k, Number.MAX_SAFE_INTEGER) || !uint(raw.a, 0xffffffff) || !uint(raw.minute, 1439)) return null;
+      if (!uint(raw.k, Number.MAX_SAFE_INTEGER) || !uint(raw.a, MAX_SEQ) || !uint(raw.minute, 1439)) return null;
       if (!Array.isArray(raw.you) || raw.you.length !== 2 || !fin(raw.you[0]) || !fin(raw.you[1]) || !Array.isArray(raw.p)) return null;
       const rows: SnapMsg['p'] = [];
       for (const r of raw.p) {
@@ -224,9 +272,11 @@ export function parseServerMessage(text: unknown): ServerMsg | null {
       return { t: 'snap', k: raw.k, a: raw.a, minute: raw.minute, you: [raw.you[0], raw.you[1]], p: rows };
     }
     case 'pong':
-      return uint(raw.c, 0xffffffff) ? { t: 'pong', c: raw.c } : null;
+      return uint(raw.c, MAX_SEQ) ? { t: 'pong', c: raw.c } : null;
+    case 'run':
+      return uint(raw.run, 0x7fffffff) && uint(raw.spot, 0xffff) && (raw.run === 0) === (raw.spot === 0) ? { t: 'run', run: raw.run, spot: raw.spot } : null;
     case 'bye':
-      return oneOf(['full', 'version', 'badMessage', 'tooFast', 'idle', 'shutdown'] as const, raw.reason) ? { t: 'bye', reason: raw.reason } : null;
+      return oneOf(BYE_REASONS, raw.reason) ? { t: 'bye', reason: raw.reason } : null;
     default:
       return null;
   }

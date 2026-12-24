@@ -11,12 +11,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { defaultAppearance } from '../../../src/shared/appearance';
-import { lookOf, MAX_CLIENT_MESSAGE_BYTES, parseServerMessage, type ServerMsg, type SnapMsg, type WelcomeMsg } from '../../../src/shared/townNet/protocol';
-import { ROOM_CAPACITY, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
-import { addressKey, clientAddress, startTownServer, type TownServer, type TownServerOptions } from '../../../server/townServer';
+import { lookOf, MAX_CLIENT_MESSAGE_BYTES, parseServerMessage, TOWN_PROTOCOL_VERSION, type ServerMsg, type SnapMsg, type StepDir, type WelcomeMsg } from '../../../src/shared/townNet/protocol';
+import { PLAYOUT_WAIT_TICKS, ROOM_CAPACITY, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
+import { addressKey } from '../../../src/shared/townNet/address';
+import { PAGE_FIELDS } from '../../../src/shared/townNet/report';
+import { clientAddress, startTownServer, type TownServer, type TownServerOptions } from '../../../server/townServer';
 
 const LOOK = lookOf(defaultAppearance());
-const HELLO = JSON.stringify({ t: 'hello', v: 1, name: 0, look: LOOK });
+const HELLO = JSON.stringify({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name: 0, look: LOOK });
+/** A walking message: `n` steps east (or in `dir`), the first numbered `seq`. */
+const walk = (seq: number, n = 1, dir: StepDir = [1000, 0]): string => JSON.stringify({ t: 'in', seq, k: 0, m: Array.from({ length: n }, () => dir) });
 
 let server: TownServer | null = null;
 const sockets: WebSocket[] = [];
@@ -111,11 +115,11 @@ describe('two players in the shared town', () => {
     expect(b.welcome.id).not.toBe(a.welcome.id);
 
     const bStart = b.welcome.players.find((p) => p.id === b.welcome.id)!;
-    // walk at pace: a few steps, let the server tick, a few more (a burst of 30 would be cut to the queue limit)
+    // walk at pace: three steps to a message, as the page sends them
     let seen = await snapAfterTicks(s, a.c, 2);
     for (let batch = 0; batch < 5; batch++) {
-      for (let i = 1; i <= 6; i++) b.c.ws.send(JSON.stringify({ t: 'in', seq: batch * 6 + i, mx: 1, mz: 0 }));
-      seen = await snapAfterTicks(s, a.c, 8);
+      for (let i = 0; i < 2; i++) b.c.ws.send(walk(batch * 6 + i * 3 + 1, 3));
+      seen = await snapAfterTicks(s, a.c, 6 + PLAYOUT_WAIT_TICKS + 1);
     }
     const row = seen.p.find((r) => r[0] === b.welcome.id)!;
     expect(row[1] - bStart.x).toBeCloseTo((30 * WALK_SPEED) / TOWN_TICK_HZ, 1); // A sees B 30 steps east (2.4 tiles), rounded
@@ -235,10 +239,11 @@ describe('limits the server enforces itself', () => {
 
   const badFirst: [string, string][] = [
     ['free text', 'hello there'],
-    ['an input before hello', '{"t":"in","seq":1,"mx":1,"mz":0}'],
+    ['walking before hello', walk(1)],
+    ['a test-run report before hello', JSON.stringify({ t: 'rep', run: 1, d: PAGE_FIELDS.map(() => 0) })],
     ['a chat message', '{"t":"chat","text":"hi"}'],
-    ['a hello with a typed name', JSON.stringify({ t: 'hello', v: 1, name: 'Robert', look: LOOK })],
-    ['a hello with an e-mail field', JSON.stringify({ t: 'hello', v: 1, name: 0, look: LOOK, email: 'a@b.c' })],
+    ['a hello with a typed name', JSON.stringify({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name: 'Robert', look: LOOK })],
+    ['a hello with an e-mail field', JSON.stringify({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name: 0, look: LOOK, email: 'a@b.c' })],
   ];
   for (const [what, text] of badFirst) {
     it(`drops a connection that sends ${what}, and admits nobody`, async () => {
@@ -267,17 +272,19 @@ describe('limits the server enforces itself', () => {
     expect(s.stats().players).toBe(0);
   });
 
-  it('refuses a newer page with the reason "version"', async () => {
-    const s = await boot();
-    const c = await connect(s);
-    c.ws.send(JSON.stringify({ t: 'hello', v: 2, name: 0, look: LOOK }));
-    expect((await c.next('bye')).reason).toBe('version');
-  });
+  for (const v of [TOWN_PROTOCOL_VERSION - 1, TOWN_PROTOCOL_VERSION + 1]) {
+    it(`refuses a page that speaks version ${v} with the reason "version"`, async () => {
+      const s = await boot();
+      const c = await connect(s);
+      c.ws.send(JSON.stringify({ t: 'hello', v, name: 0, look: LOOK }));
+      expect((await c.next('bye')).reason).toBe('version');
+    });
+  }
 
   it('a frame over the size limit closes the connection without being read', async () => {
     const s = await boot();
     const { c } = await join(s);
-    c.ws.send(`{"t":"ping","c":1,"pad":"${'x'.repeat(MAX_CLIENT_MESSAGE_BYTES * 2)}"}`);
+    c.ws.send(`{"t":"ping","c":1,"k":0,"pad":"${'x'.repeat(MAX_CLIENT_MESSAGE_BYTES * 2)}"}`);
     expect(await c.closed).toBe(1009);
     await new Promise((r) => setTimeout(r, 30));
     expect(s.stats().players).toBe(0);
@@ -287,13 +294,13 @@ describe('limits the server enforces itself', () => {
     const s = await boot({ maxMessagesPerSecond: 50 });
     const flood = await join(s);
     const calm = await join(s);
-    for (let i = 1; i <= 200; i++) flood.c.ws.send(JSON.stringify({ t: 'ping', c: i })); // no time passes on the server clock
+    for (let i = 1; i <= 200; i++) flood.c.ws.send(JSON.stringify({ t: 'ping', c: i, k: 0 })); // no time passes on the server clock
     expect((await flood.c.next('bye')).reason).toBe('tooFast');
     for (let i = 1; i <= 30; i++) {
-      calm.c.ws.send(JSON.stringify({ t: 'in', seq: i, mx: 0, mz: 1 }));
+      calm.c.ws.send(walk(i, 1, [0, 1000]));
       clock += 34;
     }
-    calm.c.ws.send('{"t":"ping","c":1}');
+    calm.c.ws.send('{"t":"ping","c":1,"k":0}');
     expect((await calm.c.next('pong')).c).toBe(1);
   });
 
@@ -306,7 +313,7 @@ describe('limits the server enforces itself', () => {
     s.tick();
     expect((await silent.next('bye')).reason).toBe('idle');
     clock += 3000;
-    alive.c.ws.send('{"t":"ping","c":1}');
+    alive.c.ws.send('{"t":"ping","c":1,"k":0}');
     await alive.c.next('pong');
     clock += 3000;
     s.tick();
@@ -315,22 +322,24 @@ describe('limits the server enforces itself', () => {
     expect(s.stats().players).toBe(1);
   });
 
-  it('SPEED CHEAT over the wire: 600 inputs in one burst move a player a few steps, not 48 tiles', async () => {
+  it('SPEED CHEAT over the wire: 600 steps in one burst move a player a few steps, not 48 tiles', async () => {
     const s = await boot({ maxMessagesPerSecond: 100000 });
     const watcher = await join(s);
     const cheat = await join(s);
     const start = cheat.welcome.players.find((p) => p.id === cheat.welcome.id)!;
-    for (let seq = 1; seq <= 600; seq++) cheat.c.ws.send(JSON.stringify({ t: 'in', seq, mx: 1, mz: 0 }));
-    const seen = await snapAfterTicks(s, watcher.c, 4);
+    for (let seq = 1; seq <= 600; seq += 8) cheat.c.ws.send(walk(seq, 8));
+    const TICKS = 10;
+    const seen = await snapAfterTicks(s, watcher.c, TICKS);
     const row = seen.p.find((r) => r[0] === cheat.welcome.id)!;
-    expect(row[1] - start.x).toBeLessThan(1.5);
+    expect(row[1] - start.x).toBeLessThanOrEqual(((TICKS + 6) * WALK_SPEED) / TOWN_TICK_HZ + 0.01);
+    expect(row[1] - start.x).toBeGreaterThan(0.3); // control: it did walk
   });
 
   it('the health page reports counts only', async () => {
     const s = await boot();
     await join(s);
     const res = await fetch(`http://127.0.0.1:${s.port}/healthz`);
-    expect(await res.json()).toEqual({ ok: true, v: 1, players: 1, rooms: 1 });
+    expect(await res.json()).toEqual({ ok: true, v: TOWN_PROTOCOL_VERSION, players: 1, rooms: 1 });
     expect((await fetch(`http://127.0.0.1:${s.port}/anything-else`)).status).toBe(404);
   });
 
@@ -416,7 +425,7 @@ describe('refused upgrades', () => {
       const { socket, status } = await rawUpgrade(port, 'http://evil.example');
       expect(status).toBe('HTTP/1.1 403 Forbidden');
       socket.resetAndDestroy();
-      expect(await stillUp(port, exited)).toEqual({ ok: true, v: 1, players: 0, rooms: 0 });
+      expect(await stillUp(port, exited)).toEqual({ ok: true, v: TOWN_PROTOCOL_VERSION, players: 0, rooms: 0 });
     }
   });
 
@@ -433,7 +442,7 @@ describe('refused upgrades', () => {
       const { socket, status } = await rawUpgrade(port, 'http://good.example');
       expect(status).toBe('HTTP/1.1 429 Too Many Requests');
       socket.resetAndDestroy();
-      expect(await stillUp(port, exited)).toEqual({ ok: true, v: 1, players: 0, rooms: 0 });
+      expect(await stillUp(port, exited)).toEqual({ ok: true, v: TOWN_PROTOCOL_VERSION, players: 0, rooms: 0 });
     }
     for (const ws of held) ws.terminate();
   });

@@ -128,8 +128,9 @@ describe('too much, too fast', () => {
     expect(p.core.corrections).toBe(0);
     p.link.leave();
   });
-  it('one invite cannot fill the street: of 30 connections two stay', async () => {
+  it.each([['at once', 0], ['when 28 of them have already been sent away', 500]])('one invite cannot fill the street: of 30 connections two stay (they say hello %s)', async (_, wait) => {
     const all = await Promise.all(Array.from({ length: 30 }, () => s.open(code, { address: newAddress() })));
+    await sleep(wait);
     await Promise.all(all.map((p) => p.hello()));
     await sleep(300);
     expect(all.filter((p) => p.ws.readyState === p.ws.OPEN)).toHaveLength(2);

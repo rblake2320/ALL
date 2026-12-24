@@ -228,7 +228,7 @@ Linux and Windows, the browser checks on Linux. It has no account and no secrets
 
 | Tests | Count | What they show |
 |---|---|---|
-| `door`, `attack` | 81 | Forged, altered, switched-off and deleted invites are refused; other web sites, floods, broken and oversized messages, stolen cookies and used setup links get nowhere |
+| `door`, `attack` | 82 | Forged, altered, switched-off and deleted invites are refused; other web sites, floods, broken and oversized messages, stolen cookies and used setup links get nowhere |
 | `crowd`, `slow` | 7 | A full street keeps its pace; a slow or stuck connection holds up nobody else |
 | `book`, `runs`, `results` | 40 | Lists and results survive restarts and crashes; a run records only the listed numbers; the results judge them rightly |
 | `deploy` | 30 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind |

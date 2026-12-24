@@ -84,15 +84,19 @@ export class Player {
    */
   async bye(ms?: number): Promise<string> {
     const b = await this.next('bye', ms);
-    await this.until('the connection to close', () => this.closed || this.ws.readyState >= WebSocket.CLOSING, ms);
+    await this.until('the connection to close', () => this.over, ms);
     return b.reason;
+  }
+  /** The street has hung up, whether or not the bare line has ended too (see `bye`). */
+  get over(): boolean {
+    return this.closed !== null || this.ws.readyState >= WebSocket.CLOSING;
   }
   send(m: unknown): void {
     this.ws.send(typeof m === 'string' ? m : JSON.stringify(m));
   }
   async hello(name = 0): Promise<this> {
     this.send({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name, look: LOOK });
-    await this.until('the welcome', () => this.id > 0 || this.closed);
+    await this.until('the welcome', () => this.id > 0 || this.over);
     return this;
   }
   /** Newest position report received: what a page tells the street it has. */
@@ -281,8 +285,8 @@ export class TestStreet {
       });
       const p = new Player(ws);
       ws.on('open', () => resolve(p));
-      ws.on('unexpected-response', (_req, res) => {
-        res.resume();
+      ws.on('unexpected-response', (req, res) => {
+        req.destroy(); // hang up: a line left open would be cut at the next restart with nobody listening
         resolve(res.statusCode ?? 0);
       });
       ws.on('error', reject);

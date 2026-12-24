@@ -3,6 +3,7 @@
  * a test keeps the two lists equal), each with two powers that cost part of the power bar and one that needs it full.
  * Every number is here; the engine knows only these fields, never a power's name.
  */
+import { signatureMove, type Signature } from './kit';
 import { MOVES, type MoveDef, type MoveId } from './moves';
 
 export const FIGHT_POWERS = ['pestilence', 'bone', 'bog', 'fungal', 'graveCall', 'voltage'] as const;
@@ -82,10 +83,12 @@ export const POWERS: Readonly<Record<FightPower, Readonly<Record<PowerSlot, Powe
   },
 };
 
-export type AnyMove = MoveId | PowerSlot;
-export const isPowerSlot = (id: AnyMove): id is PowerSlot => id === 'first' || id === 'second' || id === 'super';
-/** The numbers of a move for a fighter with this power. */
-export function moveOf(power: FightPower, id: AnyMove): MoveDef & Partial<PowerMove> {
+export type AnyMove = MoveId | PowerSlot | 'signature';
+/** A power of the set, or the fighter's own special power. */
+export const isPowerSlot = (id: AnyMove): id is PowerSlot | 'signature' => id === 'first' || id === 'second' || id === 'super' || id === 'signature';
+/** The numbers of a move for a fighter with this power set and this special power. */
+export function moveOf(power: FightPower, id: AnyMove, signature: Signature | null = null): MoveDef & Partial<PowerMove> {
+  if (id === 'signature') return signatureMove(signature ?? 'bolt-plain-even');
   return isPowerSlot(id) ? POWERS[power][id] : MOVES[id];
 }
 

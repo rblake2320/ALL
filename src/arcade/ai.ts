@@ -5,7 +5,7 @@
  * seeded generator, so a fight can be replayed from the seed and the player's buttons.
  */
 import type { FightState, Fighter, Side } from './engine';
-import { airborne } from './engine';
+import { airborne, costOf } from './engine';
 import { BTN, MOVES, RULES } from './moves';
 import { ITEMS, moveOf, type AnyMove, type PowerSlot } from './powers';
 
@@ -100,7 +100,7 @@ function glance(state: FightState, side: Side): Glance {
   const other: Side = side === 0 ? 1 : 0;
   const shots: Glance['shots'] = [];
   for (const s of state.shots) {
-    const d = moveOf(s.power, s.move).shot;
+    const d = moveOf(s.power, s.move, s.signature).shot;
     if (d && !s.spent && s.side === other) shots.push({ id: s.id, x: s.x, dir: s.dir, speed: d.speed, radius: d.radius });
   }
   const items: Glance['items'] = [];
@@ -110,22 +110,23 @@ function glance(state: FightState, side: Side): Glance {
 
 /** Which of its powers makes sense at this distance (its own numbers, no secret knowledge), or null. */
 export function usefulPower(me: Fighter, dist: number, saving = false): PowerSlot | null {
-  const fits = (slot: PowerSlot): boolean => {
-    const m = moveOf(me.power, slot);
-    if (me.meter < (m.cost ?? 0)) return false;
-    if (m.heal) return me.health <= me.maxHealth - m.heal && dist > 1500;
-    if (m.shield) return me.shield === 0 && dist > 1000;
-    if (!m.shot) return dist <= m.reach + (m.lunge ?? 0) * (m.startup + m.active) * 0.7;
-    const far = m.shot.ahead + m.shot.speed * m.shot.life + m.shot.radius;
-    return dist <= far && (m.shot.speed > 0 || dist >= m.shot.ahead - m.shot.radius);
-  };
   // a full bar always goes to the big one: Power without Duck cannot pick the first power then
-  if (fits('super')) return 'super';
+  if (fits(me, 'super', dist)) return 'super';
   if (saving) return null;
-  if (fits('second')) return 'second';
-  return me.meter < RULES.meterMax && fits('first') ? 'first' : null;
+  if (fits(me, 'second', dist)) return 'second';
+  return me.meter < RULES.meterMax && fits(me, 'first', dist) ? 'first' : null;
 }
-const powerPlan = (slot: PowerSlot): { b: number; n: number }[] => (slot === 'second' ? [{ b: BTN.down, n: 1 }, { b: BTN.down | BTN.power, n: 3 }] : [{ b: 0, n: 1 }, { b: BTN.power, n: 3 }]);
+/** Is this power paid for, and would it reach? */
+export function fits(me: Fighter, slot: PowerSlot | 'signature', dist: number): boolean {
+  const m = moveOf(me.power, slot, me.signature);
+  if (me.meter < costOf(me, slot)) return false;
+  if (m.heal) return me.health <= me.maxHealth - m.heal && dist > 1500;
+  if (m.shield) return me.shield === 0 && dist > 1000;
+  if (!m.shot) return dist <= m.reach + (m.lunge ?? 0) * (m.startup + m.active) * 0.7;
+  const far = m.shot.ahead + m.shot.speed * m.shot.life + m.shot.radius;
+  return dist <= far && (m.shot.speed > 0 || dist >= m.shot.ahead - m.shot.radius);
+}
+const powerPlan = (slot: PowerSlot | 'signature'): { b: number; n: number }[] => (slot === 'signature' ? [{ b: BTN.block, n: 1 }, { b: BTN.block | BTN.power, n: 3 }] : slot === 'second' ? [{ b: BTN.down, n: 1 }, { b: BTN.down | BTN.power, n: 3 }] : [{ b: 0, n: 1 }, { b: BTN.power, n: 3 }]);
 
 /** The buttons the computer holds this frame for fighter `side`. Changes only `ai`. */
 export function aiButtons(ai: AiState, state: FightState, side: Side): number {
@@ -149,7 +150,8 @@ export function aiButtons(ai: AiState, state: FightState, side: Side): number {
   // defence: judge each attack it notices once
   if (foe.act === 'attack' && foe.move !== null) {
     const key = `${foe.move}:${state.frame - lv.delay - foe.t}`;
-    const m = moveOf(state.fighters[side === 0 ? 1 : 0].power, foe.move);
+    const other = state.fighters[side === 0 ? 1 : 0];
+    const m = moveOf(other.power, foe.move, other.signature);
     if (!(m.shot || m.damage === 0) && key !== ai.judged && dist < m.reach + 260) {
       ai.judged = key;
       if (roll(ai) < lv.guard) {
@@ -209,6 +211,10 @@ export function aiButtons(ai: AiState, state: FightState, side: Side): number {
   if (down) {
     // give a fallen fighter room
     ai.plan.push(dist < 1300 ? { b: away, n: 14 } : { b: 0, n: 10 });
+    return 0;
+  }
+  if (me.signature !== null && !foe.blocking && fits(me, 'signature', dist) && roll(ai) < lv.power * 0.4) {
+    ai.plan.push(...powerPlan('signature'));
     return 0;
   }
   const slot = usefulPower(me, dist, ai.saving);

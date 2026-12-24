@@ -1,6 +1,6 @@
 # Game modes and Arcade Fight
 
-Work items W-169 (modes, rules) and W-170 (powers, levels, motion, blood). What is built today, how it works, and how to change it.
+Work items W-169 (modes, rules), W-170 (powers, levels, motion, blood) and W-171 (classes, special powers, bosses, limits). What is built today, how it works, and how to change it.
 
 ## Game modes
 
@@ -22,8 +22,8 @@ One arena (the Boneyard Ring), best of three rounds of 60 seconds. An even round
 has more than three rounds.
 
 Fighters: every body the profile may use, the player's own characters, and the zombies of the home being played.
-**A body is only a look:** speed, reach and damage are the same for all. Strength comes from the chosen power and from
-earned points, never from a body or a purchase. Very tall and very small bodies are
+**A body is only a look:** speed, reach and damage are the same for all. Strength comes from the chosen power and class and from
+earned levels, never from a body or a purchase. The special power that goes with a body is a move, not extra strength. Very tall and very small bodies are
 drawn closer to one size, because they share one reach.
 
 | Key | Touch | Controller (Xbox / PlayStation) | Does |
@@ -31,13 +31,14 @@ drawn closer to one size, because they share one reach.
 | A, D or arrows | Left, Right | Pad or left stick | Walk |
 | W or Up | Jump | Up | Jump; any strike in the air is a jump kick |
 | S or Down | Duck | Down | Duck: punches and throws miss |
-| Space | Block | LB, RB, LT / L1, R1, L2 | Stops strikes, not throws |
+| Space | Block | LB, RB / L1, R1 | Stops strikes, not throws |
 | J | Punch | X / Square | Press again as it lands: jab, cross, hook |
 | K | Kick | A / Cross | While ducking: a sweep |
 | L | Heavy | Y / Triangle | Slow and strong; while ducking: an uppercut |
 | U | Throw | B / Circle | Beats a block |
 | I | Power | RT / R2 | First power (300 of the bar); with a full bar (1000), the super |
 | S and I | Duck and Power | Down and RT / R2 | Second power (350) |
+| O, or Space and I | Special | LT / L2 | The fighter's special power (400) |
 
 **Controllers.** Any pad the browser reports works, mapped by the standard button layout. In the main menu, the mode menu,
 fighter choice and their windows the pad moves the focus, A / Cross presses and B / Circle goes back; Menu / Options
@@ -71,14 +72,70 @@ flying powers that meet use each other up; a super flies on. In 240 computer fig
 **Power-ups** fall into the ring from second 9, every 13 seconds: in the middle, or as a pair at equal distances, so no
 side is favoured. Brain Snack heals, Fury adds 30% damage for 6 seconds, Coffin Lid shields, Jolt fills 400 of the bar.
 
+## Special powers
+
+Every fighter has one special power of its own beside the three of its power set, for 400 of the bar. Each of the
+game's bodies has a different one with its own name (`BODY_SIGNATURES` in `src/arcade/kit.ts`): Crimson's Red Carpet,
+Granny's Handbag Hello. The plain body and characters a player brought choose theirs in fighter choice.
+
+A special power is three words, never a number:
+
+| | |
+|---|---|
+| Shape | bolt, wave, trap, burst, rush, grasp |
+| Effect | plain, poison, slowing, draining, launching |
+| Speed | quick, steady, heavy |
+
+The game works out damage and timing of all 90 combinations: an effect is paid for with damage, and so is a fast start.
+Every one can be blocked, and landing one never fills the bar enough for the next.
+
+## Classes
+
+The four roles of Create-a-Zombie. A home zombie starts with its own role; any class goes with any power. Each has three
+abilities, opened at levels 3, 8 and 14.
+
+| Class | Level 3 | Level 8 | Level 14 |
+|---|---|---|---|
+| Bruiser | Heavy blows +8% | Under 30% health, damage +12% | Landing the special gives 2.5 seconds of fury |
+| Wall | A small shield each round | A blocked super does no damage | Once a round, a shield under 30% health |
+| Wrangler | Throws slow | Slowness lasts 40% longer | The special costs 280 |
+| Mender | Poison lasts half as long | Healing gives 20% more | Once a round, 60 health when under 25% |
+
+## Limits: nobody can build absolute power
+
+`LIMITS` in `src/arcade/kit.ts`: points and class together never add more than **20% damage, 20% health and 30% bar**.
+The engine itself cuts off the rest, so with 10 points in Might a Bruiser's extra damage adds nothing more.
+Fury from a power-up or an ability is a moment on top and comes to an end.
+
+What a player, a creator's file or another machine can hand to a fight is only: a power, a class, how many abilities are
+open, three words and three point counts (`cleanKit`, `cleanStats`). Anything else is dropped and any number out of range is cut
+to it, inside `createFight`, so no screen or later server can forget the check. Creator packs refuse any field they do not know, and
+none of the known ones is about fighting ([CREATOR_KIT](contributors/CREATOR_KIT.md)).
+
+A changed copy of the game on a player's own machine can still do what it likes there. When fights go online, the server
+must run the fight itself; the rules are built for that.
+
+Measured with computer fights: each special power against 100 others from both sides wins 38 to 60%, each class with all abilities
+against the same fighter without them 52 to 63%.
+
+## Bosses
+
+Six bosses in order, chosen under Your opponent: Big Lug, Strongman, Mascot, Fortune Teller, Ringmaster, Crimson. Each opens
+when the one before is beaten. A boss sets its own computer skill, has 20 to 45% more health than a fighter and up to 10% more damage, and
+gets angry once a round under half health: a shield and a time of fury. The first win pays 150 to 600 experience, later
+ones 40% of it, a lost or drawn fight 25%.
+
+Bosses are the only fighters past the limits, and only the computer can be one: the engine takes a boss by name, for the second
+fighter only, and reads its numbers from `src/arcade/bosses.ts`. Fighting with Crimson's body gives a normal fighter.
+
 ## Levels
 
 A finished match gives experience: 60, 110 or 180 for a win on Easy, Normal or Hard, 60% of it for a draw and 35% for
 a loss. There are 20 levels and each gives one point: **Might** (+2% damage), **Grit** (+2% health) or **Spirit** (bar
-fills 3% faster), at most 10 in one. Points can be taken back at any time. On Hard the computer has as many points as
-the player, on Normal half, on Easy none.
+fills 3% faster), at most 10 in one. Points can be taken back at any time. On Hard the computer has as many points and
+abilities as the player, on Normal half, on Easy none.
 
-Level, points, chosen power and the two violence switches are stored on the device with the settings (profile key `arcade`),
+Level, points, chosen power, class and special powers, beaten bosses and the two violence switches are stored on the device with the settings (profile key `arcade`),
 never in a home's save. Nothing is sent, and nothing here can be bought (fixed rule 5).
 
 ## Motion
@@ -117,7 +174,9 @@ powers and power-ups are and what the fighters are doing, 15 to 34 frames late d
 | Part | Where |
 |---|---|
 | Rules: 60 whole-number steps a second, no clock; power-ups come from the match's own seed | `src/arcade/engine.ts`, `moves.ts`, `powers.ts` |
-| Levels and points | `src/arcade/progress.ts` |
+| Classes, special powers, limits | `src/arcade/kit.ts` |
+| Bosses | `src/arcade/bosses.ts` |
+| Levels, points, what is kept | `src/arcade/progress.ts` |
 | Computer opponent, with its own seeded generator | `src/arcade/ai.ts` |
 | Real time to steps, knock-out slow motion | `src/arcade/match.ts` |
 | Arena, camera, effects | `src/render/arcade/` |
@@ -133,7 +192,7 @@ splashes and most idle movement. Power light fades in and out; nothing flashes.
 
 ## Checks
 
-- `npx vitest run tests/unit/arcade`: rules, fairness between the sides, powers, levels, motion, computer, age limit, waiting home, and the
+- `npx vitest run tests/unit/arcade`: rules, fairness between the sides, powers, classes, all 90 special powers, limits, bosses, levels, motion, computer, age limit, waiting home, and the
   poses on every shipped character file.
 - `npm run e2e:arcade`: the built game in a browser, keyboard, touch and a simulated controller, from 360 to 1920 pixels wide.
 

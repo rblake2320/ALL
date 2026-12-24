@@ -5,15 +5,15 @@ import { createFight, step } from '../../../src/arcade/engine';
 import { BTN, RULES } from '../../../src/arcade/moves';
 import { en } from '../../../src/i18n/en';
 import { bodyFighter, fighterBodies, homeFighters, surpriseFighter, tellApart } from '../../../src/ui/arcade/fighters';
-import { ARCADE_KEYS, CONTROL_ROWS, HeldButtons } from '../../../src/ui/arcade/controls';
+import { ARCADE_KEYS, CONTROL_ROWS, HeldButtons, HOLD } from '../../../src/ui/arcade/controls';
 import { hudState, sameHud } from '../../../src/ui/arcade/hudState';
 import { SCULPTED_BODIES } from '../../../src/shared/cast';
 
 describe('arcade controls', () => {
   it('every button has a key, and the help names them all', () => {
-    expect(new Set(Object.values(ARCADE_KEYS))).toEqual(new Set(Object.keys(BTN)));
+    expect(new Set(Object.values(ARCADE_KEYS))).toEqual(new Set(Object.keys(HOLD)));
     for (const r of CONTROL_ROWS) expect((en as Record<string, string>)[`arcade.key.${r.id}`]).toBeTruthy();
-    for (const b of Object.keys(BTN)) expect((en as Record<string, string>)[`arcade.button.${b}`]).toBeTruthy();
+    for (const b of Object.keys(HOLD)) expect((en as Record<string, string>)[`arcade.button.${b}`]).toBeTruthy();
   });
   it('letting go of one source keeps the other: two fingers, or a finger and a key', () => {
     const h = new HeldButtons();
@@ -92,7 +92,7 @@ describe('arcade source rules', () => {
   it('the rules import nothing from the home simulation, saves or the network', () => {
     for (const f of ['engine', 'moves', 'powers', 'progress', 'ai', 'match', 'access']) {
       const src = readFileSync(new URL(`../../../src/arcade/${f}.ts`, import.meta.url), 'utf8');
-      for (const [, from] of src.matchAll(/from '([^']+)'/g)) expect(from, f).toMatch(/^\.\/(engine|moves|powers|ai)$/);
+      for (const [, from] of src.matchAll(/from '([^']+)'/g)) expect(from, f).toMatch(/^\.\/(engine|moves|powers|ai|kit|bosses)$/);
       expect(src, f).not.toMatch(/Math\.random|Date\.now|performance\.|localStorage|fetch\(/);
     }
   });

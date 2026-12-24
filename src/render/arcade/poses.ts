@@ -9,6 +9,7 @@
  */
 import type { Fighter } from '../../arcade/engine';
 import { RULES, type MoveId } from '../../arcade/moves';
+import { signatureParts, type Shape } from '../../arcade/kit';
 import { isPowerSlot, moveOf, type AnyMove, type FightPower, type PowerSlot } from '../../arcade/powers';
 
 export const P = {
@@ -172,7 +173,7 @@ const STRIKES: Readonly<Record<MoveId | 'slam', Strike>> = {
   },
 };
 
-/** Every power has three casts of its own (docs/ARCADE_FIGHT.md): nothing here is shared between two powers. */
+/** Every power set has three casts of its own (docs/ARCADE_FIGHT.md): nothing here is shared between two sets. */
 const CASTS: Readonly<Record<FightPower, Readonly<Record<PowerSlot, Strike>>>> = {
   pestilence: {
     // breathes in deep, then coughs the swarm out with the whole body
@@ -307,7 +308,12 @@ const CASTS: Readonly<Record<FightPower, Readonly<Record<PowerSlot, Strike>>>> =
     },
   },
 };
-export const strikeOf = (f: Pick<Fighter, 'power'>, id: AnyMove): Strike => (isPowerSlot(id) ? CASTS[f.power][id] : STRIKES[id]);
+/** A special power is thrown the way its shape goes. */
+const BY_SHAPE: Readonly<Record<Shape, Strike>> = {
+  bolt: CASTS.voltage.first, wave: CASTS.bog.super, trap: CASTS.bog.second, burst: CASTS.pestilence.super, rush: CASTS.voltage.second, grasp: CASTS.graveCall.second,
+};
+export const strikeOf = (f: Pick<Fighter, 'power'> & Partial<Pick<Fighter, 'signature'>>, id: AnyMove): Strike =>
+  id === 'signature' ? BY_SHAPE[signatureParts(f.signature ?? 'bolt-plain-even').shape] : isPowerSlot(id) ? CASTS[f.power][id] : STRIKES[id];
 const HEAVE = pose({ hip: [0.94, 0, -0.1], body: [-30, 40, 0], head: [10, -14, 0], handL: [-0.1, 0.9, 0.2], handR: [0.1, 0.9, 0.2], toes: [0, 30], elbows: [60, 60] });
 const HURL = pose({ hip: [0.62, 0, 0.34], body: [66, -10, 0], head: [-38, 6, 0], handL: [0.1, -0.5, 0.84], handR: [-0.1, -0.5, 0.84], footL: [0.08, 0, 0.74], footR: [-0.12, 0.2, -0.4], toes: [0, 60], elbows: [30, 30] });
 
@@ -355,6 +361,7 @@ export function hurtKind(move: AnyMove | null): HurtKind {
     case 'kick':
     case 'airKick':
     case 'second':
+    case 'signature':
     case 'super':
       return 'gut';
     default:
@@ -380,7 +387,7 @@ const between = (a: number, b: number, t: number): number => (b <= a ? 1 : (t - 
 
 /** Where an attack is at frame `t`: wound up, landed exactly when the engine lands it, carried through, brought back. */
 function attackPose(f: Fighter, id: AnyMove, stance: Pose, out: Pose): void {
-  const m = moveOf(f.power, id);
+  const m = moveOf(f.power, id, f.signature);
   const s = strikeOf(f, id);
   const total = m.startup + m.active + m.recovery;
   // quick blows are half wind-up; heavy ones load up for longer and then go off like a spring
@@ -416,7 +423,7 @@ export function fighterPose(f: Fighter, ctx: PoseContext, out: Pose): { blend: n
   switch (f.act) {
     case 'attack': {
       const id = f.move ?? 'jab';
-      const m = moveOf(f.power, id);
+      const m = moveOf(f.power, id, f.signature);
       blend = 62;
       if (id === 'grab' && f.contact === 2) {
         const u = (f.t - m.startup) / 14;

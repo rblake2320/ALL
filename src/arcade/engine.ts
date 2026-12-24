@@ -6,6 +6,8 @@
  * - Knows nothing about looks: it never sees an appearance, a name or who is the computer.
  * - Not the home simulation: it imports nothing from src/sim and can never touch a save.
  */
+import { BOSSES, isBossId, type BossId } from './bosses';
+import { BODY_SIGNATURES, CLASS_NUMBERS as CN, cleanKit, LIMITS, type FightClass, type Kit, type Signature } from './kit';
 import { ACTION_BUTTONS, BTN, BTN_MASK, FPS, RULES, type MoveDef } from './moves';
 import { cleanStats, EFFECTS, isFightPower, isPowerSlot, ITEM_KINDS, ITEMS, moveOf, STAT_STEP, type AnyMove, type FightPower, type ItemKind, type PowerMove, type StatPoints } from './powers';
 
@@ -46,6 +48,14 @@ export interface Fighter {
   falling: boolean;
   power: FightPower;
   stats: StatPoints;
+  /** Class, how many of its abilities are open, and the fighter's own special power (null = none). */
+  cls: FightClass | null;
+  open: number;
+  signature: Signature | null;
+  /** Set for a boss: always the computer, never the first fighter. */
+  boss: BossId | null;
+  /** What a fighter does once a round when it is low (class ability, or a boss getting angry) is done. */
+  rallied: boolean;
   maxHealth: number;
   /** Damage the shield still soaks up. */
   shield: number;
@@ -59,6 +69,8 @@ export interface Fighter {
   wishLeft: number;
   /** Duck was held with the remembered press: letting go of Duck must not turn the second power into the first. */
   wishDuck: boolean;
+  /** Block was held with it: that asks for the special power. */
+  wishBlock: boolean;
 }
 
 /** A power flying through the ring or waiting on the floor. */
@@ -67,6 +79,7 @@ export interface Shot {
   side: Side;
   move: AnyMove;
   power: FightPower;
+  signature: Signature | null;
   x: number;
   y: number;
   dir: 1 | -1;
@@ -110,6 +123,10 @@ export interface FightState {
 export interface FightOptions {
   powers?: readonly [unknown, unknown];
   stats?: readonly [unknown, unknown];
+  /** Class and special power, each through cleanKit. */
+  kits?: readonly [unknown, unknown];
+  /** The second fighter is this boss. Its numbers come from bosses.ts only. */
+  boss?: unknown;
   drops?: boolean;
   seed?: unknown;
 }
@@ -121,6 +138,7 @@ export type FightEvent =
   | { type: 'throw'; side: Side; damage: number; x: number; y: number }
   | { type: 'power'; side: Side; move: AnyMove; power: FightPower; x: number }
   | { type: 'drop'; kind: ItemKind; x: number }
+  | { type: 'rally'; side: Side; x: number }
   | { type: 'pickup'; side: Side; kind: ItemKind; x: number }
   | { type: 'clash'; x: number; y: number }
   | { type: 'throwBreak'; x: number; y: number }
@@ -130,8 +148,11 @@ export type FightEvent =
   | { type: 'roundEnd'; winner: Side | null; ending: 'ko' | 'time' }
   | { type: 'matchEnd'; winner: Side | null };
 
-function makeFighter(side: Side, power: FightPower, stats: StatPoints, wins = 0, meter: number = EFFECTS.startMeter): Fighter {
-  const maxHealth = Math.trunc((RULES.health * (100 + STAT_STEP.grit * stats.grit)) / 100);
+const has = (f: Pick<Fighter, 'cls' | 'open'>, cls: FightClass, n: number): boolean => f.cls === cls && f.open >= n;
+
+function makeFighter(side: Side, power: FightPower, stats: StatPoints, kit: Kit, boss: BossId | null, wins = 0, meter: number = EFFECTS.startMeter): Fighter {
+  const own = Math.min(LIMITS.health, STAT_STEP.grit * stats.grit);
+  const maxHealth = Math.trunc((RULES.health * (100 + own) * (boss ? BOSSES[boss].health : 100)) / 10000);
   return {
     x: side === 0 ? -RULES.startX : RULES.startX,
     y: 0,
@@ -150,7 +171,12 @@ function makeFighter(side: Side, power: FightPower, stats: StatPoints, wins = 0,
     maxHealth,
     power,
     stats,
-    shield: 0,
+    cls: kit.cls,
+    open: kit.open,
+    signature: kit.signature,
+    boss,
+    rallied: false,
+    shield: has(kit, 'wall', 1) ? CN.bellShield : 0,
     poison: 0,
     slow: 0,
     fury: 0,
@@ -164,11 +190,13 @@ function makeFighter(side: Side, power: FightPower, stats: StatPoints, wins = 0,
     wish: null,
     wishLeft: 0,
     wishDuck: false,
+    wishBlock: false,
   };
 }
 
 export function createFight(o: FightOptions = {}): FightState {
   const power = (i: Side): FightPower => (isFightPower(o.powers?.[i]) ? (o.powers[i] as FightPower) : 'bone');
+  const boss = isBossId(o.boss) ? o.boss : null;
   const seed = typeof o.seed === 'number' && Number.isFinite(o.seed) ? Math.trunc(o.seed) >>> 0 : 1;
   return {
     frame: 0,
@@ -177,7 +205,7 @@ export function createFight(o: FightOptions = {}): FightState {
     round: 1,
     clock: RULES.roundFrames,
     hitstop: 0,
-    fighters: [makeFighter(0, power(0), cleanStats(o.stats?.[0])), makeFighter(1, power(1), cleanStats(o.stats?.[1]))],
+    fighters: [makeFighter(0, power(0), cleanStats(o.stats?.[0]), cleanKit(o.kits?.[0]), null), boss ? makeFighter(1, BOSSES[boss].power, cleanStats(null), cleanKit({ ...BOSSES[boss], signature: BODY_SIGNATURES[boss] }), boss) : makeFighter(1, power(1), cleanStats(o.stats?.[1]), cleanKit(o.kits?.[1]), null)],
     roundWinner: null,
     winner: null,
     ending: null,
@@ -214,15 +242,20 @@ function setAct(f: Fighter, act: Act, len = 0): void {
   }
 }
 
+/** What a power costs this fighter. */
+export function costOf(f: Pick<Fighter, 'power' | 'signature' | 'cls' | 'open'>, id: AnyMove): number {
+  return (moveOf(f.power, id, f.signature).cost ?? 0) - (id === 'signature' && has(f, 'wrangler', 3) ? CN.discount : 0);
+}
+
 function startMove(f: Fighter, side: Side, id: AnyMove, events: FightEvent[]): void {
-  const m = moveOf(f.power, id);
+  const m = moveOf(f.power, id, f.signature);
   setAct(f, 'attack', m.startup + m.active + m.recovery);
   f.move = id;
   f.contact = 0;
   f.ducking = id === 'sweep';
   f.wish = null;
   f.wishLeft = 0;
-  if (m.cost !== undefined) f.meter = Math.max(0, f.meter - m.cost);
+  if (m.cost !== undefined) f.meter = Math.max(0, f.meter - costOf(f, id));
   events.push({ type: 'swing', side, move: id });
 }
 
@@ -234,10 +267,11 @@ function wishedMove(f: Fighter): AnyMove | null {
   const down = (f.buttons & BTN.down) !== 0;
   switch (f.wish) {
     case 'power':
+      if (f.wishBlock && f.signature !== null) return f.meter >= costOf(f, 'signature') ? 'signature' : null;
       // a full bar is the big one; Duck always picks the second power
-      if (f.wishDuck) return f.meter >= (moveOf(f.power, 'second').cost ?? 0) ? 'second' : null;
+      if (f.wishDuck) return f.meter >= (moveOf(f.power, 'second', f.signature).cost ?? 0) ? 'second' : null;
       if (f.meter >= RULES.meterMax) return 'super';
-      return f.meter >= (moveOf(f.power, 'first').cost ?? 0) ? 'first' : null;
+      return f.meter >= (moveOf(f.power, 'first', f.signature).cost ?? 0) ? 'first' : null;
     case 'grab':
       return 'grab';
     case 'heavy':
@@ -263,6 +297,7 @@ function readButtons(f: Fighter, buttons: number): void {
       f.wish = name;
       f.wishLeft = RULES.bufferFrames;
       f.wishDuck = (buttons & BTN.down) !== 0;
+      f.wishBlock = (buttons & BTN.block) !== 0;
       break; // strongest first when several land on one frame
     }
   }
@@ -279,7 +314,7 @@ function control(f: Fighter, foe: Fighter, side: Side, events: FightEvent[]): vo
     startMove(f, side, id, events);
     return;
   }
-  if (f.act === 'attack' && id !== null && f.move !== null && f.contact > 0 && f.move !== 'airKick' && f.move !== 'grab' && id !== 'grab' && id !== 'airKick' && moveOf(f.power, id).rank > moveOf(f.power, f.move).rank) {
+  if (f.act === 'attack' && id !== null && f.move !== null && f.contact > 0 && f.move !== 'airKick' && f.move !== 'grab' && id !== 'grab' && id !== 'airKick' && moveOf(f.power, id, f.signature).rank > moveOf(f.power, f.move, f.signature).rank) {
     startMove(f, side, id, events);
     return;
   }
@@ -325,7 +360,7 @@ function advance(f: Fighter, side: Side, events: FightEvent[]): void {
   f.t++;
   if (f.safe > 0) f.safe--;
   if (f.act === 'attack' && f.move !== null) {
-    const m = moveOf(f.power, f.move);
+    const m = moveOf(f.power, f.move, f.signature);
     if (f.move !== 'airKick') f.vx = f.t <= m.startup + m.active && f.contact === 0 ? f.facing * m.lunge : 0;
     // an air kick lasts until the landing, however high it began
     if (f.move !== 'airKick' && f.t >= f.len) setAct(f, 'free');
@@ -401,7 +436,7 @@ function hittable(f: Fighter): boolean {
 
 function touches(a: Fighter, d: Fighter): boolean {
   if (a.act !== 'attack' || a.move === null || a.contact > 0 || !hittable(d)) return false;
-  const m = moveOf(a.power, a.move);
+  const m = moveOf(a.power, a.move, a.signature);
   if (m.shot || m.damage === 0) return false; // it is out in the ring, or only for its user
   if (a.t <= m.startup || a.t > m.startup + m.active) return false;
   const ahead = (d.x - a.x) * a.facing;
@@ -413,7 +448,7 @@ function touches(a: Fighter, d: Fighter): boolean {
 }
 
 function gain(f: Fighter, n: number): void {
-  f.meter = Math.min(RULES.meterMax, f.meter + Math.trunc((n * (100 + STAT_STEP.spirit * f.stats.spirit)) / 100));
+  f.meter = Math.min(RULES.meterMax, f.meter + Math.trunc((n * (100 + Math.min(LIMITS.meter, STAT_STEP.spirit * f.stats.spirit))) / 100));
 }
 
 /** Damage after combo scaling (integer, at least 1). */
@@ -426,8 +461,16 @@ export function scaledDamage(base: number, hitsBefore: number): number {
 type Heals = [number, number];
 
 function boosted(base: number, owner: Fighter, fury: boolean): number {
-  return Math.trunc((base * (100 + STAT_STEP.might * owner.stats.might + (fury ? ITEMS.furyDamage : 0))) / 100);
+  const low = owner.health * 100 < owner.maxHealth * CN.corneredAt;
+  const own = STAT_STEP.might * owner.stats.might + (base >= 95 && has(owner, 'bruiser', 1) ? CN.heavy : 0) + (low && has(owner, 'bruiser', 2) ? CN.cornered : 0);
+  // points and class together stay under the limit; fury is a moment, not a build
+  const all = 100 + Math.min(LIMITS.damage, own) + (fury ? ITEMS.furyDamage : 0);
+  return Math.trunc((base * all * (owner.boss ? BOSSES[owner.boss].damage : 100)) / 10000);
 }
+/** How long slowness from this fighter lasts. */
+const slowFor = (f: Fighter, n: number): number => Math.trunc((n * (has(f, 'wrangler', 2) ? 100 + CN.slow : 100)) / 100);
+/** Health a fighter gets from `n` points of healing. */
+const healing = (f: Fighter, n: number): number => Math.trunc((n * (has(f, 'mender', 2) ? 100 + CN.healing : 100)) / 100);
 /** Takes health, through the shield first. Returns what came off the health. */
 function hurt(d: Fighter, damage: number): number {
   const soaked = Math.min(d.shield, damage);
@@ -460,7 +503,7 @@ function landBlow(b: Blow, owner: Fighter, d: Fighter, state: FightState, events
     d.ducking = ducking;
     d.vx = b.dir * m.push;
     // chip damage never finishes a round
-    if (move === 'super') d.health = Math.max(1, d.health - RULES.powerChip);
+    if (move === 'super' && !has(d, 'wall', 2)) d.health = Math.max(1, d.health - RULES.powerChip);
     gain(owner, special ? 0 : 15);
     gain(d, 25);
     state.hitstop = Math.max(state.hitstop, Math.trunc(m.hitstop / 2));
@@ -474,9 +517,10 @@ function landBlow(b: Blow, owner: Fighter, d: Fighter, state: FightState, events
   // powers do not refill the bar they were paid from
   gain(owner, special ? 0 : 30 + Math.trunc(damage / 2));
   gain(d, 20 + Math.trunc(damage / 2));
-  if (m.poison) d.poison = Math.max(d.poison, m.poison);
-  if (m.slow) d.slow = Math.max(d.slow, m.slow);
-  if (m.drain) heals[side] += Math.trunc((damage * m.drain) / 100);
+  if (m.poison) d.poison = Math.max(d.poison, Math.trunc((m.poison * (has(d, 'mender', 1) ? CN.poison : 100)) / 100));
+  if (m.slow) d.slow = Math.max(d.slow, slowFor(owner, m.slow));
+  if (m.drain) heals[side] += healing(owner, Math.trunc((damage * m.drain) / 100));
+  if (move === 'signature' && has(owner, 'bruiser', 3)) owner.fury = Math.max(owner.fury, CN.furyFrames);
   const drop = m.knockdown === true || airborne(d) || d.comboTaken >= RULES.comboCap;
   // stun shortens as a combo grows, so links dry up as well as chains
   setAct(d, 'hitstun', Math.max(8, m.hitstun - 2 * before));
@@ -495,7 +539,7 @@ function landBlow(b: Blow, owner: Fighter, d: Fighter, state: FightState, events
 
 function resolve(a: Fighter, d: Fighter, side: Side, state: FightState, events: FightEvent[], heals: Heals): void {
   const id = a.move as AnyMove;
-  const m = moveOf(a.power, id);
+  const m = moveOf(a.power, id, a.signature);
   const x = Math.trunc((a.x + d.x) / 2 + a.facing * 120);
   const y = Math.max(200, Math.min(a.y + Math.trunc((Math.max(0, m.low) + m.high) / 2), d.y + heightOf(d) - 100));
   if (id === 'grab') {
@@ -503,6 +547,7 @@ function resolve(a: Fighter, d: Fighter, side: Side, state: FightState, events: 
     const damage = hurt(d, boosted(m.damage, a, a.fury > 0));
     gain(a, 90);
     gain(d, 60);
+    if (has(a, 'wrangler', 1)) d.slow = Math.max(d.slow, slowFor(a, CN.throwSlow));
     setAct(d, 'thrown', RULES.throwFrames);
     d.y = 1;
     d.vy = 92;
@@ -521,21 +566,21 @@ function resolve(a: Fighter, d: Fighter, side: Side, state: FightState, events: 
 
 /** The frame a power goes off: it leaves the hand, or works on its user. */
 function release(f: Fighter, side: Side, state: FightState, events: FightEvent[]): void {
-  if (f.act !== 'attack' || f.move === null || !isPowerSlot(f.move) || f.t !== moveOf(f.power, f.move).startup + 1) return;
-  const m = moveOf(f.power, f.move);
-  if (m.heal) f.health = Math.min(f.maxHealth, f.health + m.heal);
+  if (f.act !== 'attack' || f.move === null || !isPowerSlot(f.move) || f.t !== moveOf(f.power, f.move, f.signature).startup + 1) return;
+  const m = moveOf(f.power, f.move, f.signature);
+  if (m.heal) f.health = Math.min(f.maxHealth, f.health + healing(f, m.heal));
   if (m.shield) f.shield = Math.max(f.shield, m.shield);
-  if (m.shot) state.shots.push({ id: state.nextId++, side, move: f.move, power: f.power, x: clampX(f.x + f.facing * m.shot.ahead), y: 0, dir: f.facing, t: 0, spent: false, fury: f.fury > 0 });
+  if (m.shot) state.shots.push({ id: state.nextId++, side, move: f.move, power: f.power, signature: f.signature, x: clampX(f.x + f.facing * m.shot.ahead), y: 0, dir: f.facing, t: 0, spent: false, fury: f.fury > 0 });
   events.push({ type: 'power', side, move: f.move, power: f.power, x: f.x });
 }
 
 function moveShots(state: FightState, events: FightEvent[]): void {
   for (const s of state.shots) {
     s.t++;
-    s.x += s.dir * (moveOf(s.power, s.move).shot?.speed ?? 0);
+    s.x += s.dir * (moveOf(s.power, s.move, s.signature).shot?.speed ?? 0);
   }
   state.shots = state.shots.filter((s) => {
-    const d = moveOf(s.power, s.move).shot;
+    const d = moveOf(s.power, s.move, s.signature).shot;
     return !!d && s.t <= d.arm + d.life && Math.abs(s.x) <= RULES.wall + d.radius;
   });
   // two flying powers that meet use each other up; a full-bar one flies on
@@ -543,7 +588,7 @@ function moveShots(state: FightState, events: FightEvent[]): void {
   for (const a of state.shots) {
     for (const b of state.shots) {
       if (a.side !== 0 || b.side !== 1 || gone.has(a.id) || gone.has(b.id)) continue;
-      const [da, db] = [moveOf(a.power, a.move).shot, moveOf(b.power, b.move).shot];
+      const [da, db] = [moveOf(a.power, a.move, a.signature).shot, moveOf(b.power, b.move, b.signature).shot];
       if (!da || !db || da.speed === 0 || db.speed === 0 || Math.abs(a.x - b.x) > da.radius + db.radius) continue;
       if (a.move !== 'super' || b.move === 'super') gone.add(a.id);
       if (b.move !== 'super' || a.move === 'super') gone.add(b.id);
@@ -554,7 +599,7 @@ function moveShots(state: FightState, events: FightEvent[]): void {
 }
 
 function shotTouches(s: Shot, d: Fighter): boolean {
-  const m = moveOf(s.power, s.move);
+  const m = moveOf(s.power, s.move, s.signature);
   if (!m.shot || s.spent || s.t <= m.shot.arm || !hittable(d)) return false;
   if (Math.abs(d.x - s.x) > m.shot.radius + 200) return false;
   return m.high >= d.y && m.low <= d.y + heightOf(d);
@@ -566,14 +611,14 @@ function shotHits(state: FightState, events: FightEvent[], heals: Heals): void {
   for (const s of pick) {
     if (!s) continue;
     const d = state.fighters[s.side === 0 ? 1 : 0];
-    const m = moveOf(s.power, s.move);
+    const m = moveOf(s.power, s.move, s.signature);
     const y = Math.max(200, Math.min(Math.trunc((m.low + m.high) / 2), d.y + heightOf(d) - 100));
     // something that flies must be faced; something on the floor can be blocked either way
     const from = m.shot && m.shot.speed > 0 ? -s.dir : 0;
     landBlow({ side: s.side, move: s.move, m, dir: s.dir, fury: s.fury, from, x: d.x - s.dir * 150, y }, state.fighters[s.side], d, state, events, heals);
   }
   for (const s of pick) if (s) s.spent = true;
-  if (pick[0] || pick[1]) state.shots = state.shots.filter((s) => !s.spent || moveOf(s.power, s.move).shot?.speed === 0);
+  if (pick[0] || pick[1]) state.shots = state.shots.filter((s) => !s.spent || moveOf(s.power, s.move, s.signature).shot?.speed === 0);
 }
 
 /** Poison, slowness and fury run out; poison never takes the last of a fighter's health. */
@@ -584,6 +629,22 @@ function runEffects(f: Fighter): void {
   }
   if (f.slow > 0) f.slow--;
   if (f.fury > 0) f.fury--;
+}
+
+/** Once a round a low fighter may rally: a Wall digs in, a Mender will not go yet, a boss gets angry. */
+function rally(f: Fighter, side: Side, events: FightEvent[]): void {
+  if (f.rallied || f.health <= 0) return;
+  const under = (pct: number): boolean => f.health * 100 < f.maxHealth * pct;
+  if (f.boss) {
+    if (!under(50)) return;
+    f.shield = Math.max(f.shield, BOSSES[f.boss].shield);
+    f.fury = Math.max(f.fury, BOSSES[f.boss].fury);
+    f.poison = 0;
+  } else if (has(f, 'wall', 3) && under(CN.digInAt)) f.shield = Math.max(f.shield, CN.digIn);
+  else if (has(f, 'mender', 3) && under(CN.notYetAt)) f.health = Math.min(f.maxHealth, f.health + CN.notYet);
+  else return;
+  f.rallied = true;
+  events.push({ type: 'rally', side, x: f.x });
 }
 
 function nextRandom(state: FightState): number {
@@ -615,7 +676,7 @@ function runItems(state: FightState, events: FightEvent[]): void {
       // both reach it on the same frame: both get it
       if ((f.act !== 'free' && f.act !== 'attack') || f.y > 700 || Math.abs(f.x - it.x) > ITEMS.reach) return;
       taken.add(it.id);
-      if (it.kind === 'snack') f.health = Math.min(f.maxHealth, f.health + ITEMS.snackHeal);
+      if (it.kind === 'snack') f.health = Math.min(f.maxHealth, f.health + healing(f, ITEMS.snackHeal));
       else if (it.kind === 'fury') f.fury = ITEMS.furyFrames;
       else if (it.kind === 'lid') f.shield = Math.max(f.shield, ITEMS.lidShield);
       else gain(f, ITEMS.joltMeter);
@@ -665,7 +726,7 @@ function nextRound(state: FightState, events: FightEvent[]): void {
   state.phaseT = 0;
   state.clock = RULES.roundFrames;
   state.hitstop = 0;
-  state.fighters = [makeFighter(0, a.power, a.stats, a.wins, a.meter), makeFighter(1, b.power, b.stats, b.wins, b.meter)];
+  state.fighters = [makeFighter(0, a.power, a.stats, a, a.boss, a.wins, a.meter), makeFighter(1, b.power, b.stats, b, b.boss, b.wins, b.meter)];
   state.shots = [];
   state.items = [];
 }
@@ -756,6 +817,8 @@ export function step(state: FightState, a: unknown, b: unknown): FightEvent[] {
       if (f.health > 0) f.health = Math.min(f.maxHealth, f.health + heals[i]);
     });
     runItems(state, events);
+    rally(f0, 0, events);
+    rally(f1, 1, events);
     clampWall(f0);
     clampWall(f1);
     if (state.clock > 0) state.clock--;

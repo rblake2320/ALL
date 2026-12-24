@@ -487,6 +487,8 @@ html.pad-nav .ui-portal :focus {
 
 /* ── powers, levels, and the blood and extreme violence switches ── */
 .ar-powers,
+.ar-sig,
+.ar-class,
 .ar-rank {
   margin-top: 1.25rem;
 }
@@ -636,4 +638,52 @@ html.pad-nav .ui-portal :focus {
 }
 .ar-pad__btn--power.is-super {
   box-shadow: 0 0 0 3px var(--c-cryo), 0 0 1.25rem var(--c-cryo);
+}
+
+/* bosses, classes and the special power */
+.ar-chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ar-boss {
+  text-align: start;
+}
+.ar-boss small {
+  display: block;
+  font-size: var(--fs-xs, 0.75rem);
+  color: var(--text-muted);
+}
+.ar-moves li.is-closed {
+  border-style: dashed;
+}
+.ar-moves li.is-closed b,
+.ar-moves li.is-closed span {
+  color: var(--text-muted);
+}
+.ar-sig__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+.ar-sig__row > span {
+  min-width: 4rem;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.ar-sig__row .ar-chips {
+  margin: 0;
+}
+.ar-sig__row .ar-chip,
+.ar-class .ar-chip {
+  padding-inline: 0.875rem;
+}
+.ar-on .ar-on__special { background: #ffd76a; }
+.ar-pad__btn--special {
+  grid-column: 1 / -1;
+}
+.ar-pad__btn--special.is-ready {
+  color: #14101c;
+  background: #ffd76a;
 }

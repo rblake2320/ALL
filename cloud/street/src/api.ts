@@ -38,6 +38,10 @@ export interface OwnerState {
   runLeft: number;
   runs: RunInfo[];
 }
+/** The answer to `invite`: which one is new. The list can hold others this page has not seen, made on another device. */
+export interface InviteMade extends OwnerState {
+  made: string;
+}
 export interface CheckLine {
   name: string;
   ok: boolean;

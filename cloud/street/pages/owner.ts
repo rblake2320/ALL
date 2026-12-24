@@ -7,7 +7,7 @@
 import { runToCsv } from '../../../src/shared/townNet/report';
 import { parseServerMessage, TOWN_SUBPROTOCOL } from '../../../src/shared/townNet/protocol';
 import { INVITE, INVITE_SUBPROTOCOL_PREFIX, newCodeId, randomCode } from '../../../src/shared/townNet/seal';
-import type { CheckLine, InviteView, KeyAnswer, OwnerCalls, OwnerState, RunDetail } from '../src/api';
+import type { CheckLine, InviteMade, InviteView, KeyAnswer, OwnerCalls, OwnerState, RunDetail } from '../src/api';
 import type { RunInfo } from '../src/book';
 import { pageRowsOf, resultCards, verdict } from './results';
 
@@ -281,11 +281,10 @@ onClick('street-toggle', async () => {
 });
 onSubmit('invite-form', async () => {
   const field = must<HTMLInputElement>('invite-label');
-  const before = new Set(state?.invites.map((i) => i.id));
-  const s = await ask<OwnerState>('invite', { label: field.value });
+  const s = await ask<InviteMade>('invite', { label: field.value });
   draw(s);
   field.value = '';
-  const made = s.invites.find((i) => !before.has(i.id));
+  const made = s.invites.find((i) => i.id === s.made);
   if (made) showLink(made);
   say(made ? `The invite for ${made.label} is ready.` : 'The invite is ready.');
 });

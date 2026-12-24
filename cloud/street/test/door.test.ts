@@ -208,7 +208,7 @@ describe('getting onto the street', () => {
     for (const [what, code] of bad) {
       const p = await s.open(code);
       expect(await p.bye(), what).toBe('invite');
-      expect(p.closed, what).toEqual({ code: 1008, reason: 'invite' });
+      expect(await p.until('the line to end', () => p.closed), what).toEqual({ code: 1008, reason: 'invite' });
       expect(p.id, what).toBe(0);
     }
     const ok = await s.join(real.code);
@@ -325,22 +325,21 @@ describe('the room sleeps when nobody is there, which is what keeps it free', ()
     await sleep(300);
     expect(await sleeps()).toBe(true);
     const rude = await s.join(code);
-    const line = (rude.ws as unknown as { _socket: { pause(): void; resume(): void } })._socket;
-    line.pause(); // takes nothing in any more, and so never says goodbye back
+    rude.line.pause(); // takes nothing in any more, and so never says goodbye back
     await s.ask('street', { open: false });
     await s.ask('street', { open: true });
     await sleep(300);
     expect(await sleeps()).toBe(true);
     expect((await s.state()).players).toBe(0);
-    line.resume();
+    rude.line.resume();
     await rude.until('the connection to end', () => rude.closed);
   });
   it('control: with somebody on the street it does not', async () => {
     const { code } = await s.invite('Awake');
     const p = await s.join(code);
-    const keep = setInterval(() => p.send({ t: 'ping', c: 1, k: p.k }), 500);
+    const stop = p.keepAlive(500);
     expect(await sleeps(2000)).toBe(false);
-    clearInterval(keep);
+    stop();
     p.leave();
     await sleep(300);
   });

@@ -17,7 +17,7 @@ import { createSealer, INVITE, INVITE_SUBPROTOCOL_PREFIX, isCodeId, newCodeId, r
 import { lookOf } from '../../../src/shared/townNet/protocol';
 import { defaultAppearance } from '../../../src/shared/appearance';
 import { RUN_LIMIT_MS, StreetBook, type RunInfo, type Sql, type SqlValue } from './book';
-import type { CheckLine, InviteView, OwnerState } from './api';
+import type { CheckLine, InviteMade, InviteView, OwnerState } from './api';
 
 /** Windows one invite may have open. The newest one always gets in; the oldest makes way. */
 export const WINDOWS_PER_INVITE = 2;
@@ -260,8 +260,10 @@ export class Street extends DurableObject<Env> {
         if (typeof body.hash !== 'string' || body.hash.length !== 43) return no(400, 'bad request');
         this.book.setOwner(body.hash);
         return yes({});
-      case 'invite':
-        return this.book.addInvite(newCodeId(INVITE), body.label) ? yes(await this.state()) : no(400, 'The invite needs a nickname, and there can be 200 invites at most.');
+      case 'invite': {
+        const made = this.book.addInvite(newCodeId(INVITE), body.label);
+        return made ? yes({ ...(await this.state()), made: made.id } satisfies InviteMade) : no(400, 'The invite needs a nickname, and there can be 200 invites at most.');
+      }
       case 'invite/set':
         if (!flag(body.on)) return no(400, 'bad request');
         if (!this.book.switchInvite(id, body.on)) return no(404, 'That invite is not on the list any more.');

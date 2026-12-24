@@ -3,8 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { createTestServer, type TestServer } from '@cloudflare/test-server';
 import WebSocket from 'ws';
 import { defaultAppearance } from '../../../src/shared/appearance';
+import { TownClientCore } from '../../../src/shared/townNet/client';
 import { lookOf, parseServerMessage, TOWN_PROTOCOL_VERSION, TOWN_SUBPROTOCOL, type ServerMsg, type StepDir } from '../../../src/shared/townNet/protocol';
+import { TOWN_TICK_HZ } from '../../../src/shared/townNet/room';
 import { createSealer, INVITE, INVITE_SUBPROTOCOL_PREFIX, newCodeId, randomCode } from '../../../src/shared/townNet/seal';
+import { townStreetArea } from '../../../src/shared/townNet/street';
 import type { InviteView, OwnerCalls, OwnerState } from '../src/api';
 import { newSetupCode } from '../src/setup';
 
@@ -22,13 +25,20 @@ export class Player {
   readonly unreadable: string[] = [];
   closed: { code: number; reason: string } | null = null;
   id = 0;
+  /** When each position report arrived. */
+  readonly snapsAt: number[] = [];
+  /** Sees every message the moment it arrives. */
+  onEach: ((m: ServerMsg) => void) | null = null;
   private waiting: (() => void)[] = [];
   private seq = 1;
   constructor(readonly ws: WebSocket) {
     ws.on('message', (data, binary) => {
       const m = binary ? null : parseServerMessage(data.toString());
-      if (m) this.got.push(m);
-      else this.unreadable.push(data.toString().slice(0, 100));
+      if (m) {
+        this.got.push(m);
+        if (m.t === 'snap') this.snapsAt.push(performance.now());
+        this.onEach?.(m);
+      } else this.unreadable.push(data.toString().slice(0, 100));
       if (m?.t === 'welcome') this.id = m.id;
       this.wake();
     });
@@ -68,10 +78,13 @@ export class Player {
   last<K extends ServerMsg['t']>(t: K): Extract<ServerMsg, { t: K }> | undefined {
     return this.got.findLast((m) => m.t === t) as Extract<ServerMsg, { t: K }> | undefined;
   }
-  /** How the visit ended: the reason in the goodbye, once the connection is closed too. */
+  /**
+   * How the visit ended: the reason in the goodbye, once the street has closed its side too. (The local server software
+   * leaves the bare line open after the closing handshake when the page had never sent a word; pages do not wait for it.)
+   */
   async bye(ms?: number): Promise<string> {
     const b = await this.next('bye', ms);
-    await this.until('the connection to close', () => this.closed, ms);
+    await this.until('the connection to close', () => this.closed || this.ws.readyState >= WebSocket.CLOSING, ms);
     return b.reason;
   }
   send(m: unknown): void {
@@ -102,12 +115,63 @@ export class Player {
       await sleep(10);
     }
   }
+  /** The longest wait for a position report since `from` (performance.now() time), counting the wait that is going on. */
+  longestWait(from: number): number {
+    const at = [from, ...this.snapsAt.filter((t) => t > from), performance.now()];
+    return at.slice(1).reduce((most, t, i) => Math.max(most, t - at[i]), 0);
+  }
+  /** Stop reading: what the street sends piles up, as on a phone that has lost its signal. `resume` reads on. */
+  get line(): { pause(): void; resume(): void } {
+    return (this.ws as unknown as { _socket: { pause(): void; resume(): void } })._socket;
+  }
+  /** Keep the connection alive as the page does, until the returned function is called. */
+  keepAlive(ms = 1000): () => void {
+    const t = setInterval(() => this.ws.readyState === WebSocket.OPEN && this.send({ t: 'ping', c: 1, k: this.k }), ms);
+    return () => clearInterval(t);
+  }
   where(id: number): [number, number] | null {
     const row = this.last('snap')?.p.find((r) => r[0] === id);
     return row ? [row[1], row[2]] : null;
   }
   leave(): void {
     this.ws.close();
+  }
+}
+
+/** A player with the page's own walking code behind it: `core` holds what a person at that screen would see. */
+export class PagePlayer {
+  readonly core = new TownClientCore(townStreetArea());
+  private constructor(readonly link: Player) {}
+  static async join(s: TestStreet, code: string): Promise<PagePlayer> {
+    const me = new PagePlayer(await s.open(code));
+    me.link.onEach = (m) => {
+      const now = performance.now();
+      if (m.t === 'welcome') me.core.welcome(m, now);
+      else if (m.t === 'snap') me.core.onSnap(m, now);
+      else if (m.t === 'join') me.core.join(m.p, now);
+      else if (m.t === 'leave') me.core.leave(m.id);
+    };
+    await me.link.hello();
+    return me;
+  }
+  /** Everybody takes 30 steps a second for `ms`, each in the direction `dir` gives, sent as the page sends them. */
+  static async walkAll(players: readonly PagePlayer[], ms: number, dir: (player: number, step: number) => [number, number]): Promise<void> {
+    const from = performance.now();
+    for (let step = 0; ; ) {
+      const due = Math.floor(((performance.now() - from) * TOWN_TICK_HZ) / 1000);
+      for (; step < due; step++) {
+        players.forEach((p, n) => {
+          const msg = p.core.localInput(...dir(n, step), performance.now());
+          if (msg) p.link.send(msg);
+        });
+      }
+      if (performance.now() - from >= ms) break;
+      await sleep(5);
+    }
+    for (const p of players) {
+      const msg = p.core.flush();
+      if (msg) p.link.send(msg);
+    }
   }
 }
 
@@ -153,6 +217,11 @@ export class TestStreet {
   get worker() {
     return this.server.getWorker();
   }
+  /** Read or change what the room has stored, past the room itself. */
+  async sql<T = Record<string, unknown>>(query: string, ...values: unknown[]): Promise<T[]> {
+    const db = await this.worker.getDurableObjectStorage('Street', ROOM);
+    return (await db.exec(query, ...values)) as T[];
+  }
   close(): Promise<void> {
     return this.server.close();
   }
@@ -189,9 +258,8 @@ export class TestStreet {
     return this.ask('state', {});
   }
   async invite(label = 'Sam'): Promise<InviteView> {
-    const before = new Set((await this.state()).invites.map((i) => i.id));
-    const s = (await this.ask('invite', { label })) as OwnerState;
-    return s.invites.find((i) => !before.has(i.id))!;
+    const s = (await this.ask('invite', { label })) as OwnerState & { made: string };
+    return s.invites.find((i) => i.id === s.made)!;
   }
   /** A properly sealed invite that the owner never made. */
   async sealedButUnknown(): Promise<string> {

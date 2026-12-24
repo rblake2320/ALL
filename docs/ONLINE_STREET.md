@@ -149,7 +149,8 @@ On Cloudflare's own server software, running on a 4-core Linux machine, not yet 
 | 24 automatic players walking (`test/crowd.test.ts`) | 29.9 of 30 steps a second, longest pause 53 ms, 219 messages a second in, 10 kB a second out per player, nobody held back or pulled back, no errors |
 | A player walking on the street during every attack of `test/attack.test.ts`, 15 s | Waited 82 ms for news at most |
 | Two real browsers without a graphics chip (`test/browser/street.e2e.ts`) | 30.0 steps a second, nobody pulled back, no lost connection. 6 to 7 pictures a second: that is this machine's processor drawing, not what a real computer shows |
-| Restart with people on the street | Both pages were back by themselves after 3.6 to 4.4 seconds |
+| Restart with people on the street | Both pages were back by themselves after 3.2 to 4.4 seconds |
+| What a first visit downloads (`test/browser/street.e2e.ts`, which fails above 15 MB) | 11.6 MB in 113 files. A later visit asks again but downloads only what changed |
 
 ## What is stored
 
@@ -232,4 +233,4 @@ Linux and Windows, the browser checks on Linux. It has no account and no secrets
 | `book`, `runs`, `results` | 40 | Lists and results survive restarts and crashes; a run records only the listed numbers; the results judge them rightly |
 | `deploy` | 30 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind |
 | `guide` | 30 | This page and [SHARED_TOWN.md](SHARED_TOWN.md) name the limits, targets, data, buttons and messages that the code has |
-| `test/browser/` | 23 | Two people meet and see each other walk; the owner page works; both pages fit from 360 to 1920 px and at 200% zoom and pass the axe accessibility rules |
+| `test/browser/` | 24 | Two people meet and see each other walk; a first visit stays small enough for a phone; the owner page works; both pages fit from 360 to 1920 px and at 200% zoom and pass the axe accessibility rules |

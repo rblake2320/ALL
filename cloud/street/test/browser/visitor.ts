@@ -9,12 +9,18 @@ export interface Visitor {
   /** every address the page asked for, and every connection it opened */
   asked: string[];
   sockets: string[];
+  /** what came over the line for the page's files, headers included */
+  bytes: number;
 }
 export const visit = async (browser: Browser, s: TestStreet, path: string): Promise<Visitor> => {
   const ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-  const v: Visitor = { ctx, page, errors: watchErrors(page), asked: [], sockets: [] };
+  const v: Visitor = { ctx, page, errors: watchErrors(page), asked: [], sockets: [], bytes: 0 };
   page.on('request', (r: { url(): string }) => v.asked.push(r.url()));
+  page.on('requestfinished', async (r: { sizes(): Promise<{ responseBodySize: number; responseHeadersSize: number }> }) => {
+    const n = await r.sizes().catch(() => null); // null: the window was closed meanwhile
+    if (n) v.bytes += n.responseBodySize + n.responseHeadersSize;
+  });
   page.on('websocket', (w: { url(): string }) => v.sockets.push(w.url()));
   await page.goto(s.url.origin + path);
   return v;

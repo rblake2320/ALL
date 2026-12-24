@@ -11,6 +11,9 @@ import { sleep, TestStreet } from '../street';
 import { axeProblems, fitsEverywhere, launch, shot, type Browser } from './browser';
 import { agree, is, others, players, pulls, self, status, visit, type Visitor } from './visitor';
 
+/** A better look must not come at the price of a street that a phone cannot open: raise this knowingly, with a measurement. */
+const FIRST_VISIT_MB = 15;
+
 let s: TestStreet;
 let browser: Browser;
 let first: InviteView;
@@ -61,6 +64,13 @@ it('two people see each other, and one watches the other walk', async () => {
   expect(await a.page.getByText('W A S D or the arrow keys').isVisible(), 'and can be opened again').toBe(true);
   await a.page.getByText('How to walk').click();
   await shot(a.page, 'street-two');
+});
+
+it('a first visit is small enough for a phone on mobile data', async () => {
+  const mb = (v: Visitor): number => v.bytes / 1_000_000;
+  console.log(`[data] a first visit downloads ${mb(a).toFixed(1)} MB in ${a.asked.length} files, the other window ${mb(b).toFixed(1)} MB in ${b.asked.length}`);
+  expect(mb(a)).toBeGreaterThan(1); // the measuring works
+  expect(mb(a)).toBeLessThan(FIRST_VISIT_MB);
 });
 
 it('the page connects to its own street and to nothing else', async () => {

@@ -11,11 +11,12 @@ import type { QualityLevel } from '../../../src/render/contracts';
 
 /**
  * What a white wall gives back under the environment picture at strength 1, by the way it faces: measured in a browser
- * (three.js 0.180, RoomEnvironment through PMREMGenerator, 2026-12-25).
+ * (three.js 0.180, softLightTexture through PMREMGenerator, 2026-12-25). `side` is the darkest of the four sides; with
+ * three.js's RoomEnvironment, used until then, it was 0.561 (and 1.489 on the opposite side).
  */
-const PICTURE = { up: 1.632, down: 0.701 };
+const PICTURE = { up: 1.611, down: 0.676, side: 1.139 };
 
-function fill(level: QualityLevel, minute: number, built = true): { up: number; down: number } {
+function fill(level: QualityLevel, minute: number, built = true): { up: number; down: number; side: number } {
   const scene = new THREE.Scene();
   const l = new Lighting(scene, { warn: () => undefined } as never);
   l.configure(qualitySettings(level));
@@ -26,18 +27,21 @@ function fill(level: QualityLevel, minute: number, built = true): { up: number; 
   const grey = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   const of = (c: THREE.Color): number => (grey(c) * l.hemi.intensity) / Math.PI;
   const room = picture ? scene.environmentIntensity : 0;
-  const out = { up: of(l.hemi.color) + PICTURE.up * room, down: of(l.hemi.groundColor) + PICTURE.down * room };
+  const [sky, ground] = [of(l.hemi.color), of(l.hemi.groundColor)];
+  const out = { up: sky + PICTURE.up * room, down: ground + PICTURE.down * room, side: (sky + ground) / 2 + PICTURE.side * room };
   l.dispose();
   return out;
 }
 
 describe('the fill light', () => {
-  it.each([['noon', 720], ['7 PM', 1140], ['9 PM', 1260], ['midnight', 0], ['5 AM', 300]])('%s: Low gives a floor and a ceiling as much as High', (_n, minute) => {
+  it.each([['noon', 720], ['7 PM', 1140], ['9 PM', 1260], ['midnight', 0], ['5 AM', 300]])('%s: Low gives a floor, a wall and a ceiling as much as High', (_n, minute) => {
     const [low, high] = [fill('low', minute), fill('high', minute)];
     expect(low.up / high.up).toBeGreaterThan(0.95);
     expect(low.up / high.up).toBeLessThan(1.05);
     expect(low.down / high.down).toBeGreaterThan(0.95);
     expect(low.down / high.down).toBeLessThan(1.05);
+    expect(low.side / high.side).toBeGreaterThan(0.95);
+    expect(low.side / high.side).toBeLessThan(1.05);
   });
   it('is enough to see a dark wooden floor by at night, at every level', () => {
     for (const level of ['low', 'medium', 'high', 'ultra'] as const) expect(fill(level, 1260).up, level).toBeGreaterThan(0.15);

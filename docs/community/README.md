@@ -48,7 +48,8 @@ request, and the drop it ships in.
 
 1. **Community development** (this folder): people help build the single-player game, from today's code and assets.
 2. **Shared online world**: persistent multiplayer neighbourhoods, accounts and servers (W-096..W-099,
-   [ARCHITECTURE_PLATFORM.md](../ARCHITECTURE_PLATFORM.md)). Not built.
+   [ARCHITECTURE_PLATFORM.md](../ARCHITECTURE_PLATFORM.md)). Not built. Only contributors the owner has approved will
+   put things into it ([CORE_CONCEPT.md §7](../CORE_CONCEPT.md), D-098).
 
 Milestone 1 does not wait for milestone 2. Nothing in this folder needs a server, an account or cloud saves.
 

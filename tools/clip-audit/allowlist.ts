@@ -92,10 +92,8 @@ const ROWS: Row[] = [
   ['static', 'static:level-footprint', '^den_stray_raccoon$', '', 25],
   ['door', 'doorway', '^boss$', '', 128],
   ['door', 'doorway', '^strongman$', '', 665],
-  ['door', 'doorway', '^ringmaster$', '', 254],
   ['door', 'doorway', '^fortune$', '', 116],
   ['door', 'doorway', '^mascot$', '', 317],
-  ['door', 'doorway', '^tourist$', '', 116],
 ];
 
 const exact = (value: string): RegExp => new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);

@@ -26,9 +26,7 @@ export const CAST_BONES = [
  */
 export const PROP_PIECES: Record<string, string[]> = {
   shield: ['prop_L'],        // the coffin lid
-  streamer: ['prop_L'],      // the phone
   business: ['prop_L', 'prop_R'],
-  ringmaster: ['prop_L'],    // the cane above the fist, cut out of the sculpt
 };
 /** W-120: bodies whose skirt or cape carries the `_HEMMASK` vertex attribute (from their `skirt_*` / `cape_*` source bones). */
 export const HEM_BODIES = ['bride', 'business', 'fortune', 'granny'];

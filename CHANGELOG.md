@@ -7,6 +7,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **Ringmaster, Tourist, Gamer and Streamer are new (W-190).** Rebuilt from scratch as adults with real skin and cloth, empty hands and fingers that move.
 - **Zombies from three feet to seven (W-191).** Create-a-Zombie has a height slider in feet and inches with a measuring post beside the zombie. Small ones cook on a stool and eat on cushions,
   tall ones duck under doors and draw up their knees in bed. Every zombie's feet now cover the ground they walk; before, most glided half of the way.
 - **Hands with fingers, on every zombie whose shape has them, a player's own character included (W-192).** They hang relaxed, wave open, clench in anger, lie flat when crawling, type at the

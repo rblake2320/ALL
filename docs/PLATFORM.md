@@ -230,7 +230,9 @@ Limitation: only `fetch()` loads are served from the embedded table (three.js lo
 * **Corrupted save**: the game loads the previous save automatically and says so. If both copies are damaged the
   slot is listed as "Damaged save (…)" and can be deleted. Exported `.alsave` files are self-verifying; a file
   edited by hand fails its checksum (`corrupt`) by design.
-* **"This slot holds a save from a newer version"**: update the game; the older build will not overwrite it.
+* **"This slot holds a save from a newer version"**: update the game; the older build will not overwrite it. After a
+  rollback this is also what an older build says about an **imported** world (stored at schema + 100, D-091): play it
+  again once updated. Worlds made in the game are not affected.
 * **Game does not start / second window does nothing**: only one instance may run (protects the saves
   folder); launching again focuses the existing window. Check Task Manager for a hung `Afterlife Lease.exe`.
 * **Logs**: `%APPDATA%\Afterlife Lease\logs\main.log` (renderer warnings/errors are copied there too).

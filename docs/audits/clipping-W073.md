@@ -237,16 +237,16 @@ Compare `fresh.json` with the committed file before replacing it: a row that is 
 
 ## 2026-12-25: movements fitted to the body (W-194, D-104)
 
-`src/render/characters/clipFit.ts` solves every clip for the body that plays it. Recorded on e484221, cases over 15 mm that are accepted, before and after:
+`src/render/characters/clipFit.ts` solves every clip for the body that plays it. Recorded on 1a94efc, cases over 15 mm that are accepted, before and after:
 
 | look | before | after | what is left |
 |---|---:|---:|---|
-| The Sexton, detailed / light | 190 / 186 | 50 / 50 | back pressed into soft seats, `clean` at a counter, hug |
-| Lowside | 239 / 219 | 155 / 104 | he is 1.08 m wide with his arms down: in a niche one tile wide his hands are in its walls (67 and 52 of these rows) |
+| The Sexton, detailed / light | 190 / 186 | 51 / 50 | back pressed into soft seats, `clean` at a counter, hug |
+| Lowside | 239 / 219 | 153 / 103 | he is 1.08 m wide with his arms down: in a niche one tile wide his hands are in its walls (67 and 52 of these rows) |
 | Night Shift | 158 / 155 | 31 / 28 | |
-| Bed Nine | 193 / 183 | 36 / 29 | |
-| The Drowned | 248 / 234 | 106 / 103 | as Lowside (46 and 43 rows); a plate against the monitor of the PC desk |
-| The Walker, old model → new | 203 | 39 / 37 | back 17 to 35 mm into sofas and pews; `clean` at a counter |
+| Bed Nine | 193 / 183 | 37 / 29 | |
+| The Drowned | 248 / 234 | 62 / 55 | as Lowside (25 and 15 rows); his forearm on the arm of a sofa |
+| The Walker, old model → new | 203 | 40 / 38 | back 17 to 35 mm into sofas and pews; `clean` at a counter |
 
 Until now the classic and the mascot had 116 patterns ("any `pickup` at any slot up to 135 mm") in place of measured rows; they have exact rows like everybody else.
 

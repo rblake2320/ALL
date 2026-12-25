@@ -36,6 +36,10 @@ export function playFightSounds(audio: AudioAPI, events: readonly FightEvent[], 
       case 'clash':
         audio.sfx('zap', { spatial, pitch: 1.3 });
         break;
+      case 'rally':
+        audio.sfx('promotion', { spatial, pitch: 0.6 });
+        audio.voice(e.side + 1, pitch[e.side], 'angry', 600, spatial);
+        break;
       case 'drop':
         audio.sfx('notify', { spatial, pitch: 1.2, volume: 0.6 });
         break;

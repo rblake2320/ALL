@@ -5,7 +5,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ArcadeMatch } from '../../arcade/match';
-import type { ButtonName } from '../../arcade/moves';
+import { BOSS_IDS } from '../../arcade/bosses';
 import type { ArcadeStage } from '../../render/contracts';
 import { t } from '../../i18n';
 import { useGame } from '../hooks';
@@ -16,12 +16,13 @@ import { Modal } from '../common/Modal';
 import { Portrait } from '../common/Portrait';
 import { Spinner } from '../common/Spinner';
 import { Truncate } from '../common/Truncate';
+import { castName } from '../common/castArt';
 import { cx } from '../common/cx';
-import { award, levelOf, xpGain } from '../../arcade/progress';
+import { award, awardBoss, bossXp, levelOf, xpGain } from '../../arcade/progress';
 import type { ItemKind } from '../../arcade/powers';
 import { ViolenceSwitches } from './PowerPanel';
 import { ControlsHelp, type Card } from './ArcadeScreen';
-import { ARCADE_KEYS, HeldButtons } from './controls';
+import { ARCADE_KEYS, HeldButtons, type HoldName } from './controls';
 import { allPadsMask, connectedPads, PadGate, PAD_LABELS, padStyle, type PadStyle } from './gamepad';
 import { hudState, sameHud, type HudState } from './hudState';
 import { playFightSounds } from './sounds';
@@ -29,13 +30,13 @@ import { playFightSounds } from './sounds';
 /** A body that has not arrived after this long does not hold up the fight: its stand-in fights. */
 const LOAD_LIMIT_MS = 20_000;
 
-const PAD: { button: ButtonName; icon?: 'chevronLeft' | 'chevronRight' | 'chevronUp' | 'chevronDown' }[] = [
+const PAD: { button: HoldName; icon?: 'chevronLeft' | 'chevronRight' | 'chevronUp' | 'chevronDown' }[] = [
   { button: 'left', icon: 'chevronLeft' },
   { button: 'right', icon: 'chevronRight' },
   { button: 'up', icon: 'chevronUp' },
   { button: 'down', icon: 'chevronDown' },
 ];
-const ACTIONS: ButtonName[] = ['punch', 'kick', 'heavy', 'grab', 'block', 'power'];
+const ACTIONS: HoldName[] = ['special', 'punch', 'kick', 'heavy', 'grab', 'block', 'power'];
 
 function osReducedMotion(): boolean {
   try {
@@ -57,14 +58,15 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const held = useRef(new HeldButtons());
+  const names = [card.me.name, card.foe.name] as const;
   const gate = useRef(new PadGate());
-  const [match] = useState(() => new ArcadeMatch(card.level, card.seed, !(game.settings.reduceMotion || osReducedMotion()), { powers: [card.me.power, card.foe.power], stats: card.stats, drops: true }));
+  const [match] = useState(() => new ArcadeMatch(card.level, card.seed, !(game.settings.reduceMotion || osReducedMotion()), { powers: [card.me.power, card.foe.power], stats: card.stats, kits: card.kits, boss: card.foe.boss, drops: true }));
   const { blood, extreme } = game.arcadeProgress;
   const look = useRef({ blood, extreme });
   look.current = { blood, extreme };
   /** What this match earned, once it is over. */
-  const [prize, setPrize] = useState<{ xp: number; level: number | null } | null>(null);
-  const [found, setFound] = useState<{ kind: ItemKind; at: number } | null>(null);
+  const [prize, setPrize] = useState<{ xp: number; level: number | null; next: string | null } | null>(null);
+  const [found, setFound] = useState<{ text: string; at: number } | null>(null);
   const [hud, setHud] = useState<HudState>(() => hudState(match.state));
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -134,14 +136,19 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
       playFightSounds(game.audio, events, pitch);
       for (const e of events) if (e.type === 'hit' && e.combo > 1) setCombo({ side: e.side, n: e.combo, at: now });
       for (const e of events) {
-        if (e.type === 'pickup' && e.side === 0) setFound({ kind: e.kind, at: now });
+        if (e.type === 'pickup' && e.side === 0) setFound({ text: t(`arcade.item.${e.kind}`), at: now });
+        if (e.type === 'rally') setFound({ text: t(card.foe.boss && e.side === 1 ? 'arcade.rally.boss' : `arcade.rally.${match.state.fighters[e.side].cls}`, { name: names[e.side] }), at: now });
         if (e.type === 'matchEnd' && !paid) {
           paid = true; // one match pays once
           const result = e.winner === 0 ? 'won' : e.winner === 1 ? 'lost' : 'draw';
           const was = levelOf(game.arcadeProgress.xp).level;
-          game.updateArcade((p) => award(p, card.level, result));
+          const boss = card.foe.boss;
+          const before = game.arcadeProgress;
+          const xp = boss ? bossXp(before, boss, result) : xpGain(card.level, result);
+          game.updateArcade((p) => (boss ? awardBoss(p, boss, result) : award(p, card.level, result)));
           const is = levelOf(game.arcadeProgress.xp).level;
-          setPrize({ xp: xpGain(card.level, result), level: is > was ? is : null });
+          const beaten = game.arcadeProgress.bosses.length;
+          setPrize({ xp, level: is > was ? is : null, next: beaten > before.bosses.length ? (beaten < BOSS_IDS.length ? t('arcade.boss.next', { name: castName(BOSS_IDS[beaten]) }) : t('arcade.boss.all')) : null });
         }
       }
       if (looks.blood !== look.current.blood) stage.setBlood(look.current.blood);
@@ -222,17 +229,16 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
     };
   }, [match]);
 
-  const names = [card.me.name, card.foe.name] as const;
   const banner = hud.banner === '' ? '' : hud.banner === 'wins' ? t('arcade.banner.wins', { name: names[hud.who ?? 0] }) : t(`arcade.banner.${hud.banner}`, { n: hud.round });
 
-  const pad = (b: ButtonName, content: JSX.Element | string) => {
+  const pad = (b: HoldName, content: JSX.Element | string) => {
     const off = (e: JSX.TargetedPointerEvent<HTMLButtonElement>) => held.current.release(`p${e.pointerId}`);
     return (
       <button
         type="button"
         key={b}
         tabIndex={-1}
-        class={cx('ar-pad__btn', `ar-pad__btn--${b}`, b === 'power' && hud.can[0] !== 0 && 'is-ready', b === 'power' && hud.meter[0] >= 100 && 'is-super')}
+        class={cx('ar-pad__btn', `ar-pad__btn--${b}`, ((b === 'power' && (hud.can[0] & 7) !== 0) || (b === 'special' && (hud.can[0] & 8) !== 0)) && 'is-ready', b === 'power' && hud.meter[0] >= 100 && 'is-super')}
         aria-label={t(`arcade.button.${b}`)}
         data-button={b}
         onPointerDown={(e) => {
@@ -307,7 +313,7 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
       ) : null}
       {found ? (
         <div class="ar-found" key={found.at} role="status">
-          {t(`arcade.item.${found.kind}`)}
+          {found.text}
         </div>
       ) : null}
       {ready && banner ? (
@@ -360,6 +366,7 @@ export function FightView({ card, onRematch, onChange, onLeave }: { card: Card; 
               <p class="ar-prize" data-testid="arcade-prize">
                 <b>{t('arcade.result.xp', { n: prize.xp })}</b>
                 {prize.level !== null ? <span>{t('arcade.result.level', { n: prize.level })}</span> : null}
+                {prize.next !== null ? <span>{prize.next}</span> : null}
               </p>
             ) : null}
             <Button variant="primary" block icon="refresh" onClick={onRematch} data-autofocus>

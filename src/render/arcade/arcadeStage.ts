@@ -279,7 +279,7 @@ export function createArcadeStage(
     // the arc of the blow, from the last of the wind-up until it is spent
     let tip: THREE.Object3D | null = null;
     if (me.act === 'attack' && me.move !== null) {
-      const m = moveOf(me.power, me.move);
+      const m = moveOf(me.power, me.move, me.signature);
       const limb = strikeOf(me, me.move).limb;
       if (limb !== 'none' && me.t >= m.startup - 4 && me.t <= m.startup + m.active + 4) {
         const left = (limb === 'handL') === (me.facing === 1);
@@ -334,6 +334,10 @@ export function createArcadeStage(
             punch = 1;
             shake = Math.max(shake, 0.08);
           }
+          break;
+        case 'rally':
+          fx.burst(e.x / 1000, 1, powerGlow(f.state.fighters[e.side].power), true);
+          shake = Math.max(shake, 0.06);
           break;
         case 'clash':
           fx.guard(e.x / 1000, e.y / 1000);

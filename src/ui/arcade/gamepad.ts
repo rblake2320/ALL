@@ -2,13 +2,14 @@
  * Game controllers (docs/ARCADE_FIGHT.md): reads any connected pad with the browser's standard button layout. Pure
  * except `connectedPads`; a pad that reports nonsense reads as nothing pressed.
  */
-import { BTN, type ButtonName } from '../../arcade/moves';
+import { BTN } from '../../arcade/moves';
+import { HOLD, type HoldName } from './controls';
 
 export type PadLike = Pick<Gamepad, 'id' | 'connected' | 'axes'> & { buttons: readonly { pressed: boolean; value?: number }[] };
 
-/** Standard layout index → fight button. Both shoulder buttons and the left trigger block. */
-export const PAD_BUTTONS: Readonly<Record<number, ButtonName>> = {
-  0: 'kick', 1: 'grab', 2: 'punch', 3: 'heavy', 4: 'block', 5: 'block', 6: 'block', 7: 'power', 12: 'up', 13: 'down', 14: 'left', 15: 'right',
+/** Standard layout index → fight button. Both shoulder buttons block; the left trigger is the special power. */
+export const PAD_BUTTONS: Readonly<Record<number, HoldName>> = {
+  0: 'kick', 1: 'grab', 2: 'punch', 3: 'heavy', 4: 'block', 5: 'block', 6: 'special', 7: 'power', 12: 'up', 13: 'down', 14: 'left', 15: 'right',
 };
 export const PAD = { accept: 0, back: 1, start: 9 } as const;
 /** A stick must be pushed past half way: worn sticks rest off centre. */
@@ -26,7 +27,7 @@ const axis = (p: PadLike, i: number): number => {
 /** The fight buttons a pad holds. */
 export function padMask(p: PadLike): number {
   let m = 0;
-  for (const [i, name] of Object.entries(PAD_BUTTONS)) if (on(p, Number(i))) m |= BTN[name];
+  for (const [i, name] of Object.entries(PAD_BUTTONS)) if (on(p, Number(i))) m |= HOLD[name];
   const [x, y] = [axis(p, 0), axis(p, 1)];
   if (x > DEAD) m |= BTN.right;
   else if (x < -DEAD) m |= BTN.left;
@@ -74,8 +75,8 @@ export function padStyle(id: unknown): PadStyle {
   return typeof id === 'string' && /054c|sony|playstation|dualshock|dualsense/i.test(id) ? 'playstation' : 'xbox';
 }
 export const PAD_LABELS: Readonly<Record<PadStyle, Readonly<Record<string, string>>>> = {
-  xbox: { move: '←  →', jump: '↑', duck: '↓', block: 'LB / RB', punch: 'X', kick: 'A', heavy: 'Y', grab: 'B', power: 'RT', power2: '↓ + RT', pause: 'Menu' },
-  playstation: { move: '←  →', jump: '↑', duck: '↓', block: 'L1 / R1', punch: '□', kick: '✕', heavy: '△', grab: '○', power: 'R2', power2: '↓ + R2', pause: 'Options' },
+  xbox: { move: '←  →', jump: '↑', duck: '↓', block: 'LB / RB', punch: 'X', kick: 'A', heavy: 'Y', grab: 'B', power: 'RT', power2: '↓ + RT', special: 'LT', pause: 'Menu' },
+  playstation: { move: '←  →', jump: '↑', duck: '↓', block: 'L1 / R1', punch: '□', kick: '✕', heavy: '△', grab: '○', power: 'R2', power2: '↓ + R2', special: 'L2', pause: 'Options' },
 };
 
 interface Box {

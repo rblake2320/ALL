@@ -1,7 +1,7 @@
 /** Game controllers: the standard layout, sticks that rest off centre, broken pads, and finding the next menu button. */
 import { describe, expect, it } from 'vitest';
 import { BTN } from '../../../src/arcade/moves';
-import { CONTROL_ROWS } from '../../../src/ui/arcade/controls';
+import { CONTROL_ROWS, HOLD } from '../../../src/ui/arcade/controls';
 import { HoldRepeat, allPadsMask, nextBox, PAD_BUTTONS, PAD_LABELS, PadGate, padMask, padStyle, type PadLike } from '../../../src/ui/arcade/gamepad';
 
 const pad = (down: number[] = [], axes: number[] = [0, 0, 0, 0], id = 'Xbox Wireless Controller'): PadLike => ({
@@ -10,8 +10,8 @@ const pad = (down: number[] = [], axes: number[] = [0, 0, 0, 0], id = 'Xbox Wire
 
 describe('game controllers', () => {
   it('reaches every fight button, and names each one in the help', () => {
-    expect(new Set(Object.values(PAD_BUTTONS))).toEqual(new Set(Object.keys(BTN)));
-    for (const [i, name] of Object.entries(PAD_BUTTONS)) expect(padMask(pad([Number(i)]))).toBe(BTN[name]);
+    expect(new Set(Object.values(PAD_BUTTONS))).toEqual(new Set(Object.keys(HOLD)));
+    for (const [i, name] of Object.entries(PAD_BUTTONS)) expect(padMask(pad([Number(i)]))).toBe(HOLD[name]);
     for (const l of Object.values(PAD_LABELS)) for (const r of CONTROL_ROWS) expect(l[r.id]).toBeTruthy();
   });
   it('a worn stick at rest does nothing; a push walks, ducks or jumps', () => {

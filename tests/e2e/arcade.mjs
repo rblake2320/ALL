@@ -7,7 +7,8 @@
  * Proves (1) a profile under 15 never sees or reaches the modes, (2) menu, fighter choice, fight, result and rematch work
  * with the keyboard, with fingers and with a (simulated) controller, (3) the ring shows the chosen bodies and really moves, (4) Escape and a lost window
  * pause the fight, (5) a home that was being played stands still, is saved and comes back, (6) every screen fits
- * from 360 px to 1920 px and at 200% zoom with long names, and (7) nothing is sent anywhere.
+ * from 360 px to 1920 px and at 200% zoom with long names, (7) classes, special powers and bosses are what the screen says and
+ * stored nonsense gives nobody strength, and (8) nothing is sent anywhere.
  * Exit 0 = every check passed.
  */
 import { createRequire } from 'node:module';
@@ -394,7 +395,7 @@ async function powers() {
   await until(page, () => !document.querySelector('[data-stat="might"] button').disabled);
   await add.click();
   await page.locator('[data-power="voltage"]').click();
-  await until(page, () => /Zap/.test(document.querySelector('.ar-moves').textContent));
+  await until(page, () => /Zap/.test(document.querySelector('.ar-powers .ar-moves').textContent));
   check('powers: the chosen one is explained and marked', (await page.locator('[data-power="voltage"]').getAttribute('aria-pressed')) === 'true');
   await shot(page, 'powers-select');
   await page.locator('[data-testid="arcade-start"]').click();
@@ -465,11 +466,77 @@ async function powers() {
   await ctx.close();
 }
 
+/** Classes, special powers and the boss ladder. */
+async function kits() {
+  const { ctx, page } = await open(30);
+  const select = async () => {
+    await page.locator('[data-testid="menu-modes"]').click();
+    await page.locator('[data-mode="arcade"]').click();
+    await page.waitForSelector('[data-testid="arcade-select"]');
+  };
+  const progress = () => page.evaluate(() => window.__afterlife.game.arcadeProgress);
+  await select();
+  const opened = () => page.evaluate(() => [...document.querySelectorAll('[data-ability]')].map((x) => x.dataset.open).join());
+  check('classes: a new player has no ability open', (await opened()) === 'false,false,false', await opened());
+  await page.evaluate(() => window.__afterlife.game.updateArcade((p) => ({ ...p, xp: 1700 }))); // level 8
+  await page.locator('[data-class="wall"]').click();
+  await until(page, () => [...document.querySelectorAll('[data-ability]')].map((x) => x.dataset.open).join() === 'true,true,false' && /Lid Up/.test(document.querySelector('.ar-class').textContent));
+  check('classes: level 8 opens two, and the chosen class is explained', true);
+  for (const [k, v] of [['shape', 'grasp'], ['effect', 'drain'], ['tempo', 'quick']]) await page.locator(`[data-sig="${k}"] [data-value="${v}"]`).click();
+  await until(page, () => document.querySelector('[data-testid="arcade-signature"]').dataset.signature === 'grasp-drain-quick');
+  check('special: the plain body builds its own from words', /Quick Draining Grasp/.test(await page.locator('[data-testid="arcade-signature"]').innerText()));
+  await page.locator('[data-testid="arcade-foe"]').click();
+  const closed = await page.evaluate(() => [...document.querySelectorAll('[data-boss]')].map((b) => b.disabled).join());
+  check('bosses: only the first one is open at the start', closed === 'false,true,true,true,true,true', closed);
+  await page.locator('[data-boss="boss"]').click();
+  await page.waitForSelector('[data-testid="arcade-boss-level"]');
+  for (const [w, h] of [[360, 640], [768, 1024], [1280, 720], [1920, 1080], [640, 360]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(250);
+    const bad = await fits(page, ['.ar-boss', '.ar-sig .ar-chip', '.ar-class .ar-chip', '.ar-moves li', '.ar-boss small'].map((sel) => ({ sel, tall: true })));
+    check(`classes, special and bosses fit ${w}x${h}`, bad.length === 0, bad.slice(0, 3).join());
+    await shot(page, `kits-${w}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('[data-testid="arcade-start"]').click();
+  await inRing(page);
+  const both = await page.evaluate(() => { const m = window.__arcade.match; m.rival = () => 0; return m.state.fighters.map((f) => [f.boss, f.cls, f.open, f.signature, f.maxHealth]); });
+  check('the fight uses the class, its open abilities, the special and the boss’s own numbers', JSON.stringify(both[0].slice(0, 4)) === '[null,"wall",2,"grasp-drain-quick"]' && both[1][0] === 'boss' && both[1][4] === 1250, JSON.stringify(both));
+  await page.evaluate(() => { const s = window.__arcade.match.state; Object.assign(s.fighters[0], { meter: 450, health: 500, x: s.fighters[1].x - 800 }); });
+  await page.waitForSelector('.ar-on__special');
+  await page.keyboard.down('KeyO');
+  await until(page, () => window.__arcade.match.state.fighters[0].move === 'signature');
+  await page.keyboard.up('KeyO');
+  await until(page, () => window.__arcade.match.state.fighters[0].health > 500);
+  check('special: one key throws it, and Draining heals', true);
+  await until(page, () => window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
+  await page.evaluate(() => { const f = window.__arcade.match.state.fighters[1]; f.health = 600; });
+  await until(page, () => /is angry/.test(document.querySelector('.ar-found')?.textContent ?? ''));
+  check('bosses: under half health it gets angry, and the screen says so', await page.evaluate(() => { const f = window.__arcade.match.state.fighters[1]; return f.rallied && f.shield > 0; }));
+  await shot(page, 'boss-fight');
+  await page.evaluate(() => { const [a, b] = window.__arcade.match.state.fighters; a.wins = 1; Object.assign(b, { health: 1, shield: 0 }); a.x = b.x - 750; });
+  await page.keyboard.down('KeyJ');
+  await page.waitForSelector('[data-testid="arcade-prize"]', { timeout: 90_000 });
+  await page.keyboard.up('KeyJ');
+  const text = await page.locator('[data-testid="arcade-prize"]').innerText();
+  check('bosses: the first win pays in full and names the next one', /\+150 /.test(text) && /Strongman will fight you now/.test(text), text.replace(/\n/g, ' / '));
+  await shot(page, 'boss-won');
+  await page.reload();
+  await page.waitForSelector('[data-testid="menu-modes"]', { timeout: 120_000 });
+  const kept = await progress();
+  check('class, special and beaten boss are kept on the device', kept.cls === 'wall' && kept.signatures.classic === 'grasp-drain-quick' && kept.bosses.join() === 'boss', JSON.stringify(kept));
+  // somebody writes nonsense over it
+  await page.evaluate(() => window.__afterlife.game.updateArcade((p) => ({ ...p, xp: 1e12, cls: 'god', bosses: ['crimson'], signatures: { classic: 'nuke', own: { damage: 9999 } }, points: { might: 500, grit: 500, spirit: 500 } })));
+  const after = await progress();
+  check('stored nonsense gives no class, boss, power or points', after.cls === null && !after.bosses.length && !Object.keys(after.signatures).length && after.points.might <= 10, JSON.stringify(after));
+  await ctx.close();
+}
+
 try {
   // independent profiles: two at a time keeps the software renderer honest
   await Promise.all([child().then(fingers), keyboard()]);
   await Promise.all([home(), controller()]);
-  await powers();
+  await Promise.all([powers(), kits()]);
   check('nothing was sent', sent.length === 0, sent.slice(0, 3).join());
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

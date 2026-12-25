@@ -2,7 +2,7 @@
  * Arcade Fight wounds (docs/ARCADE_FIGHT.md): every blow marks the body where it landed. A mark is a patch cut out of
  * the body's own skin and drawn just above it on the same skeleton, so it bends with the arm or belly it is on and
  * works on any body, imported ones included. The pictures (bruise, gash, bite, torn patch) are computed here once: no
- * files. Surface flesh only: no bone, no organs, nothing comes off (D-091).
+ * files. Surface flesh only: no bone, no organs, nothing comes off (D-101).
  *
  * Buffers have a fixed size and are made with the first mark on a body; later marks reuse the oldest place.
  */

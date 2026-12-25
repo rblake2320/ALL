@@ -1,6 +1,6 @@
 # Game modes and Arcade Fight
 
-Work items W-169 (modes, rules), W-170 (powers, levels, motion, blood), W-171 (classes, special powers, bosses, limits) and W-172 (beasts, wounds). What is built today, how it works, and how to change it.
+Work items W-169 (modes, rules), W-193 (powers, levels, motion, blood), W-171 (classes, special powers, bosses, limits) and W-172 (beasts, wounds). What is built today, how it works, and how to change it.
 
 ## Game modes
 
@@ -219,7 +219,7 @@ out, stay for the whole match, and the oldest makes room after 18. The marks are
 
 Whatever is on, no limbs come off and no bone or organs are shown.
 
-These are owner decisions (D-091, D-092) and go past the E10+ target of D-085. A switch does not lower a rating (D-077), so
+These are owner decisions (D-101, D-092) and go past the E10+ target of D-085. A switch does not lower a rating (D-077), so
 the rating must be settled again before a release that contains it.
 
 ## The computer

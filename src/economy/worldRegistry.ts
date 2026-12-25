@@ -12,7 +12,7 @@
  * `cheated` is sticky: once the profile saw a world flagged `flags.cheated`, editing the save back to `false` does
  * not make it eligible again.
  *
- * Records are keyed by `registryWorldId(world)` (W-170, D-091): the world key (`quests.worldId`, else the seed) for a
+ * Records are keyed by `registryWorldId(world)` (W-170, D-092): the world key (`quests.worldId`, else the seed) for a
  * world made in-game, `<worldKey>.<lineage>` for an imported world (the importer stamps a fresh lineage on every
  * import, D-090, persistence/lineage.ts). So an imported copy of a native world, which carries the native world's
  * worldId, gets its OWN imported record and the native one is untouched. The EconomyService still lets the record of

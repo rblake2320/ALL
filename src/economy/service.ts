@@ -733,7 +733,7 @@ export class EconomyService implements EconomyFacade {
   }
 
   /**
-   * Registry records that speak for this world (W-170, D-091): its own (`registryWorldId`) and, for an imported world,
+   * Registry records that speak for this world (W-170, D-092): its own (`registryWorldId`) and, for an imported world,
    * the record of the world key it was copied from and the "a copy cheated" record of that key (`copiesWorldId`). The
    * extra records only ever take eligibility away (fail closed): a copy of a world the profile saw cheating stays
    * ineligible even with `cheated: false` in the file, also after the copy itself is exported and imported again (a new

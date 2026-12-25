@@ -22,6 +22,7 @@ from collections import Counter, deque
 
 import bpy
 import bmesh  # only exists once bpy is loaded
+import numpy as np
 from mathutils import Matrix, Vector
 
 PFX = 'mixamorig:'
@@ -320,9 +321,11 @@ def close_up(bm) -> None:
     print(f'[prep] {len(islands)} pieces, {len(scraps)} loose faces removed, {before} rim edges -> {sum(e.is_boundary for e in bm.edges)}')
 
 
-def cut_charts(me, limit: float = 62.0, least: int = 60) -> int:
+def cut_charts(me, limits: np.ndarray, least: int = 60) -> np.ndarray:
     """Mark UV seams that split the body into few, large, gently curved pieces. Every seam doubles its vertices in the
-    file, so a projection per facing (hundreds of scraps) would cost more bytes than the pictures."""
+    file, so a projection per facing (hundreds of scraps) would cost more bytes than the pictures. `limits`: how far a face
+    may turn from its piece (degrees), per face; where that is less than usual the pieces may be smaller than `least` faces,
+    too. Returns the piece of every face."""
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.faces.ensure_lookup_table()
@@ -331,12 +334,14 @@ def cut_charts(me, limit: float = 62.0, least: int = 60) -> int:
     for _ in range(6):                               # follow the limb, not every fold of cloth
         nor = [(nor[i] * 2 + sum((nor[j] for j in near[i]), Vector())).normalized() for i in range(len(nor))]
     chart = [-1] * len(nor)
-    cos = math.cos(math.radians(limit))
+    coss = np.cos(np.radians(limits))
+    enough = np.maximum(1, least * (limits / limits.max()) ** 3.2)
     count = 0
     for seed in sorted(range(len(nor)), key=lambda i: -bm.faces[i].calc_area()):
         if chart[seed] >= 0:
             continue
         total, queue = nor[seed].copy(), deque([seed])
+        cos = float(coss[seed])
         chart[seed] = count
         while queue:
             for j in near[queue.popleft()]:
@@ -349,7 +354,7 @@ def cut_charts(me, limit: float = 62.0, least: int = 60) -> int:
         size = Counter(chart)
         links: dict[int, Counter] = {}
         for i, c in enumerate(chart):
-            if size[c] < least:
+            if size[c] < enough[i]:
                 for j in near[i]:
                     if chart[j] != c:
                         links.setdefault(c, Counter())[chart[j]] += 1
@@ -362,20 +367,104 @@ def cut_charts(me, limit: float = 62.0, least: int = 60) -> int:
         e.seam = len(e.link_faces) != 2 or chart[e.link_faces[0].index] != chart[e.link_faces[1].index]
     bm.to_mesh(me)
     bm.free()
-    return len(set(chart))
+    return np.array(chart)
 
 
-def bake_low(ob, tris: int, size: int) -> None:
-    """Turn `ob` into its light version: fewer triangles, a new roomy UV layout, and base colour, ORM and normal map baked
-    from the detailed one. Shrinking the detailed maps instead bleeds colour across the seams of a tightly packed layout,
-    and their normal map belongs to a surface the light mesh no longer has."""
-    high = ob.copy()
-    high.data = ob.data.copy()
-    bpy.context.scene.collection.objects.link(high)
+def folded(me, chart: np.ndarray, grid: int = 1024) -> set:
+    """The pieces that fold over themselves in the layout: two places of the body would share their pixels there."""
+    me.calc_loop_triangles()
+    uv = np.empty(len(me.loops) * 2, np.float64)
+    me.uv_layers[0].data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 2) * grid
+    owner = np.full((grid + 2, grid + 2), -1, np.int64)
+    bad = Counter()
+    for t in me.loop_triangles:
+        a, b, c = (uv[l] for l in t.loops)
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(area) < 1e-9:
+            continue
+        x0, y0 = np.floor(np.minimum(np.minimum(a, b), c)).astype(int).clip(0, grid)
+        x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int).clip(0, grid)
+        ys, xs = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+        px, py = xs + 0.5, ys + 0.5
+        w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area
+        w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area
+        w2 = 1 - w0 - w1
+        inside = (w0 > 0.02) & (w1 > 0.02) & (w2 > 0.02)      # not on a shared edge
+        if not inside.any():
+            continue
+        yy, xx = ys[inside], xs[inside]
+        there = owner[yy, xx]
+        piece = int(chart[t.polygon_index])
+        bad[piece] += int((there >= 0).sum())
+        owner[yy, xx] = piece
+    return {k for k, n in bad.items() if n > 6}
+
+
+def lay_out(me) -> int:
+    """A layout of its own for the mesh: few pieces, none of which folds over itself."""
+    limits = np.full(len(me.polygons), 62.0)
+    for n in range(9):
+        while me.uv_layers:
+            me.uv_layers.remove(me.uv_layers[0])
+        me.uv_layers.new(name='UVMap')
+        chart = cut_charts(me, limits)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.004)
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        bad = folded(me, chart)
+        if not bad:
+            return len(set(chart.tolist()))
+        print(f'[prep] {len(bad)} UV pieces fold over themselves: cut smaller')
+        # what is still folded after many cuts, a fringe or a knot of folds, is laid out face by face
+        limits[np.isin(chart, list(bad))] *= 0.72 if n < 5 else 0.05
+    return die(f'UV pieces {sorted(bad)} still fold over themselves')
+
+
+def keep_copy(ob, name: str):
+    """A copy of `ob` that stays as it is now, to bake from later."""
+    c = ob.copy()
+    c.data = ob.data.copy()
+    c.name = name
+    c.modifiers.clear()
+    bpy.context.scene.collection.objects.link(c)
+    return c
+
+
+def extend(px: np.ndarray, steps: int) -> np.ndarray:
+    """Fill the pixels nothing was found for (alpha 0) from their neighbours, `steps` pixels far: round every island, and in
+    the few holes inside one. Farther ones get the average colour, so that a small version of the picture stays clean."""
+    rgb, have = px[..., :3].copy(), px[..., 3] > 0.5
+    mean = rgb[have].mean(axis=0) if have.any() else np.full(3, 0.5, np.float32)
+    rgb[~have] = 0
+    for _ in range(steps):
+        total, count = np.zeros_like(rgb), np.zeros(have.shape, np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            near = np.roll(have, (dy, dx), (0, 1))
+            total += np.roll(rgb, (dy, dx), (0, 1)) * near[..., None]
+            count += near
+        new = ~have & (count > 0)
+        rgb[new] = total[new] / count[new][:, None]
+        have = have | new
+    rgb[~have] = mean
+    return np.concatenate([rgb, np.ones(have.shape + (1,), np.float32)], axis=-1)
+
+
+def bake_own(ob, high, tris: int, size: int) -> None:
+    """Give `ob` a new roomy UV layout, and base colour, ORM and normal map baked from `high`; with fewer triangles first when
+    `tris` says so. The generator packs its layout tightly: once triangles are merged, some of them read the picture just
+    outside their island, and white slivers show on dark cloth. Shrinking its maps bleeds colour across those seams as well,
+    and its normal map belongs to a surface the lighter mesh no longer has."""
     select_only(ob)
     def thin() -> int:
+        now = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        if now <= tris:
+            return now
         m = ob.modifiers.new('low', 'DECIMATE')
-        m.ratio = tris / sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        m.ratio = tris / now
         m.use_collapse_triangulate = True
         while ob.modifiers[0].name != m.name:
             bpy.ops.object.modifier_move_up(modifier=m.name)
@@ -389,46 +478,44 @@ def bake_low(ob, tris: int, size: int) -> None:
                 uses[k] = uses.get(k, 0) + 1
         return sum(n == 1 for n in uses.values()) > 0.02 * len(uses)
 
+    before = ob.data.copy()
+    thinner = tris < sum(len(p.vertices) - 2 for p in ob.data.polygons)
     # `or` in this order: both look at the thinned mesh
-    if thin() > tris * 1.02 or torn():
+    if thinner and (thin() > tris * 1.02 or torn()):
         # the decimator never closes a hole, so a sculpt full of tiny tunnels (a mane) stops short. Wrap the detailed
         # shape in a new closed skin, thin that, and take the bone weights from the original.
         # A coarser skin closes what a finer one still leaves open (ragged cloth), at the cost of detail: finest first.
         for fine in (0.0045, 0.006, 0.0075, 0.009):
-            ob.data = solid_skin(high.data, fine)
+            ob.data = solid_skin(before, fine)
             got = thin()
             if got <= tris * 1.02 and not torn():
                 break
         else:
             die(f'no closed light version of {tris} tris: {got}, torn {torn()}')
         ob.data.materials.append(high.data.materials[0])
+        weights = ob.copy()
+        weights.data = before
+        bpy.context.scene.collection.objects.link(weights)
+        names = [g.name for g in weights.vertex_groups]
         ob.vertex_groups.clear()
-        for g in high.vertex_groups:
-            ob.vertex_groups.new(name=g.name)
+        for n in names:
+            ob.vertex_groups.new(name=n)
         dt = ob.modifiers.new('weights', 'DATA_TRANSFER')
-        dt.object = high
+        dt.object = weights
         dt.use_vert_data = True
         dt.data_types_verts = {'VGROUP_WEIGHTS'}
         dt.vert_mapping = 'POLYINTERP_NEAREST'
         while ob.modifiers[0].name != dt.name:
             bpy.ops.object.modifier_move_up(modifier=dt.name)
         bpy.ops.object.modifier_apply(modifier=dt.name)
+        bpy.data.objects.remove(weights, do_unlink=True)
         print(f'[prep] tunnels or open rims: re-skinned to {got} tris (skin {fine})')
     me = ob.data
     if me.has_custom_normals:
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
     me.shade_smooth()
-    while me.uv_layers:
-        me.uv_layers.remove(me.uv_layers[0])
-    me.uv_layers.new(name='UVMap')
-    pieces = cut_charts(me)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.004)
-    bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    print(f'[prep] light version: {len(me.polygons)} tris in {pieces} UV pieces')
+    pieces = lay_out(me)
+    print(f'[prep] own layout: {len(me.polygons)} tris in {pieces} UV pieces')
 
     src = high.data.materials[0]
     nt = src.node_tree
@@ -446,7 +533,7 @@ def bake_low(ob, tris: int, size: int) -> None:
 
     base, orm = image_of(bsdf.inputs['Base Color']), image_of(bsdf.inputs['Roughness'])
     glow = nt.nodes.new('ShaderNodeEmission')
-    mat = bpy.data.materials.new(src.name + '_low')
+    mat = bpy.data.materials.new(src.name + '_own')
     mat.use_nodes = True
     lt = mat.node_tree
     lb = next(n for n in lt.nodes if n.type == 'BSDF_PRINCIPLED')
@@ -458,21 +545,51 @@ def bake_low(ob, tris: int, size: int) -> None:
     sc.cycles.use_denoising = False
     height = max(v.co.z for v in me.vertices) - min(v.co.z for v in me.vertices)
     nodes = {}
-    for name, kind, tex in (('base', 'EMIT', base), ('orm', 'EMIT', orm), ('normal', 'NORMAL', None)):
-        img = bpy.data.images.new(f'low_{name}', size, size, alpha=False)
-        img.colorspace_settings.name = 'sRGB' if name == 'base' else 'Non-Color'
-        node = nodes[name] = lt.nodes.new('ShaderNodeTexImage')
+    # Rays go from just outside the skin inward. From far outside they meet the next layer first, a shirt's hem over the
+    # shorts, and paint one with the other: so look closely first, and further only where nothing was found.
+    looks = [(height * a, height * b) for a, b in ((0.0015, 0.0035), (0.004, 0.009), (0.012, 0.03))]
+    def look(node, kind: str, colour: bool, far: float, deep: float) -> np.ndarray:
+        img = bpy.data.images.new('look', size, size, alpha=False)
+        img.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'
         node.image = img
         lt.nodes.active = node
+        select_only(high, ob)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=far, max_ray_distance=deep, margin=0)
+        px = np.empty(size * size * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        bpy.data.images.remove(img)
+        return px.reshape(size, size, 4)
+
+    # where each look finds the body at all: a ray that finds nothing leaves black, which could as well be a colour
+    glow.inputs['Color'].default_value = (1, 1, 1, 1)
+    nt.links.new(glow.outputs['Emission'], out.inputs['Surface'])
+    probe = lt.nodes.new('ShaderNodeTexImage')
+    found, left = [], np.ones((size, size), bool)
+    for far, deep in looks:
+        hit = (look(probe, 'EMIT', False, far, deep)[..., 0] > 0.99) & left
+        found.append(hit)
+        left &= ~hit
+    lt.nodes.remove(probe)
+    print(f'[prep] pixels found close by, further off, far off: {[int(h.sum()) for h in found]}')
+    for name, kind, tex in (('base', 'EMIT', base), ('orm', 'EMIT', orm), ('normal', 'NORMAL', None)):
         if tex is not None:
             nt.links.new(tex.outputs['Color'], glow.inputs['Color'])
             nt.links.new(glow.outputs['Emission'], out.inputs['Surface'])
         else:
             nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
-        select_only(high, ob)
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=height * 0.012, max_ray_distance=height * 0.03, margin=12, margin_type='EXTEND')
+        node = nodes[name] = lt.nodes.new('ShaderNodeTexImage')
+        got = np.zeros((size, size, 4), np.float32)
+        for (far, deep), hit in zip(looks, found):
+            if hit.any():
+                got[hit] = look(node, kind, name == 'base', far, deep)[hit]
+                got[hit, 3] = 1
+        fill = extend(got, 14)
+        img = bpy.data.images.new(f'own_{name}_{size}', size, size, alpha=False)
+        img.colorspace_settings.name = 'sRGB' if name == 'base' else 'Non-Color'
+        img.pixels.foreach_set(fill.reshape(-1))
         img.pack()
+        node.image = img
     lt.links.new(nodes['base'].outputs['Color'], lb.inputs['Base Color'])
     split = lt.nodes.new('ShaderNodeSeparateColor')
     lt.links.new(nodes['orm'].outputs['Color'], split.inputs['Color'])
@@ -481,7 +598,6 @@ def bake_low(ob, tris: int, size: int) -> None:
     bump = lt.nodes.new('ShaderNodeNormalMap')
     lt.links.new(nodes['normal'].outputs['Color'], bump.inputs['Color'])
     lt.links.new(bump.outputs['Normal'], lb.inputs['Normal'])
-    bpy.data.objects.remove(high, do_unlink=True)
 
 
 def rehome_strays(ob, reach: float = 0.08) -> dict:
@@ -570,7 +686,7 @@ def main() -> None:
     ap.add_argument('--tris', type=int, default=40000)
     ap.add_argument('--tex', type=int, default=2048)
     ap.add_argument('--touch', help='JSON list of paint repairs (touch.py)')
-    ap.add_argument('--low-tris', type=int, default=0, help='also write <id>_low_rigged.glb: this many triangles, own UVs, baked')
+    ap.add_argument('--low-tris', type=int, default=0, help='also write <id>_low_rigged.glb with this many triangles; both versions then get their own UVs and maps baked from the master')
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
     master = os.path.abspath(a.master)
     if not os.path.isfile(master):
@@ -660,6 +776,9 @@ def main() -> None:
         bm.free()
         print(f'[prep] joined {n0} -> {n1} vertices, {open_edges} open edges left, {inner} hidden inner faces removed')
 
+    # ---- the sculpt as it came, to bake from (only the versions with their own layout need it)
+    full = keep_copy(ob, 'master') if a.low_tris else None
+
     # ---- decimate (UVs and vertex groups are interpolated by the collapse decimator)
     select_only(ob)
     have = sum(len(p.vertices) - 2 for p in ob.data.polygons)
@@ -674,14 +793,14 @@ def main() -> None:
     tris1 = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     ob.data.shade_smooth()
 
-    textures = resize_images(a.tex)
+    textures = resize_images(a.tex if full is None else 4096)
 
     # ---- size: feet on the floor, pelvis over the origin (build_cast normalises again; this keeps the LOD0 sane)
     zs = [v.co.z for v in ob.data.vertices]
     lo, hi = min(zs), max(zs)
     hp = head('Hips')
     arm.matrix_world = Matrix.Translation((-hp.x, -hp.y, -lo)) @ arm.matrix_world
-    select_only(arm, ob)
+    select_only(arm, ob, *([full] if full else []))
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     height = hi - lo
 
@@ -826,13 +945,19 @@ def main() -> None:
 
     arm.name = f'{a.id}_rig'
     ob.name = f'{a.id}_mesh'
+    if full:
+        full.parent = None
+        bake_own(ob, full, tris1, a.tex)
     bpy.ops.object.select_all(action='SELECT')
+    if full:
+        full.select_set(False)
     dst = os.path.join(out_dir, f'{a.id}_rigged.glb')
     bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=True, export_animations=False,
                               export_image_format='JPEG', export_image_quality=92, export_yup=True)
     stats['source'] = {'file': os.path.basename(dst), 'bytes': os.path.getsize(dst), 'sha256': sha256(dst)}
     if a.low_tris:
-        bake_low(ob, a.low_tris, 1024)
+        bake_own(ob, full, a.low_tris, 1024)
+        bpy.data.objects.remove(full, do_unlink=True)
         bpy.ops.object.select_all(action='SELECT')
         dst = os.path.join(out_dir, f'{a.id}_low_rigged.glb')
         bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=True, export_animations=False,

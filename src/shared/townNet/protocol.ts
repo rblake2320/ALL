@@ -10,6 +10,7 @@
  */
 import { ACCESSORIES, BOTTOM_STYLES, EYE_STYLES, HAIR_STYLES, SKIN_TONES, TOP_STYLES, type ZombieAppearance } from '../appearance';
 import { CAST_BODY_IDS } from '../cast';
+import { cleanStature } from '../stature';
 
 export const TOWN_PROTOCOL_VERSION = 1;
 /** Largest message the server reads, in bytes (a hello with a look is about 330). */
@@ -104,11 +105,13 @@ const uint = (v: unknown, max: number): v is number => typeof v === 'number' && 
 
 const LOOK_KEYS = ['height', 'build', 'skinTone', 'hairStyle', 'hairColor', 'topStyle', 'topColor', 'bottomStyle', 'bottomColor', 'shoeColor', 'eyeStyle', 'eyeColor', 'accessory', 'stitches'] as const;
 
-/** A look made only of listed options, or null. `body` is optional and may only name one of the standard cast bodies. */
+/** A look made only of listed options, or null. `body` is optional and may only name one of the standard cast bodies; `stature` is optional and is a height a player can choose. */
 export function parseLook(raw: unknown): TownLook | null {
   if (!isObj(raw)) return null;
   const withBody = Object.prototype.hasOwnProperty.call(raw, 'body');
-  if (!hasExactly(raw, withBody ? [...LOOK_KEYS, 'body'] : LOOK_KEYS)) return null;
+  const withStature = Object.prototype.hasOwnProperty.call(raw, 'stature');
+  if (!hasExactly(raw, [...LOOK_KEYS, ...(withBody ? ['body'] : []), ...(withStature ? ['stature'] : [])])) return null;
+  if (withStature && (typeof raw.stature !== 'number' || cleanStature(raw.stature) !== raw.stature)) return null;
   if (!unit(raw.height) || !unit(raw.build) || !uint(raw.skinTone, SKIN_TONES.length - 1)) return null;
   if (!oneOf(HAIR_STYLES, raw.hairStyle) || !oneOf(TOP_STYLES, raw.topStyle) || !oneOf(BOTTOM_STYLES, raw.bottomStyle)) return null;
   if (!oneOf(EYE_STYLES, raw.eyeStyle) || !oneOf(ACCESSORIES, raw.accessory) || typeof raw.stitches !== 'boolean') return null;
@@ -122,6 +125,7 @@ export function parseLook(raw: unknown): TownLook | null {
     if (raw.body !== 'classic' && !oneOf(CAST_BODY_IDS as readonly string[], raw.body)) return null;
     look.body = raw.body as TownLook['body'];
   }
+  if (withStature) look.stature = raw.stature as number;
   return look;
 }
 
@@ -139,6 +143,8 @@ export function lookOf(app: ZombieAppearance): TownLook {
     eyeColor: col(app.eyeColor, '#f2e86d'), accessory: oneOf(ACCESSORIES, app.accessory) ? app.accessory : 'none', stitches: app.stitches === true,
   };
   if (oneOf(CAST_BODY_IDS as readonly string[], app.body)) look.body = app.body;
+  const stature = cleanStature(app.stature);
+  if (stature !== undefined) look.stature = stature;
   return look;
 }
 

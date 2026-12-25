@@ -14,6 +14,7 @@ import { DIM } from '../../shared/dimensions';
 import { isCastBodyId, normalizeBody } from '../../shared/cast';
 import { isWalkStyleId, type WalkStyleId } from '../../shared/zombieStyle';
 import type { BodyId } from '../../shared/cast';
+import { cleanStature } from '../../shared/stature';
 import { clamp01, finiteOr, isHexColor, skinToneIndex } from './colors';
 import { BUILD_GAIN, STITCH_HIDE_MORPHS, accessoryNode, bottomNodes, eyesNode, hairNode, topNodes } from './names';
 
@@ -44,6 +45,8 @@ export function sanitizeAppearance(input: unknown): ZombieAppearance {
   };
   // cast body: only known ids survive ('classic' / unknown / missing -> absent = procedural body)
   if (isCastBodyId(a.body)) out.body = a.body;
+  const stature = cleanStature(a.stature);
+  if (stature !== undefined) out.stature = stature;
   return out;
 }
 
@@ -175,18 +178,7 @@ export function visibilityPlan(appIn: unknown, limbsIn: unknown): VisibilityPlan
   return { visible: vis, stitchMorphs };
 }
 
-/** Overall rig scale for appearance.height (0..1 -> 0.88..1.08). */
-export function heightScale(height: unknown): number {
-  return 0.88 + 0.2 * clamp01(finiteOr(height, 0.5));
-}
-
-/**
- * Scale of a cast body for appearance.height (0..1 -> 0.94..1.06): +-6 % around the body's own sculpted height
- * (cast bodies are normalised to CastBodyDef.height in the GLB, so 0.5 = exactly as designed).
- */
-export function castHeightScale(height: unknown): number {
-  return 0.94 + 0.12 * clamp01(finiteOr(height, 0.5));
-}
+export { bodyScale, castHeightScale, heightScale } from '../../shared/stature';
 
 /** Width factor for appearance.build (0..1 -> 0.9..1.15). */
 export function buildWidth(build: unknown): number {

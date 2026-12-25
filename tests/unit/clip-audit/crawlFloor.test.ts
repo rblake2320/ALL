@@ -46,12 +46,8 @@ const ASSET_RESIDUAL: Partial<Record<BodyId, { labels: RegExp; reason: string }>
   bride: { labels: /^(pelvis|thigh_[LR])$/, reason: 'long dress skinned rigid to pelvis / thighs' },
   granny: { labels: /^(pelvis|thigh_[LR])$/, reason: 'long skirt skinned rigid to pelvis / thighs' },
   fortune: { labels: /^(pelvis|thigh_[LR])$/, reason: 'long robe skinned rigid to pelvis / thighs' },
-  ringmaster: { labels: /^(hand_L|spine|pelvis)$/, reason: 'held prop welded into the hand surface (no separable island); tailcoat tails skinned rigid to spine / pelvis hang ~0.3 m below the pelvis bone' },
-  gamer: { labels: /^hand_L$/, reason: 'held prop welded into the hand surface (no separable island)' },
-  tourist: { labels: /^hand_R$/, reason: 'held prop welded into the hand surface (no separable island)' },
   // seen since the hands of every body come down to the floor
   pizza: { labels: /^hand_L$/, reason: 'pizza boxes welded into the hand surface' },
-  streamer: { labels: /^(prop|hand)_L$/, reason: 'tablet hangs below the hand that holds it' },
   clown: { labels: /^forearm_[LR]$/, reason: 'wide cuffs, skinned between forearm and hand, stretch below both' },
 };
 

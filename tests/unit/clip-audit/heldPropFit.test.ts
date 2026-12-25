@@ -24,7 +24,8 @@ const ident = (k: string): string => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.st
 
 describe.skipIf(!published)('held prop fit table (generated from the rigs, W-151)', () => {
   it('every held-prop body has a row, and the rules read their stow from it', () => {
-    expect(BODIES.length).toBeGreaterThanOrEqual(3);
+    // the rebuilt bodies have empty hands; what is left is the sculpted lid and the king's own sceptre
+    expect(BODIES).toEqual(['boss', 'shield']);
     for (const b of BODIES) {
       expect(Object.keys(HELD_PROP_FIT), b).toContain(b);
       expect(Object.fromEntries(stowFor(b)), b).toEqual(HELD_PROP_FIT[b]);

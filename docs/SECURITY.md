@@ -172,6 +172,12 @@ exception):
    payload. A build that predates lineage would drop the field and autosave the world to its seed slot again; every
    such build refuses a save above its own schema as a newer game's ("update the game") and never overwrites it, so
    it cannot open these saves at all. Worlds without a lineage stay at the plain schema, so a rollback keeps them.
+   The profile economy keys its world registry by the lineage too (`registryWorldId`, W-170 / D-092): an imported copy of
+   a world this profile created gets its own `imported` record, so it is still never reconciled (H-1) and never
+   downgrades the original. The original's record can only take eligibility away from the copy: a copy of a world
+   the profile saw cheating stays ineligible, whatever `cheated` says in the file. A cheat seen in a copy is also
+   kept under `<worldKey>._copies`, so exporting that copy and importing it again (a new lineage) does not clear it;
+   the original world is not tainted.
 10. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 

@@ -64,6 +64,17 @@ and each kind plays differently, so there is always another one to try.
 | Versus arena | by queue | Player against player, only for those who queue for it |
 | Home attack / defence | crew | The scheduled event of section 5 |
 
+**A group that grows as you play** (owner, 2026-12-24, decision D-100; not built). You start a quest alone. Levels open
+more places in your group, up to the sizes above, and each place is yours to fill:
+
+- **Who.** Another zombie of your household, a computer-controlled companion, or a real player you invite.
+- **Swap.** Whenever no enemy is within reach you can take over another zombie of your group; the computer plays on for
+  the one you left. At a checkpoint or at home you can also change who is in the group.
+- **Come and go.** A real player joins or leaves at a checkpoint and the quest goes on. If their line drops, the computer
+  plays their zombie until they are back.
+- **No shortcut to power.** A bigger group meets more and stronger enemies, and the reward is per player.
+- **Alone stays complete.** With your own zombies and companions all of this works offline.
+
 What keeps a mission game alive, and what each mode should have:
 
 - **Roles.** A group works best with a mix, for example one who soaks damage, one who heals, one who controls the

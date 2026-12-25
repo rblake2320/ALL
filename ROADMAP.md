@@ -55,6 +55,8 @@ guide**; older detail is in [combat-power.md](docs/contract-requests/combat-powe
 
 - **Missions you queue for, not an open free-for-all.** Solo, duo, crew runs of four, raids of eight and a versus
   arena. Each mode has its own feel, roles in a group, rewards at the end and daily or weekly resets.
+- **A group that grows as you play:** levels open more places in your group; fill them with your own zombies, computer-controlled
+  companions or real players, and swap which one you play along the way (D-100; W-188 alone first, W-189 with others).
 - **Three ways to see and play, switched at any time:** the overview (classic life-sim camera), over the shoulder
   (roam the world as one zombie) and first person. The three views exist today.
 - **Health, healing and respawn:** a health bar that only matters in missions; ways to heal and to raise maximum

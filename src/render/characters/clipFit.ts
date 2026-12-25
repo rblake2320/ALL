@@ -10,6 +10,7 @@
  * first played; it adds nothing per frame, and a clip that already fits comes back as it was.
  */
 import * as THREE from 'three';
+import { FINGER_BONE } from './fingers';
 import { BONE_NAMES } from './names';
 
 const { Quaternion, Vector3 } = THREE;
@@ -190,6 +191,57 @@ function flesh(points: V[]): V[] {
   });
 }
 
+/** Where a place on a finger is in the space of the hand, with the fingers as they stand now. */
+function inHand(root: THREE.Object3D, mesh: THREE.SkinnedMesh, i: number, hand: string): V {
+  const at = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
+  return root.getObjectByName(hand)?.worldToLocal(at) ?? at;
+}
+
+function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<FitBody, 'arms' | 'long' | 'box'> {
+  const arms: FitBody['arms'] = {};
+  for (const [name, list] of points) {
+    if (!/^(hand|forearm)_/.test(name) || !hull[name as PartName]) continue;
+    const cells = new Map(list.map((q) => [`${Math.round(q.x / SPREAD)} ${Math.round(q.y / SPREAD)} ${Math.round(q.z / SPREAD)}`, q]));
+    arms[name as PartName] = [...cells.values()];
+  }
+  const long: FitBody['long'] = {};
+  const box: FitBody['box'] = {};
+  for (const name of points.keys()) {
+    const pts = hull[name as PartName];
+    if (!pts) continue;
+    long[name as PartName] = Math.max(...pts.map((v) => v.length()));
+    const b = new THREE.Box3().setFromPoints(pts);
+    box[name as PartName] = { middle: b.getCenter(new Vector3()), half: b.getSize(new Vector3()).multiplyScalar(0.5) };
+  }
+  return { arms, long, box };
+}
+
+/** The same body with its fingers as they stand now: only the hands are measured again. */
+export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
+  root.updateMatrixWorld(true);
+  const points = new Map<string, V[]>();
+  root.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !mesh.skeleton?.bones.some((b) => b && FINGER_BONE.test(b.name))) return;
+    const { skinIndex: si, skinWeight: sw } = mesh.geometry.attributes;
+    const part = mesh.skeleton.bones.map((b) => FINGER_BONE.exec(b?.name ?? '')?.[2] ?? /^hand_([LR])$/.exec(b?.name ?? '')?.[1]);
+    for (let i = 0; i < si.count; i++) {
+      let k = 0;
+      for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
+      const side = part[si.getComponent(i, k)];
+      if (!side) continue;
+      const name = `hand_${side}`;
+      const list = points.get(name) ?? [];
+      if (!list.length) points.set(name, list);
+      list.push(inHand(root, mesh, i, name));
+    }
+  });
+  const hull = { ...fit.hull };
+  for (const [name, list] of points) if (list.length >= 4) hull[name as PartName] = hullOf(list);
+  const { arms, long, box } = shapes(points, hull);
+  return { ...fit, hull, arms: { ...fit.arms, ...arms }, long: { ...fit.long, ...long }, box: { ...fit.box, ...box } };
+}
+
 /** Parts whose skin stretches enough to matter for what a body sits or lies on. */
 const BENDS = /^(pelvis|spine|chest|neck|head|thigh_[LR])$/;
 const TRUNK = ['pelvis', 'spine', 'chest', 'neck', 'head'] as const;
@@ -240,11 +292,12 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
       let k = 0;
       for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
       const b = si.getComponent(i, k);
-      const name = names[b];
+      const finger = FINGER_BONE.exec(names[b]);
+      const name = finger ? `hand_${finger[2]}` : names[b];
       if (!toBone[b] || !(PARTS as readonly string[]).includes(name)) continue;
       let list = points.get(name);
       if (!list) points.set(name, (list = []));
-      const place = v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(toBone[b]).clone();
+      const place = finger ? inHand(root, mesh, i, name) : v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(toBone[b]).clone();
       list.push(place);
       if (BENDS.test(name)) from.set(place, () => softly(p as THREE.BufferAttribute, si as THREE.BufferAttribute, sw as THREE.BufferAttribute, i, names, toBone, skeleton.index));
       if (!no || !HAS_ROOM.includes(name)) continue;
@@ -268,19 +321,7 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
     const near = along && flesh(points.get(`thigh_${side}`) ?? []).filter((q) => q.dot(along) < 0.35 * along.lengthSq());
     if (near && near.length >= 4) soft[`thigh_${side}`] = softened(hullOf(near));
   }
-  const arms: FitBody['arms'] = {};
-  for (const [name, list] of points) {
-    if (!/^(hand|forearm)_/.test(name) || !hull[name as PartName]) continue;
-    const cells = new Map(list.map((q) => [`${Math.round(q.x / SPREAD)} ${Math.round(q.y / SPREAD)} ${Math.round(q.z / SPREAD)}`, q]));
-    arms[name as PartName] = [...cells.values()];
-  }
-  const long: FitBody['long'] = {};
-  const box: FitBody['box'] = {};
-  for (const [name, pts] of Object.entries(hull)) {
-    long[name as PartName] = Math.max(...pts.map((v) => v.length()));
-    const b = new THREE.Box3().setFromPoints(pts);
-    box[name as PartName] = { middle: b.getCenter(new Vector3()), half: b.getSize(new Vector3()).multiplyScalar(0.5) };
-  }
+  const { arms, long, box } = shapes(points, hull);
   const solid: FitBody['solid'] = {};
   const under: FitBody['under'] = {};
   for (const [name, cells] of skins) {

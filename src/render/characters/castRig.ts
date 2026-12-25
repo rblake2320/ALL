@@ -25,6 +25,8 @@ import type { CastLibrary, CastTemplate } from './cast';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex } from './colors';
 import { FaceController } from './face';
+import { HAND_POSES, HandRig, type HandSide } from './fingers';
+import { handCarrying, handWork } from './handPoses';
 import { HeldPropStow, WELDED_PROP_HANDS } from './heldProps';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
@@ -50,6 +52,8 @@ const HIGHLIGHT = {
 export const STUMP_FLOOR_MARGIN = 0.004;
 /** Collapsed bone scale (not exactly 0: keeps skinning normals finite). */
 export const COLLAPSED_SCALE = 1e-3;
+/** How still an arm is held that carries something: the rest is the clip's own movement. */
+const CARRIED_STILL = 0.9;
 /** Per-expression eye tint: colour mixed over the eye colour + how much (subtle; never hides the eye colour). */
 const EYE_TINT: Record<Expression, { color: string; mix: number; glow: number }> = {
   neutral: { color: '#000000', mix: 0, glow: 0 },
@@ -155,6 +159,13 @@ export class CastRig implements RigImpl {
   /** Sculpted held props stowed off the hand in hands-down clips (W-120). */
   private readonly props: HeldPropStow;
   private readonly propClips: { clip: AnyAnimState; weight: number }[] = [];
+  /** Fingers, on the hands that have them (fingers.ts). */
+  private readonly hands: HandRig[];
+  /** How much of the belonging is in the hand now, how much that hand is needed for something else, and the arm under it before it was lifted. */
+  private ownW = 0;
+  private ownBusy = 0;
+  private ownLifted = false;
+  private readonly ownSaved = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly head: THREE.Object3D | null;
   /** Bone the talk layer moves (jaw, else head) and its amplitude (rad). */
   private readonly jaw: THREE.Object3D | null;
@@ -242,6 +253,7 @@ export class CastRig implements RigImpl {
     this.propL = welded === 'L' || tpl.heldProps.some((p) => p.hand === 'hand_L');
     this.propR = welded === 'R' || tpl.heldProps.some((p) => p.hand === 'hand_R');
     this.props = new HeldPropStow(tpl.heldProps, (n) => this.bones.get(n) ?? this.inner.getObjectByName(n));
+    this.hands = tpl.hands.map((h) => new HandRig(h, (n) => this.inner.getObjectByName(n)));
     this.eyeWeights[0] = 1;
     this.inner.updateMatrixWorld(true);
     if (this.head) {
@@ -673,6 +685,11 @@ export class CastRig implements RigImpl {
   private restoreLayers(): void {
     for (const [bone, q] of this.stumpSaved) bone.quaternion.copy(q);
     this.stumpSaved.clear();
+    if (this.ownLifted && this.tpl.belonging) {
+      const bones = this.chains[this.tpl.belonging.side];
+      for (let i = 0; i < bones.length; i++) bones[i]?.quaternion.copy(this.ownSaved[i]);
+      this.ownLifted = false;
+    }
     if (this.heldSide) {
       const bones = this.chains[this.heldSide];
       for (let i = 0; i < bones.length; i++) bones[i]?.quaternion.copy(this.saved[i]);
@@ -741,6 +758,9 @@ export class CastRig implements RigImpl {
       }
       this.heldSide = this.hand;
     }
+    this.propClips.length = 0;
+    for (const f of this.fades) this.propClips.push({ clip: f.clip, weight: f.action.getEffectiveWeight() });
+    this.liftBelonging(dt);
     const rest = this.face.resting;
     this.posture.setResting(rest ? rest.carriage : null, rest ? rest.weight : 0);
     this.posture.apply(dt, postureW);
@@ -760,11 +780,10 @@ export class CastRig implements RigImpl {
     }
     this.clampStumps();
     this.syncPegs();
+    this.moveFingers(dt);
     if (this.props.size) {
-      this.propClips.length = 0;
-      for (const f of this.fades) this.propClips.push({ clip: f.clip, weight: f.action.getEffectiveWeight() });
       // a prop on a lost arm vanishes with its collapsed hand, as before
-      this.props.update(this.propClips, (hand) => this.limbs[hand === 'hand_L' ? 'armL' : 'armR'] === 'ok', this.object);
+      this.props.update(this.propClips, (hand) => this.limbs[hand === 'hand_L' ? 'armL' : 'armR'] === 'ok', this.object, (hand) => (this.tpl.belonging && hand === this.tpl.belonging.binding.hand ? this.ownBusy : 0));
     }
     // eye tint follows the expression (~0.5 s)
     if (this.eyeMats.length) {
@@ -783,6 +802,40 @@ export class CastRig implements RigImpl {
     const u = this.uniforms.uRimStrength;
     u.value += (this.rimTarget - u.value) * (1 - Math.exp(-dt * 12));
     if (Math.abs(u.value - this.rimTarget) < 1e-3) u.value = this.rimTarget;
+  }
+
+  /** The arm that carries the body's belonging stands bent, with a little of the clip's own movement left in it. */
+  private liftBelonging(dt: number): void {
+    const own = this.tpl.belonging;
+    if (!own) return;
+    const usable = this.limbs[`arm${own.side}`] === 'ok';
+    // the only hand left carries what the zombie was sent with
+    const busy = this.carryItem !== null && this.hand === own.side ? 1 : 0;
+    this.ownBusy += (busy - this.ownBusy) * (this.frame <= 1 ? 1 : 1 - Math.exp(-dt * 8));
+    this.ownW = usable ? this.props.inHand(own.binding.hand, this.propClips, this.ownBusy) : 0;
+    if (this.ownW < 1e-3) return;
+    const bones = this.chains[own.side];
+    for (let i = 0; i < bones.length; i++) {
+      const b = bones[i];
+      if (!b) continue;
+      this.ownSaved[i].copy(b.quaternion);
+      b.quaternion.slerp(own.arm[i], this.ownW * CARRIED_STILL);
+    }
+    this.ownLifted = true;
+  }
+
+  /** Every hand does what the clip has it do, or holds what is in it. */
+  private moveFingers(dt: number): void {
+    const { clip, mirror } = this.plan;
+    for (const h of this.hands) {
+      const side: HandSide = h.hand.side;
+      if (this.limbs[`arm${side}`] !== 'ok') continue;
+      const carrying = this.carryObj !== null && this.carryItem !== null && this.placement?.kind === 'palm' && this.hand === side;
+      const work = carrying && this.carryItem ? handCarrying(this.carryItem) : handWork(clip, side, mirror);
+      const own = this.tpl.belonging?.side === side ? this.ownW : 0;
+      const bar = work === 'bar' ? this.tpl.bar.get(side) ?? null : null;
+      h.update(dt, HAND_POSES[work === 'bar' ? 'fist' : work], own > 1e-3 ? this.tpl.belonging!.grip : bar, own > 1e-3 ? own : bar ? 1 : 0, work === 'keys');
+    }
   }
 
   /** Show the carried item only once the active clip lets the hand hold it (plan.ts CARRY_REVEAL_AT). */

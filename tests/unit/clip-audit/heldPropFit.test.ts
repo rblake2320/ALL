@@ -10,6 +10,7 @@
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BELONGINGS } from '../../../src/render/characters/belongings';
 import { HELD_PROP_RULES, stowFor } from '../../../src/render/characters/heldProps';
 import { HELD_PROP_FIT } from '../../../src/render/characters/heldPropFit';
 import type { BodyId } from '../../../src/shared/cast';
@@ -18,7 +19,7 @@ import type { AnimState } from '../../../src/shared/appearance';
 import { fullGate, published } from './gate';
 
 const ROOT = resolve(__dirname, '../../..');
-const BODIES = Object.keys(HELD_PROP_RULES).sort() as BodyId[];
+const BODIES = [...Object.keys(HELD_PROP_RULES), ...Object.keys(BELONGINGS)].sort() as BodyId[];
 const ident = (k: string): string => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));
 
 describe.skipIf(!published)('held prop fit table (generated from the rigs, W-151)', () => {

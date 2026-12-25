@@ -282,7 +282,7 @@ describe('a wide body', () => {
     };
     for (const name of ['boss', 'fisherman']) {
       const b = await body(name);
-      const now = roomToCarry(raw, measureFitBody(b.scene)!, b.fitted('idle'));
+      const now = roomToCarry(raw, measureFitBody(b.scene)!, [b.fitted('idle'), b.fitted('walk')]);
       const [before, after] = [deep(b, raw), deep(b, now)];
       expect(after, `${name}: ${before.toFixed(0)} -> ${after.toFixed(0)}`).toBeLessThan(Math.max(8, 0.75 * before));
       // the palm is as level as it was
@@ -290,7 +290,7 @@ describe('a wide body', () => {
       expect(Math.abs(level(now) - level(raw)), name).toBeLessThan(0.05);
     }
     const slim = await body('granny');
-    for (const [n, q] of roomToCarry(raw, measureFitBody(slim.scene)!, slim.fitted('idle'))) expect(q.angleTo(raw.get(n)!), n).toBeLessThan(1e-6);
+    for (const [n, q] of roomToCarry(raw, measureFitBody(slim.scene)!, [slim.fitted('idle'), slim.fitted('walk')])) expect(q.angleTo(raw.get(n)!), n).toBeLessThan(1e-6);
   });
 });
 

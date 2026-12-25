@@ -5,6 +5,7 @@
  * Every stage is total: any failure becomes a typed result ('corrupt' | 'future_version' |
  * 'invalid'), never an exception, so a damaged file can only ever cause a fallback to the backup.
  */
+import { worldSchemaOf } from './lineage';
 import type { WorldState } from '../sim/types';
 import { utf8DecodeStrict } from './bytes';
 import { type VerifiedEnvelope, verifyEnvelope } from './envelope';
@@ -107,7 +108,11 @@ export interface PrepareOptions {
 /** Stage 2: migrate + validate + repair. Mutates (owns) env.payload. */
 export async function prepareWorld(env: VerifiedEnvelope, opts: PrepareOptions): Promise<PreparedWorld | PipelineFailure> {
   try {
-    const migrated = migratePayload(env.payload, env.schemaVersion, opts.migrations, opts.targetSchemaVersion);
+    // A lineage world is stored at world schema + LINEAGE_SCHEMA_OFFSET (lineage.ts, D-091). The world itself keeps the
+    // plain schema: migrate a shallow copy (env.payload stays as stored, so its checksum and an export keep matching).
+    const stored = worldSchemaOf(env.schemaVersion);
+    const raw = stored.lineage ? { ...env.payload, schemaVersion: stored.schema } : env.payload;
+    const migrated = migratePayload(raw, stored.schema, opts.migrations, opts.targetSchemaVersion);
     if (!migrated.ok) return failure(migrated.code, migrated.error);
     // A schema upgrade is the normal result of a game update, not a problem: it is reported in `migrated` (callers
     // tell the player the save was updated), never in `warnings` (which the game shows as "Save recovered").

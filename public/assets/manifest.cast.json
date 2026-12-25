@@ -51,7 +51,7 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 16592616,
+  "totalBytes": 16592620,
   "highBytes": 13285964,
   "bodies": [
     {
@@ -6534,7 +6534,7 @@
       "id": "ringmaster",
       "file": "models/characters/cast/ringmaster.glb",
       "bytes": 529444,
-      "sha256": "8488d040324bd294d04ecd4980060bff43ae2c71de53cbb1ddcbf564a562786d",
+      "sha256": "999fb57de04ce5a1ba3844cec98729b359438adf20b2f452eacbf5073ecb3f84",
       "sourceSha256": "1cf8b4cccb008dfac881f6cbe5b2cca6888545eb7224458e501a6e2314aa48c5",
       "triangles": 8800,
       "height": 1.98,
@@ -6547,7 +6547,7 @@
       "pelvisScale": 1.23439,
       "seatPelvisOffset": [
         0.0,
-        0.0,
+        0.03,
         0.0
       ],
       "lyingOffset": [
@@ -6555,15 +6555,15 @@
         -0.0286,
         -0.1089
       ],
-      "sitThighLift": 24.5,
+      "sitThighLift": 21.0,
       "sitThighLiftByClip": {
-        "sit": 24.5,
-        "sitEat": 19.0,
-        "sitTalk": 19.0,
-        "sitTV": 17.0,
-        "sitComputer": 19.0,
-        "sitRead": 19.0,
-        "sitChess": 19.0
+        "sit": 21.0,
+        "sitEat": 16.5,
+        "sitTalk": 16.5,
+        "sitTV": 14.5,
+        "sitComputer": 16.5,
+        "sitRead": 16.5,
+        "sitChess": 16.5
       },
       "eyeMaterial": null,
       "bones": [
@@ -6740,7 +6740,7 @@
             0.980573,
             0.0,
             -0.000161,
-            0.11249,
+            0.112489,
             0.290377,
             1.0
           ],
@@ -6890,7 +6890,7 @@
       "high": {
         "file": "models/characters/cast/ringmaster_high.glb",
         "bytes": 1877000,
-        "sha256": "876eff42a5061430cd0ad9eab391b52aba31b1c50f65c0cc1724d23bf542b656",
+        "sha256": "ae30d90f274531df91a10e684ad86a74c37a7b09d12c241e69d9c2e9a22a4144",
         "sourceSha256": "05ab50acef34aa58523403c3036a163852683d169435de16743da5b7815ffe80",
         "triangles": 29893,
         "headTop": 1.98,
@@ -6902,7 +6902,7 @@
         "pelvisScale": 1.23439,
         "seatPelvisOffset": [
           0.0,
-          0.0,
+          0.03,
           0.0
         ],
         "lyingOffset": [
@@ -6910,15 +6910,15 @@
           -0.0286,
           -0.1089
         ],
-        "sitThighLift": 24.5,
+        "sitThighLift": 21.0,
         "sitThighLiftByClip": {
-          "sit": 24.5,
-          "sitEat": 19.0,
-          "sitTalk": 19.0,
-          "sitTV": 17.0,
-          "sitComputer": 19.0,
-          "sitRead": 19.0,
-          "sitChess": 19.0
+          "sit": 21.0,
+          "sitEat": 16.5,
+          "sitTalk": 16.5,
+          "sitTV": 14.5,
+          "sitComputer": 16.5,
+          "sitRead": 16.5,
+          "sitChess": 16.5
         },
         "eyeMaterial": null,
         "bones": [
@@ -7095,7 +7095,7 @@
               0.980573,
               0.0,
               -0.000161,
-              0.11249,
+              0.112489,
               0.290377,
               1.0
             ],
@@ -9162,8 +9162,8 @@
     {
       "id": "gamer",
       "file": "models/characters/cast/gamer.glb",
-      "bytes": 661712,
-      "sha256": "bb1e7cbe24e54ef6f336f51cee1f9566660c3eda843ca2998a7dd16bf44b48b9",
+      "bytes": 661716,
+      "sha256": "fe13188604e125e3e92d8258018f868cb55c5bae9058ff4fdc19cd38403f392a",
       "sourceSha256": "d330a75fa42056a2f6b83e6fb29c6c87264d06ba771be9b02a8017262fb6daeb",
       "triangles": 8799,
       "height": 1.72,
@@ -9176,7 +9176,7 @@
       "pelvisScale": 1.17073,
       "seatPelvisOffset": [
         0.0,
-        0.0,
+        0.012,
         0.0
       ],
       "lyingOffset": [
@@ -9184,15 +9184,15 @@
         -0.087,
         -0.2004
       ],
-      "sitThighLift": 26.0,
+      "sitThighLift": 24.5,
       "sitThighLiftByClip": {
-        "sit": 26.0,
-        "sitEat": 20.0,
-        "sitTalk": 20.0,
-        "sitTV": 17.5,
-        "sitComputer": 20.0,
-        "sitRead": 20.0,
-        "sitChess": 20.0
+        "sit": 24.5,
+        "sitEat": 19.0,
+        "sitTalk": 19.0,
+        "sitTV": 16.0,
+        "sitComputer": 19.0,
+        "sitRead": 19.0,
+        "sitChess": 19.0
       },
       "eyeMaterial": null,
       "bones": [
@@ -9539,7 +9539,7 @@
       "high": {
         "file": "models/characters/cast/gamer_high.glb",
         "bytes": 2088448,
-        "sha256": "ed7814766a95c5abda40cb3cc5ee196be73619da914454e9828a93ec23de0d22",
+        "sha256": "133b10f65080e726d77422f953477120eeda0e10b866cee3c9b625eb09aba1a2",
         "sourceSha256": "c5e8cdc5aecb81281212e403a01aa61832abe6df4e35e773444cc1194b9656ac",
         "triangles": 29899,
         "headTop": 1.72,
@@ -9551,7 +9551,7 @@
         "pelvisScale": 1.17073,
         "seatPelvisOffset": [
           0.0,
-          0.0,
+          0.012,
           0.0
         ],
         "lyingOffset": [
@@ -9559,15 +9559,15 @@
           -0.087,
           -0.2004
         ],
-        "sitThighLift": 26.0,
+        "sitThighLift": 24.5,
         "sitThighLiftByClip": {
-          "sit": 26.0,
-          "sitEat": 20.0,
-          "sitTalk": 20.0,
-          "sitTV": 17.5,
-          "sitComputer": 20.0,
-          "sitRead": 20.0,
-          "sitChess": 20.0
+          "sit": 24.5,
+          "sitEat": 19.0,
+          "sitTalk": 19.0,
+          "sitTV": 16.0,
+          "sitComputer": 19.0,
+          "sitRead": 19.0,
+          "sitChess": 19.0
         },
         "eyeMaterial": null,
         "bones": [
@@ -11395,7 +11395,7 @@
       "id": "tourist",
       "file": "models/characters/cast/tourist.glb",
       "bytes": 658360,
-      "sha256": "08feeea3ab8a58aa6a6df09f09ebdf60ca173c8fef12cd06207c85d0904bd5f0",
+      "sha256": "ac72c6a78cfc1a931ca5c31138f83bcbd285f3a00bec6c299f53f6571dd3e110",
       "sourceSha256": "d3d66da8cc677ec2bf2490899605cd4a8b6d5d9c77438073cf3a5fd585dfda7b",
       "triangles": 8800,
       "height": 1.74,
@@ -11413,7 +11413,7 @@
       ],
       "lyingOffset": [
         0.0,
-        0.0107,
+        -0.0043,
         -0.0854
       ],
       "sitThighLift": 18.5,
@@ -11776,7 +11776,7 @@
       "high": {
         "file": "models/characters/cast/tourist_high.glb",
         "bytes": 2100524,
-        "sha256": "792530824fc87738c46c3be6ecad211e14384f40620319e0fc9dccd384982ce4",
+        "sha256": "248151b5c1c98816d5812f69dc04c491f58dec422b076575bc6fc18e723bd50b",
         "sourceSha256": "37cbe870d9d6bda113645a1bb3e5d33aa9e26fdc9a7ad79954c252145e14fdcf",
         "triangles": 29900,
         "headTop": 1.74,
@@ -11793,7 +11793,7 @@
         ],
         "lyingOffset": [
           0.0,
-          0.0107,
+          -0.0043,
           -0.0854
         ],
         "sitThighLift": 18.5,

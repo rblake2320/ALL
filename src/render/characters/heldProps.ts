@@ -71,7 +71,7 @@ export function stowFor(body: string): Map<AnyAnimState, StowSpot> {
 
 /**
  * Per-look rules. Only bodies whose prop is a separate rigid island on a prop bone are listed: the other cast hand
- * props (boss, gamer, tourist) are welded into the arm surface until W-120 step 2b cuts them free.
+ * props (gamer, tourist) are welded into the arm surface. The king's sceptre is a belonging of its own (belongings.ts).
  */
 export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]>> = {
   shield: [{ bone: 'prop_L', hand: 'hand_L', minVerts: 200, anchor: 'chest', gap: 0.03, stow: stowFor('shield') }],
@@ -88,7 +88,6 @@ export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]
  * never raises a prop hand (style.ts styleScratchArm); the ringmaster's cane is also a separable island (above).
  */
 export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({
-  boss: 'L',
   gamer: 'L',
   ringmaster: 'L',
   tourist: 'R',
@@ -258,12 +257,13 @@ export function principalAxes(points: readonly THREE.Vector3[]): { centre: THREE
 
 /**
  * Rest-space transform that stows the prop at `spot`: long axis up, thin axis along the spot normal (the dome's
- * apex outward), centred on the anchor's height and `gap` off the torso surface it covers.
+ * apex outward), centred on the anchor's height and `gap` off the torso surface it covers. `tilt` leans its upper end
+ * toward +x (rad).
  */
-export function stowTransform(prop: readonly THREE.Vector3[], torso: readonly THREE.Vector3[], anchorRest: THREE.Vector3, spot: Exclude<StowSpot, 'away'>, gap: number): THREE.Matrix4 {
+export function stowTransform(prop: readonly THREE.Vector3[], torso: readonly THREE.Vector3[], anchorRest: THREE.Vector3, spot: Exclude<StowSpot, 'away'>, gap: number, tilt = 0, top = new THREE.Vector3(0, 1, 0)): THREE.Matrix4 {
   const { centre, axes } = principalAxes(prop);
   const [e1, , e3] = axes;
-  if (e1.y < 0) e1.negate(); // keep the end that is up at rest up
+  if (e1.dot(top) < 0) e1.negate(); // the end that belongs at the top: the one that is up at rest, unless said otherwise
   // dome apex: the thin-axis side away from the rim (the widest ring of vertices)
   let rimR = -1;
   let rimS = 0;
@@ -284,7 +284,7 @@ export function stowTransform(prop: readonly THREE.Vector3[], torso: readonly TH
   const e2 = new THREE.Vector3().crossVectors(e3, e1).normalize();
   e1.crossVectors(e2, e3).normalize();
   const n = new THREE.Vector3(0, 0, spot === 'back' ? -1 : 1);
-  const up = new THREE.Vector3(0, 1, 0);
+  const up = new THREE.Vector3(Math.sin(tilt), Math.cos(tilt), 0); // aslant, as a sword is worn
   const side = new THREE.Vector3().crossVectors(n, up);
   const src = new THREE.Matrix4().makeBasis(e1, e2, e3);
   const dst = new THREE.Matrix4().makeBasis(up, side, n);
@@ -305,6 +305,41 @@ export function stowTransform(prop: readonly THREE.Vector3[], torso: readonly TH
   const z = spot === 'back' ? surface - gap - box.max.z : surface + gap - box.min.z;
   const target = new THREE.Vector3(anchorRest.x, anchorRest.y, z);
   return new THREE.Matrix4().makeTranslation(target.x, target.y, target.z).multiply(rot).multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
+}
+
+/** Skin of the torso at rest (scene space), without the vertices marked in `not`. */
+function torsoOf(mesh: THREE.SkinnedMesh, not?: Uint8Array): THREE.Vector3[] {
+  const si = mesh.geometry.attributes.skinIndex as THREE.BufferAttribute;
+  const sw = mesh.geometry.attributes.skinWeight as THREE.BufferAttribute;
+  const out: THREE.Vector3[] = [];
+  for (let i = 0; i < si.count; i++) {
+    if (not?.[i]) continue;
+    const b = mesh.skeleton.bones[dominant(si, sw, i).index];
+    if (b && TORSO_BONES.has(b.name)) out.push(mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld));
+  }
+  return out;
+}
+
+/** The poses of a thing on the body, and its outermost points: everything measured at rest, in scene space. */
+function places(rule: Pick<HeldPropRule, 'hand' | 'anchor' | 'gap' | 'stow'> & { tilt?: number; top?: THREE.Vector3 }, anchor: THREE.Object3D, anchorRest: THREE.Vector3, bone: THREE.Object3D, prop: readonly THREE.Vector3[],
+  torso: readonly THREE.Vector3[]): Pick<HeldPropBinding, 'hand' | 'anchor' | 'stow' | 'inAnchor' | 'support'> {
+  const anchorInv = anchor.matrixWorld.clone().invert();
+  const inAnchor = new Map<StowSpot, THREE.Matrix4>();
+  for (const spot of BODY_SPOTS) {
+    const s = stowTransform(prop, torso, anchorRest, spot, rule.gap, spot === 'back' ? rule.tilt : 0, rule.top);
+    inAnchor.set(spot, anchorInv.clone().multiply(s).multiply(bone.matrixWorld));
+  }
+  const boneInv = bone.matrixWorld.clone().invert();
+  return { hand: rule.hand, anchor: rule.anchor, stow: rule.stow, inAnchor, support: supportIndices(prop).map((i) => prop[i].clone().applyMatrix4(boneInv)) };
+}
+
+/** The same for a thing that is an object of its own and hangs on `holder` in the hand (belongings.ts). */
+export function placeAway(scene: THREE.Object3D, mesh: THREE.SkinnedMesh, rule: Pick<HeldPropRule, 'hand' | 'anchor' | 'gap' | 'stow'> & { bone: string; parent: string; tilt: number; top: THREE.Vector3 }, holder: THREE.Object3D,
+  thing: readonly THREE.Vector3[]): HeldPropBinding | null {
+  const anchor = scene.getObjectByName(rule.anchor);
+  if (!anchor || !thing.length) return null;
+  const at = places(rule, anchor, anchor.getWorldPosition(new THREE.Vector3()), holder, thing, torsoOf(mesh));
+  return { ...at, bone: rule.bone, parent: rule.parent, vertexCount: thing.length };
 }
 
 /**
@@ -331,12 +366,7 @@ export function prepareHeldProps(scene: THREE.Object3D, mesh: THREE.SkinnedMesh,
     const sw = mesh.geometry.attributes.skinWeight as THREE.BufferAttribute;
     const inIsland = new Uint8Array(si.count);
     for (const i of island) inIsland[i] = 1;
-    const torso: THREE.Vector3[] = [];
-    for (let i = 0; i < si.count; i++) {
-      if (inIsland[i]) continue;
-      const b = sk.bones[dominant(si, sw, i).index];
-      if (b && TORSO_BONES.has(b.name)) torso.push(mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).clone());
-    }
+    const torso = torsoOf(mesh, inIsland);
     const anchorRest = anchor.getWorldPosition(new THREE.Vector3());
     // the prop bone: identity under the hand + the hand's inverse bind -> skins the prop exactly like the hand
     const bone = new THREE.Bone();
@@ -353,15 +383,7 @@ export function prepareHeldProps(scene: THREE.Object3D, mesh: THREE.SkinnedMesh,
     }
     si.needsUpdate = true;
     sw.needsUpdate = true;
-    const anchorInv = anchor.matrixWorld.clone().invert();
-    const inAnchor = new Map<StowSpot, THREE.Matrix4>();
-    for (const spot of BODY_SPOTS) {
-      const s = stowTransform(prop, torso, anchorRest, spot, rule.gap);
-      inAnchor.set(spot, anchorInv.clone().multiply(s).multiply(bone.matrixWorld));
-    }
-    const boneInv = bone.matrixWorld.clone().invert();
-    const support = supportIndices(prop).map((i) => prop[i].clone().applyMatrix4(boneInv));
-    out.push({ bone: name, parent: rule.bone, hand: rule.hand, anchor: rule.anchor, stow: rule.stow, inAnchor, support, vertexCount: island.length });
+    out.push({ ...places(rule, anchor, anchorRest, bone, prop, torso), bone: name, parent: rule.bone, vertexCount: island.length });
   }
   return out;
 }
@@ -408,7 +430,7 @@ export class HeldPropStow {
    * is false when that hand's arm is gone (the prop then vanishes with the collapsed hand, as before, and is left
    * at the hand). `root` is the rig root whose y = 0 plane is the floor; its world matrices are refreshed here.
    */
-  update(clips: readonly { clip: AnyAnimState; weight: number }[], usable: (hand: 'hand_L' | 'hand_R') => boolean, root: THREE.Object3D): void {
+  update(clips: readonly { clip: AnyAnimState; weight: number }[], usable: (hand: 'hand_L' | 'hand_R') => boolean, root: THREE.Object3D, busy: (hand: 'hand_L' | 'hand_R') => number = () => 0): void {
     if (!this.items.length) return;
     root.updateWorldMatrix(true, true);
     this.rootInv.copy(root.matrixWorld).invert();
@@ -422,21 +444,7 @@ export class HeldPropStow {
       it.bone.quaternion.identity();
       it.bone.scale.set(1, 1, 1);
       if (!usable(it.b.hand)) continue;
-      this.w.clear();
-      let total = 0;
-      let away = 0;
-      for (const c of clips) {
-        const spot = it.b.stow.get(c.clip);
-        if (!spot || !(c.weight > 0)) continue;
-        // 'away' has no pose on the body: the prop stays at the hand and shrinks by that clip's weight
-        if (spot === 'away') away += c.weight;
-        else {
-          this.w.set(spot, (this.w.get(spot) ?? 0) + c.weight);
-          total += c.weight;
-        }
-      }
-      total = Math.min(1, total);
-      away = Math.min(1, away);
+      const { total, away } = this.weigh(it.b, clips, busy(it.b.hand));
       last.stow = Math.min(1, total + away);
       last.away = away;
       const k = away >= 1 - 1e-4 ? 0 : 1 - away;
@@ -479,6 +487,35 @@ export class HeldPropStow {
       }
       it.bone.updateMatrixWorld(true);
     }
+  }
+
+  /** Where a thing is during these clips: `w` on which spot of the body, `total` of it on the body, `away` out of sight. */
+  private weigh(b: HeldPropBinding, clips: readonly { clip: AnyAnimState; weight: number }[], busy: number): { total: number; away: number } {
+    this.w.clear();
+    let total = 0;
+    let away = 0;
+    for (const c of clips) {
+      const spot = b.stow.get(c.clip);
+      if (!(c.weight > 0)) continue;
+      // 'away' has no pose on the body: the prop stays at the hand and shrinks by that clip's weight
+      if (spot === 'away') away += c.weight;
+      else {
+        // a hand that is needed for something else puts the thing on the back
+        const w = spot ? c.weight : c.weight * busy;
+        if (!(w > 0)) continue;
+        this.w.set(spot ?? 'back', (this.w.get(spot ?? 'back') ?? 0) + w);
+        total += w;
+      }
+    }
+    return { total: Math.min(1, total), away: Math.min(1, away) };
+  }
+
+  /** How much of what belongs in this hand is in it during these clips (0: nothing, or put away). */
+  inHand(hand: 'hand_L' | 'hand_R', clips: readonly { clip: AnyAnimState; weight: number }[], busy = 0): number {
+    const it = this.items.find((x) => x.b.hand === hand);
+    if (!it) return 0;
+    const { total, away } = this.weigh(it.b, clips, busy);
+    return Math.max(0, 1 - total - away);
   }
 
   /** Back to the hand-held rest (identity). */

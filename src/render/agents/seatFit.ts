@@ -20,7 +20,7 @@ export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly 
   "clown": { sit: [-0.091, -0.014], sitEat: [-0.108, -0.026], sitTalk: [-0.109, -0.026], sitTV: [-0.095, 0.048], sitComputer: [-0.108, -0.026], sitRead: [-0.109, -0.026], sitChess: [-0.107, -0.023] },
   "shield": { sit: [-0.101, -0.009], sitEat: [-0.098, -0.028], sitTalk: [-0.097, -0.027], sitTV: [-0.092, 0.055], sitComputer: [-0.098, -0.028], sitRead: [-0.097, -0.027], sitChess: [-0.097, -0.028] },
   "sneezer": { sit: [-0.073, 0.054], sitEat: [-0.044, 0.039], sitTalk: [-0.052, 0.039], sitTV: [-0.074, 0.114], sitComputer: [-0.044, 0.039], sitRead: [-0.054, 0.039], sitChess: [-0.039, 0.039] },
-  "boss": { sit: [-0.306, 0.132], sitEat: [-0.314, 0.086], sitTalk: [-0.315, 0.086], sitTV: [-0.319, 0.181], sitComputer: [-0.314, 0.086], sitRead: [-0.315, 0.086], sitChess: [-0.312, 0.086] },
+  "boss": { sit: [-0.363, -0.116], sitEat: [-0.359, -0.137], sitTalk: [-0.358, -0.136], sitTV: [-0.358, -0.07], sitComputer: [-0.359, -0.137], sitRead: [-0.357, -0.136], sitChess: [-0.348, -0.139] },
   "strongman": { sit: [-0.3, -0.098], sitEat: [-0.295, -0.107], sitTalk: [-0.294, -0.113], sitTV: [-0.305, -0.03], sitComputer: [-0.295, -0.107], sitRead: [-0.294, -0.113], sitChess: [-0.296, -0.107] },
   "ringmaster": { sit: [-0.168, -0.015], sitEat: [-0.17, -0.048], sitTalk: [-0.169, -0.047], sitTV: [-0.158, 0.047], sitComputer: [-0.17, -0.048], sitRead: [-0.169, -0.046], sitChess: [-0.17, -0.051] },
   "fortune": { sit: [-0.21, -0.017], sitEat: [-0.217, -0.029], sitTalk: [-0.218, -0.029], sitTV: [-0.214, 0.041], sitComputer: [-0.217, -0.029], sitRead: [-0.218, -0.029], sitChess: [-0.212, -0.029] },

@@ -19,7 +19,7 @@ export type CarryVariant = 'palm' | 'centered' | 'open';
 export type CarryExtra = 'fork';
 
 /** Item-origin offset from the prop bone in the default palm carry. */
-const PALM_OFFSET: Record<CarryItem, [number, number, number]> = {
+export const PALM_OFFSET: Readonly<Record<CarryItem, readonly [number, number, number]>> = {
   plate: [0, 0.001, 0.04],
   dish: [0, 0.001, 0.04],
   ingredients: [0, 0, 0.05],

@@ -90,7 +90,7 @@ const ROWS: Row[] = [
   ['static', 'static:level-footprint', '^board_notice$', '', 54],
   ['static', 'static:level-footprint', '^rack_tools$', '', 25],
   ['static', 'static:level-footprint', '^den_stray_raccoon$', '', 25],
-  ['door', 'doorway', '^boss$', '', 625],
+  ['door', 'doorway', '^boss$', '', 128],
   ['door', 'doorway', '^strongman$', '', 665],
   ['door', 'doorway', '^ringmaster$', '', 254],
   ['door', 'doorway', '^fortune$', '', 116],

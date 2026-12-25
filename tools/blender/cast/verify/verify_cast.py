@@ -595,8 +595,8 @@ def render_poses(a) -> int:
 # =============================================================================================== main
 #: W-120 markers. Bodies whose skirt / cape carries `_HEMMASK`, and bodies whose held prop is a loose piece on a
 #: prop bone. Kept here, not imported from the build, so this stays an independent check.
-HEM_BODIES = {'boss', 'bride', 'business', 'fortune', 'granny'}
-PROP_PIECES = {'shield': {'prop_L'}, 'streamer': {'prop_L'}, 'business': {'prop_L', 'prop_R'}, 'boss': {'prop_L'}, 'ringmaster': {'prop_L'}}
+HEM_BODIES = {'bride', 'business', 'fortune', 'granny'}
+PROP_PIECES = {'shield': {'prop_L'}, 'streamer': {'prop_L'}, 'business': {'prop_L', 'prop_R'}, 'ringmaster': {'prop_L'}}
 
 
 def check_markers(g, bid: str) -> None:

@@ -484,6 +484,83 @@ def bake_low(ob, tris: int, size: int) -> None:
     bpy.data.objects.remove(high, do_unlink=True)
 
 
+def rehome_strays(ob, reach: float = 0.08) -> dict:
+    """Skin that a forearm or hand moves though it is not on that arm. An automatic skeleton now and then gives a few places
+    on a coat's hem to the forearm that hung beside it, and every movement of the arm drags them out as a spike. The skin of
+    an arm is one piece; what follows it further than `reach` (m along the surface) from that piece loses that weight, and a
+    place that has nothing left takes the weights of the skin round it. Returns the number of places changed per side."""
+    import heapq
+    me = ob.data
+    names = [g.name for g in ob.vertex_groups]
+    W = [{g.group: g.weight for g in v.groups if g.weight > 0} for v in me.vertices]
+    near = [[] for _ in me.vertices]
+    for e in me.edges:
+        a, b = e.vertices
+        d = (me.vertices[a].co - me.vertices[b].co).length
+        near[a].append((b, d))
+        near[b].append((a, d))
+    changed = {}
+    for s in ('L', 'R'):
+        lower = {names.index(f'{n}_{s}') for n in ('forearm', 'hand')}
+        own = {i for i, w in enumerate(W) if w and max(w, key=lambda g: (w[g], -g)) in lower}
+        pieces, seen = [], set()
+        for i in sorted(own):
+            if i in seen:
+                continue
+            seen.add(i)
+            piece, stack = [], [i]
+            while stack:
+                a = stack.pop()
+                piece.append(a)
+                for b, _ in near[a]:
+                    if b in own and b not in seen:
+                        seen.add(b)
+                        stack.append(b)
+            pieces.append(piece)
+        if not pieces:
+            continue
+        far = {i: 0.0 for i in max(pieces, key=lambda p: (len(p), -min(p)))}
+        heap = [(0.0, i) for i in sorted(far)]
+        while heap:
+            d, a = heapq.heappop(heap)
+            if d > far[a]:
+                continue
+            for b, l in near[a]:
+                if d + l <= reach and d + l < far.get(b, reach + 1):
+                    far[b] = d + l
+                    heapq.heappush(heap, (d + l, b))
+        hit = [i for i, w in enumerate(W) if i not in far and any(g in lower for g in w)]
+        empty = set()
+        for i in hit:
+            left = {g: x for g, x in W[i].items() if g not in lower}
+            tot = sum(left.values())
+            if tot > 0.05:
+                W[i] = {g: x / tot for g, x in left.items()}
+            else:
+                empty.add(i)
+        while empty:                                  # from the rim inwards
+            ready = {i: [W[b] for b, _ in near[i] if b not in empty] for i in sorted(empty)}
+            ready = {i: r for i, r in ready.items() if r}
+            if not ready:
+                die(f'skin that follows arm {s} has no neighbour to take its weights from')
+            for i, r in ready.items():
+                mix = {}
+                for w in r:
+                    for g, x in w.items():
+                        if g not in lower:
+                            mix[g] = mix.get(g, 0.0) + x
+                tot = sum(mix.values()) or 1.0
+                W[i] = {g: x / tot for g, x in mix.items()}
+            empty -= set(ready)
+        for i in hit:
+            for g in [g.group for g in me.vertices[i].groups]:
+                ob.vertex_groups[g].remove([i])
+            for g, x in sorted(W[i].items()):
+                ob.vertex_groups[g].add([i], x, 'REPLACE')
+        changed[s] = len(hit)
+    return changed
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--id', required=True)
@@ -690,6 +767,10 @@ def main() -> None:
         if g is None:
             die(f'no vertex group for {theirs}')
         g.name = ours
+    strays = rehome_strays(ob)
+    if any(strays.values()):
+        stats['straySkin'] = strays
+        print(f'[prep] skin that followed an arm it is not on: {strays}')
 
     select_only(arm)
     bpy.ops.object.mode_set(mode='EDIT')

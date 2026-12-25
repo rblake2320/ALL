@@ -20,6 +20,8 @@ import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
+import { handCarrying } from './handPoses';
+import { holdLevel } from './palms';
 import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
@@ -232,6 +234,7 @@ export class GltfRig implements RigImpl {
   /** Animation-only arm rotations saved before the hold layer edits them (restored before mixer.update). */
   private readonly saved: THREE.Quaternion[] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private heldSide: 'L' | 'R' | null = null;
+  private readonly palmUp = new THREE.Vector3();
   private hand: 'L' | 'R' | null = 'R';
   private app: ZombieAppearance;
   private limbs: LimbState;
@@ -708,6 +711,8 @@ export class GltfRig implements RigImpl {
         if (q) b.quaternion.slerp(q, this.holdW);
       }
       this.heldSide = this.hand;
+      const palm = this.bones.get(`prop_${this.hand}`);
+      if (palm && bones[2] && this.carryItem && handCarrying(this.carryItem) === 'open') holdLevel(bones[2], this.palmUp.set(0, 1, 0).applyQuaternion(palm.quaternion), this.holdW);
     }
     // mood carriage over the clip (chest / neck / head / shoulders; disjoint from the hold layer's arm bones)
     const rest = this.face.resting;

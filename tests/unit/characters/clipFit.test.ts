@@ -237,7 +237,7 @@ describe('working hands', () => {
       const off = (clip: (n: AnyAnimState) => Clip): number[] => jobs.map(([n, hand]) => lows(skin(b.scene, clip(n), 1))[hand] - lows(skin(classic.scene, classic.clips.get(n)!, 1))[hand]);
       const [now, before] = [off(b.fitted), off(b.plain)];
       // sitting at a plate, a long arm has its own lap in the way of the elbow
-      for (const [k, mm] of now.entries()) if (!(name.includes('long arms') && jobs[k][0] === 'sitEat')) expect(Math.abs(mm), `${name} ${jobs[k]}: ${before[k].toFixed(0)} -> ${mm.toFixed(0)}`).toBeLessThan(40);
+      for (const [k, mm] of now.entries()) if (!(name.includes('long arms') && jobs[k][0] === 'sitEat')) expect(Math.abs(mm), `${name} ${jobs[k]}: ${before[k].toFixed(0)} -> ${mm.toFixed(0)}`).toBeLessThan(jobs[k][0] === 'sitEat' ? 60 : 40); // under a plate the hand turns its palm up
       expect(Math.max(...before.map(Math.abs)), name).toBeGreaterThan(60);
     }
     for (const n of WORK_CLIPS) expect(classic.clips.has(n), n).toBe(true);
@@ -284,7 +284,7 @@ describe('a wide body', () => {
     };
     for (const name of ['boss', 'fisherman']) {
       const b = await body(name);
-      const now = roomToCarry(raw, measureFitBody(b.scene)!, b.fitted('idle'));
+      const now = roomToCarry(raw, measureFitBody(b.scene)!, [b.fitted('idle'), b.fitted('walk')]);
       const [before, after] = [deep(b, raw), deep(b, now)];
       expect(after, `${name}: ${before.toFixed(0)} -> ${after.toFixed(0)}`).toBeLessThan(Math.max(8, 0.75 * before));
       // the palm is as level as it was
@@ -292,7 +292,7 @@ describe('a wide body', () => {
       expect(Math.abs(level(now) - level(raw)), name).toBeLessThan(0.05);
     }
     const slim = await body('granny');
-    for (const [n, q] of roomToCarry(raw, measureFitBody(slim.scene)!, slim.fitted('idle'))) expect(q.angleTo(raw.get(n)!), n).toBeLessThan(1e-6);
+    for (const [n, q] of roomToCarry(raw, measureFitBody(slim.scene)!, [slim.fitted('idle'), slim.fitted('walk')])) expect(q.angleTo(raw.get(n)!), n).toBeLessThan(1e-6);
   });
 });
 

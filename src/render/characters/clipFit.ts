@@ -10,6 +10,7 @@
  * first played; it adds nothing per frame, and a clip that already fits comes back as it was.
  */
 import * as THREE from 'three';
+import { FINGER_BONE } from './fingers';
 import { BONE_NAMES } from './names';
 
 const { Quaternion, Vector3 } = THREE;
@@ -137,6 +138,8 @@ export interface FitBody {
   ankle: Partial<Record<PartName, V>>;
   /** How far the trunk reaches round its own axis; null when it cannot be told. */
   girth: Girth | null;
+  /** How the hand under a plate turns so that its palm faces up, by clip (palms.ts). */
+  plates?: Readonly<Record<string, Q>>;
 }
 
 /** How far the trunk reaches from its own axis at even steps from the hips to the neck (m). */
@@ -273,6 +276,12 @@ function roundTrunk(p: Posed, q: V): { h: number; far: number; skin: number; out
   return { h, far, skin, out: new Vector3().addScaledVector(side, x / far).addScaledVector(ahead, z / far) };
 }
 
+/** Where a place on a finger is in the space of the hand, with the fingers as they stand now. */
+function inHand(root: THREE.Object3D, mesh: THREE.SkinnedMesh, i: number, hand: string): V {
+  const at = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
+  return root.getObjectByName(hand)?.worldToLocal(at) ?? at;
+}
+
 /** How far a place is from the trunk (m, below 0: in it): from its skin where that is near, from its outline further off. */
 function besideTrunk(p: Posed, at: V): number {
   let deep = -Infinity;
@@ -304,6 +313,53 @@ function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<F
     box[name as PartName] = { middle: b.getCenter(new Vector3()), half: b.getSize(new Vector3()).multiplyScalar(0.5) };
   }
   return { arms, long, box };
+}
+
+/** The skin of a hand, its fingers as they stand now, in the space of the hand bone. */
+export interface HandSkin {
+  all: V[];
+  /** What something can lie on: palm and fingers, without the thumb. */
+  palm: V[];
+  /** What of it moves with the hand alone; nearer the wrist it follows the forearm, too, when the hand bends. */
+  firm: V[];
+}
+
+/** The skin of the hands that have fingers, by `hand_L` and `hand_R`. */
+export function handSkin(root: THREE.Object3D): Map<string, HandSkin> {
+  root.updateMatrixWorld(true);
+  const skins = new Map<string, HandSkin>();
+  root.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !mesh.skeleton?.bones.some((b) => b && FINGER_BONE.test(b.name))) return;
+    const { skinIndex: si, skinWeight: sw } = mesh.geometry.attributes;
+    const part = mesh.skeleton.bones.map((b) => FINGER_BONE.exec(b?.name ?? '')?.[2] ?? /^hand_([LR])$/.exec(b?.name ?? '')?.[1]);
+    for (let i = 0; i < si.count; i++) {
+      let k = 0;
+      for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
+      const side = part[si.getComponent(i, k)];
+      if (!side) continue;
+      const name = `hand_${side}`;
+      let skin = skins.get(name);
+      if (!skin) skins.set(name, (skin = { all: [], palm: [], firm: [] }));
+      const at = inHand(root, mesh, i, name);
+      skin.all.push(at);
+      if (/^thumb[23]_/.test(mesh.skeleton.bones[si.getComponent(i, k)].name)) continue;
+      skin.palm.push(at);
+      let own = 0;
+      for (let j = 0; j < 4; j++) if (part[si.getComponent(i, j)] === side) own += sw.getComponent(i, j);
+      if (own > 0.95) skin.firm.push(at);
+    }
+  });
+  return skins;
+}
+
+/** The same body with its fingers as they stand now: only the hands are measured again. */
+export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
+  const points = new Map([...handSkin(root)].map(([name, skin]) => [name, skin.all] as const));
+  const hull = { ...fit.hull };
+  for (const [name, list] of points) if (list.length >= 4) hull[name as PartName] = hullOf(list);
+  const { arms, long, box } = shapes(points, hull);
+  return { ...fit, hull, arms: { ...fit.arms, ...arms }, long: { ...fit.long, ...long }, box: { ...fit.box, ...box } };
 }
 
 /** Parts whose skin stretches enough to matter for what a body sits or lies on. */
@@ -356,11 +412,12 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
       let k = 0;
       for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
       const b = si.getComponent(i, k);
-      const name = names[b];
+      const finger = FINGER_BONE.exec(names[b]);
+      const name = finger ? `hand_${finger[2]}` : names[b];
       if (!toBone[b] || !(PARTS as readonly string[]).includes(name)) continue;
       let list = points.get(name);
       if (!list) points.set(name, (list = []));
-      const place = v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(toBone[b]).clone();
+      const place = finger ? inHand(root, mesh, i, name) : v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(toBone[b]).clone();
       list.push(place);
       if (BENDS.test(name)) from.set(place, () => softly(p as THREE.BufferAttribute, si as THREE.BufferAttribute, sw as THREE.BufferAttribute, i, names, toBone, skeleton.index));
       if (!no || !HAS_ROOM.includes(name)) continue;
@@ -935,49 +992,68 @@ function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L'
 }
 const [V5, V6] = [new Vector3(), new Vector3()];
 
+/** Moments of a movement at which a carrying arm must have room. */
+const MOMENTS = [0, 0.25, 0.5, 0.75] as const;
+
 /** What is carried on a palm: its middle is this far from the wrist, and it is this wide to every side (m). */
 const [CARRIED, WIDE] = [0.13, 0.13];
 
 /**
  * The pose in which an arm carries something before the body, with room for this body: the arm turns outward from the
- * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands in `idle`. The palm
- * stays as level as it was. A pose that has room comes back as it was.
+ * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands and moves in `during`.
+ * The palm stays as level as it was. A pose that has room comes back as it was.
  */
-export function roomToCarry(pose: Map<string, Q>, body: FitBody, idle: THREE.AnimationClip | null): Map<string, Q> {
+export function roomToCarry(pose: Map<string, Q>, body: FitBody, during: readonly (THREE.AnimationClip | null)[]): Map<string, Q> {
   const g = body.girth;
   if (!g) return pose;
   const out = new Map(pose);
   for (const side of ['L', 'R'] as const) {
-    const p = new Posed(body);
-    const upper = p.id(`upperarm_${side}`);
     const names = [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
-    if (upper < 0 || !names.every((n) => pose.has(n))) continue;
-    if (idle) reader(idle, body)(idle.duration / 2, p);
-    names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
-    p.solve();
-    const slack = (): number => {
+    if (!names.every((n) => pose.has(n))) continue;
+    const moments = during.flatMap((clip) => (clip ? MOMENTS.map((t) => [clip, t] as const) : []));
+    const stands = moments.map(([clip, t]) => {
+      const p = new Posed(body);
+      reader(clip, body)(clip.duration * t, p);
+      return p;
+    });
+    if (!stands.length) stands.push(new Posed(body));
+    const upper = stands[0].id(`upperarm_${side}`);
+    if (upper < 0) continue;
+    for (const p of stands) {
+      names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
+      p.solve();
+    }
+    const slack = (p: Posed): number => {
       const [elbow, wrist] = [p.at[upper + 1], p.at[upper + 2]];
       const thing = V5.set(0, CARRIED, 0).applyQuaternion(p.turn[upper + 2]).add(wrist);
       return Math.min(...([[V6.copy(elbow).lerp(wrist, 0.5), 0.8 * g.elbow], [wrist, 0.05], [thing, WIDE]] as const).map(([at, need]) => besideTrunk(p, at) - need));
     };
-    if (slack() >= 0) continue;
+    if (stands.every((p) => slack(p) >= 0)) continue;
+    const p = stands[0];
     const [q0, level] = [p.q[upper].clone(), p.turn[upper + 2].clone()];
     const way = side === 'L' ? 1 : -1;
-    const turn = new Quaternion();
+    /** The arm turned outward by this much, against the body as it stands at each moment. */
+    const swing = (at: Posed, turn: Q): void => {
+      at.q[upper].copy(q0);
+      at.solve(upper, upper + 3);
+      at.bend(upper, turn, 0);
+      at.solve(upper, upper + 3);
+    };
     let best = { cost: Infinity, turn: new Quaternion() };
     for (let yaw = 0; yaw <= 1.25; yaw += 0.1) for (let lift = 0; lift <= 0.7; lift += 0.1) {
-      p.q[upper].copy(q0);
-      p.solve(upper, upper + 3);
-      turn.setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
-      p.bend(upper, turn.clone(), 0);
-      p.solve(upper, upper + 3);
-      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -slack());
-      if (cost < best.cost) best = { cost, turn: turn.clone() };
+      const turn = new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
+      swing(p, turn);
+      const kept = p.q[upper].clone();
+      let least = slack(p);
+      for (const at of stands.slice(1)) {
+        at.q[upper].copy(kept);
+        at.solve(upper, upper + 3);
+        least = Math.min(least, slack(at));
+      }
+      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -least);
+      if (cost < best.cost) best = { cost, turn };
     }
-    p.q[upper].copy(q0);
-    p.solve(upper, upper + 3);
-    p.bend(upper, best.turn, 0);
-    p.solve(upper, upper + 3);
+    swing(p, best.turn);
     // level as before, and turned with the arm, so that the wrist does not have to make up for it
     p.face(upper + 2, new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(best.turn.y, best.turn.w)).multiply(level));
     names.forEach((n, k) => out.set(n, p.q[upper + k].clone()));
@@ -1161,8 +1237,20 @@ function moveHand(p: Posed, upper: number, by: V, turn: V): void {
   p.solve(upper + 2, upper + 3);
 }
 
-/** Move an arm out of the body over a whole clip. A slow movement is looked at every second or fourth key only, and what it needs is drawn between them. */
-function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean): void {
+/** Movements in which a plate lies on this palm. */
+const PLATE: Readonly<Record<string, 'L' | 'R'>> = { sitEat: 'L', standEat: 'L' };
+
+/** A hand that holds a plate stays as level as the animator had it (`held`), whichever way its arm has turned meanwhile. */
+function level(poses: readonly Posed[], held: readonly Q[], hand: number): void {
+  poses.forEach((p, k) => {
+    T1.copy(p.turn[hand]).multiply(INV.copy(held[k]).invert());
+    p.face(hand, T2.setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(T1.y, T1.w)).multiply(held[k]));
+    p.solve(hand, hand + 1);
+  });
+}
+
+/** Move an arm out of the body over a whole clip. A slow movement is looked at every second or fourth key only, and what it needs is drawn between them. `flat`: the hand may turn flat to what it touches. */
+function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, flat: boolean): void {
   const upper = poses[0].id(`upperarm_${side}`);
   if (upper < 0) return;
   const last = poses.length - 1;
@@ -1170,7 +1258,7 @@ function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R
   for (let k = 1; k <= last; k++) for (const i of [upper, upper + 1, poses[0].id('head')]) fastest = Math.max(fastest, poses[k].turn[i].angleTo(poses[k - 1].turn[i]));
   const stride = fastest < 0.02 ? 4 : fastest < 0.05 ? 2 : 1;
   const keys = poses.flatMap((_, k) => (k % stride === 0 || k === last ? [k] : []));
-  const found = pushOut(keys.map((k) => poses[k]), keys.map((k) => theirs[k]), side, loops);
+  const found = pushOut(keys.map((k) => poses[k]), keys.map((k) => theirs[k]), side, loops, flat);
   if (!found || stride === 1) return;
   const [by, turn] = [new Vector3(), new Vector3()];
   for (let n = 1; n < keys.length; n++) for (let k = keys[n - 1] + 1; k < keys[n]; k++) {
@@ -1185,7 +1273,7 @@ function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R
  * never jumps.
  * `loops`: the last key is the first one again. Gives back what was done at every key, or null when nothing touched.
  */
-function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean): { off: V[]; tilt: V[] } | null {
+function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, flat: boolean): { off: V[]; tilt: V[] } | null {
   const upper = poses[0].id(`upperarm_${side}`);
   const parts = [`hand_${side}`, `forearm_${side}`] as const;
   const [upperQ, midQ, endQ] = [0, 1, 2].map((n) => poses.map((p) => p.q[upper + n].clone()));
@@ -1224,7 +1312,7 @@ function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 
         if (f.into) wayOut(theirs[k], poses[k], parts[f.hand ? 0 : 1], f.into, out);
         else out.set(0, 1, 0); // the floor
         let move = (f.hand ? 1 : 1.5) * f.deep + CLEAR;
-        if (f.hand) {
+        if (f.hand && flat) {
           // turning about the wrist takes the deepest place out by as much of its distance as lies across the way out
           const lever = V1.crossVectors(f.at, out);
           const long = lever.length();
@@ -1373,6 +1461,9 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   const was = my.map((p) => ({ q: p.q.map((q) => q.clone()), y: p.pelvis.y, z: p.pelvis.z }));
   const loops = steps > 2 && my[0].q.every((q, i) => Math.abs(q.dot(my[steps].q[i])) > 1 - 1e-5);
   learnBends(my, loops);
+  const plate = PLATE[clip.name];
+  const palm = my[0].id(`hand_${plate}`);
+  const held = plate && palm >= 0 ? my.map((p) => p.turn[palm].clone().multiply(body.plates?.[clip.name] ?? INV.identity())) : [];
   const ways = new Map<PartName, number>();
   for (const f of ['foot_L', 'foot_R'] as const) ways.set(f, waysOut(steps, (k) => my[k], f));
   if (seated) sit(my, seat);
@@ -1443,7 +1534,8 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
       const up = free + (Math.max(0, y) - free) * (seated ? 0 : 1 - smooth(0.02, 0.25, y)) - now;
       if (Math.abs(up) > 0.0005) mine.reach(hand - 2, GOAL.copy(mine.at[hand]).setY(mine.at[hand].y + up).clone(), SOFT);
     }
-    clear(my, their, side, loops);
+    if (plate === side && held.length) level(my, held, palm);
+    clear(my, their, side, loops, plate !== side);
   }
   const turns = s.names.map(() => new Float32Array((steps + 1) * 4));
   const hips = new Float32Array((steps + 1) * 3);

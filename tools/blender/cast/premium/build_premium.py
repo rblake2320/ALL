@@ -107,6 +107,7 @@ PROFILES = {
     'slab': {'arm_abduction': 14.0},
     'maw': {'arm_abduction': 10.0},
     'walker': {'palm_turn': 74.0, 'flat_feet': True},
+    'boss': {'palm_turn': 18.0, 'flat_feet': True},
 }
 
 

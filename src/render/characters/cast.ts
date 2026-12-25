@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ANIM_STATES, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
+import { ANIM_STATES, CARRY_ITEMS, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
 import type { AnyAnimState } from '../../shared/appearance';
 import { CAST_BODY_IDS, castBody, isCastBodyId } from '../../shared/cast';
 import type { CastBodyDef, CastBodyId } from '../../shared/cast';
@@ -21,8 +21,13 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
-import { fitClip, measureFitBody, roomToCarry } from './clipFit';
+import { fitClip, handSkin, measureFitBody, roomToCarry, withHands, type FitBody, type HandSkin } from './clipFit';
 import { stripClip } from './clips';
+import { bindBelonging, type BelongingBinding } from './belongings';
+import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
+import { handCarrying, handWork, type HandWork } from './handPoses';
+import { PALM_OFFSET } from './carry';
+import { palmUnder, standsOn } from './palms';
 import { HELD_PROP_RULES, prepareHeldProps } from './heldProps';
 import type { HeldPropBinding } from './heldProps';
 import { BONE_NAMES } from './names';
@@ -39,6 +44,8 @@ export const castGlbPath = (id: CastBodyId, detail: PremiumDetail = 'high'): str
 export const CAST_IDLE_KEEP = 3;
 /** Head-top anchor clearance above the body's standing height (bubbles / plumbobs float just above the hat). */
 export const CAST_HEAD_CLEARANCE = 0.06;
+/** Half the thickness of handlebars, ropes and tool handles (m). */
+const BAR = 0.016;
 
 export interface CastManifestEntry {
   id: CastBodyId;
@@ -213,8 +220,18 @@ export interface CastTemplate {
   readonly headTopRest: THREE.Vector3;
   /** Stump cap tint (linear). */
   readonly tint: THREE.Color;
-  /** Sculpted held props re-skinned to their own stowable bone (heldProps.ts, W-120); empty for most bodies. */
+  /** Held things that have their own bone and can be put away (heldProps.ts, W-120; belongings.ts); empty for most bodies. */
   readonly heldProps: readonly HeldPropBinding[];
+  /** The hands in which fingers were found (fingers.ts): none, one or both. */
+  readonly hands: readonly Hand[];
+  /** Where something lies on the hand, in the space of the palm bone, by `item side`. */
+  readonly onPalm: ReadonlyMap<string, THREE.Matrix4>;
+  /** What is up on each hand that carries something, in the space of the hand bone. */
+  readonly palmUp: ReadonlyMap<HandSide, THREE.Vector3>;
+  /** How the fingers of a hand close round a bar. */
+  readonly bar: ReadonlyMap<HandSide, Grip>;
+  /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
+  readonly belonging: BelongingBinding | null;
   /** Whether there is such a clip, without preparing it. */
   has(name: AnyAnimState): boolean;
   /** Resolve a clip (baked, else retargeted from zombie.glb and fitted to this body when it is first asked for), or null. */
@@ -555,14 +572,77 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       heldProps = []; // the prop stays on the hand
     }
   }
+  // fingers (W-192): found in the shape once whatever the hand holds has its own bone, and hanging relaxed from then on
+  const hands = growFingers(bodyMesh);
+  const at = (n: string): THREE.Object3D | undefined => scene.getObjectByName(n);
+  const bar = new Map(hands.map((h) => [h.side, gripOf(h, BAR)] as const));
+  const setHands = (l: HandWork, r: HandWork): void => {
+    for (const h of hands) {
+      const work = h.side === 'L' ? l : r;
+      poseHand(h, at, HAND_POSES[work === 'bar' ? 'fist' : work], work === 'bar' ? bar.get(h.side)! : null);
+    }
+  };
+  // things lie on the palm, and the palm turns up under them (palms.ts)
+  const onPalm = new Map<string, THREE.Matrix4>();
+  const palmUp = new Map<HandSide, THREE.Vector3>();
+  const plates: Record<string, THREE.Quaternion> = {};
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (const side of ['L', 'R'] as const) {
+    const prop = scene.getObjectByName(`prop_${side}`);
+    if (prop?.parent?.name === `hand_${side}`) palmUp.set(side, UP.clone().applyQuaternion(prop.quaternion));
+  }
+  if (hands.length) {
+    const held = (how: HandWork): Map<string, HandSkin> => {
+      setHands(how, how);
+      return handSkin(scene);
+    };
+    const [open, cup] = [held('open'), held('cup')];
+    for (const h of hands) {
+      const name = `hand_${h.side}`;
+      const [prop, skin] = [scene.getObjectByName(`prop_${h.side}`), open.get(name)];
+      if (!skin) continue;
+      for (const [clip, a] of anchors) {
+        if (a.bone !== name || !a.items.has('plate')) continue;
+        const palm = palmUnder(h, UP.clone().transformDirection(a.matrix), skin.palm);
+        const far = PALM_OFFSET.plate[2];
+        plates[clip] = palm.turn;
+        anchors.set(clip, { ...a, matrix: standsOn(palm, skin.firm, far).multiply(new THREE.Matrix4().makeTranslation(0, 0, far)) });
+      }
+      if (prop?.parent?.name !== name) continue;
+      prop.updateMatrix();
+      const palm = palmUnder(h, UP.clone().applyQuaternion(prop.quaternion), skin.palm);
+      carryPose.get(name)?.multiply(palm.turn);
+      palmUp.set(h.side, palm.up);
+      const toProp = prop.matrix.clone().invert();
+      for (const item of CARRY_ITEMS) onPalm.set(`${item} ${h.side}`, toProp.clone().multiply(handCarrying(item) === 'open' ? standsOn(palm, skin.firm, PALM_OFFSET[item][2]) : standsOn(palm, cup.get(name)!.firm, PALM_OFFSET[item][2], true)));
+    }
+  }
+  setHands('relaxed', 'relaxed');
   const mirrored = new Map<string, THREE.AnimationClip>();
-  const fit = measureFitBody(scene);
-  /** The arm that carries has room beside this body as it stands; worked out when the first of them is made. */
+  const measured = measureFitBody(scene);
+  const fit = measured && { ...measured, plates };
+  /** The body as it is during a clip: a flat hand reaches further than a fist. */
+  const fits = new Map<string, FitBody>();
+  const fitDuring = (body: FitBody, name: AnyAnimState): FitBody => {
+    const [l, r] = [handWork(name, 'L'), handWork(name, 'R')];
+    if (!hands.length || (l === 'relaxed' && r === 'relaxed')) return body;
+    let f = fits.get(`${l} ${r}`);
+    if (!f) {
+      setHands(l, r);
+      fits.set(`${l} ${r}`, (f = withHands(body, scene)));
+      setHands('relaxed', 'relaxed');
+      scene.updateMatrixWorld(true);
+    }
+    return f;
+  };
+  const belonging = bindBelonging(id, scene, bodyMesh, hands, fit);
+  if (belonging) heldProps = [...heldProps, belonging.binding];
+  /** The arm that carries has room beside this body as it stands and walks; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp,
     get carryPose(): Map<string, THREE.Quaternion> {
-      return (carrying ??= fit ? roomToCarry(carryPose, fit, tpl.clip('idle')) : carryPose);
+      return (carrying ??= fit ? roomToCarry(carryPose, fit, [tpl.clip('idle'), tpl.clip('walk')]) : carryPose);
     },
     has: (name: AnyAnimState): boolean => clips.has(name) || classic?.clips.has(name) === true,
     clip(name: AnyAnimState): THREE.AnimationClip | null {
@@ -573,7 +653,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       const made = fit && classic ? animatorsBody(classic) : null;
       // the fitter puts the thighs on the seat itself
       const c = fit && made
-        ? fitClip(retargetClip(src, { ...info, sitThighLift: 0, sitThighLiftByClip: null }, boneNames), fit, { clip: src, body: made }, seatContactHeight(name))
+        ? fitClip(retargetClip(src, { ...info, sitThighLift: 0, sitThighLiftByClip: null }, boneNames), fitDuring(fit, name), { clip: src, body: made }, seatContactHeight(name))
         : retargetClip(src, info, boneNames);
       clips.set(name, c);
       return c;

@@ -33,6 +33,9 @@ python3 tools/blender/cast/premium/prep_source.py -- --id walker --master <maste
 python3 tools/blender/cast/premium/build_premium.py -- --src <dir> --set creator --only walker
 ```
 
+`prep_source.py` also gives skin back that follows an arm it is not on (a coat's hem next to a hanging hand: `rehome_strays`), which an
+automatic skeleton gets wrong now and then.
+
 It writes `<id>.glb` (the light file, in the old file's place and inside the old limits: what Low and Medium load), `<id>_high.glb` (30,000
 triangles, 2K colour: High and Ultra), the thumbnail, and the body's entry in `public/assets/manifest.cast.json` with `high` and
 `highBytes`. Limits: `premium/creator.json`; per-body settings: `PROFILES` in `premium/build_premium.py`; origin of every source:

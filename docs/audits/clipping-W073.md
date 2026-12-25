@@ -247,6 +247,9 @@ Compare `fresh.json` with the committed file before replacing it: a row that is 
 | Bed Nine | 193 / 183 | 37 / 29 | |
 | The Drowned | 248 / 234 | 62 / 55 | as Lowside (25 and 15 rows); his forearm on the arm of a sofa |
 | The Walker, old model → new | 203 | 40 / 38 | back 17 to 35 mm into sofas and pews; `clean` at a counter |
+| The Big Lug, rebuilt | not recorded | 241 / 238 | he is 1 m wide: his arms and his sceptre are in the walls of one-tile niches; coat and thighs in soft seats |
+
+Recorded again with fingers and the new king (W-192): 1,509 rows for 16 looks; the bodies above changed by a few rows (The Drowned 61 / 74, Lowside 129 / 104).
 
 Until now the classic and the mascot had 116 patterns ("any `pickup` at any slot up to 135 mm") in place of measured rows; they have exact rows like everybody else.
 

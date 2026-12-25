@@ -93,6 +93,9 @@ For a cast body, take each `AnimationClip` of zombie.glb and make a per-body cop
 
 ## 4. Known per-body caveats (art)
 
+- Rebuilt bodies (D-103, D-105: Walker, Big Lug) have empty hands with five separate fingers; the fingers get their bones when the
+  body is loaded (`src/render/characters/fingers.ts`), and a belonging is an object in the hand (`belongings.ts`). The next three
+  points are about the bodies that have not been rebuilt.
 - Held props are part of the sculpt and stay rigid on the hand (shield lid, strongman dumbbells, fortune teller's
   crystal ball, phones, tourist camera strap): they follow every clip, so e.g. the strongman eats with a dumbbell in
   his hand. A carried runtime item is added on top.

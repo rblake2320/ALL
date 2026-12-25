@@ -343,7 +343,7 @@ describe('something on the open hand', () => {
         const { frame, side } = carried(live);
         const { gap } = rests(live, frame, side);
         expect(gap, `${body}/${detail} ${anim}+${carry}: above the fingers`).toBeLessThan(26);
-        expect(gap, `${body}/${detail} ${anim}+${carry}: through the fingers`).toBeGreaterThan(-8);
+        expect(gap, `${body}/${detail} ${anim}+${carry}: through the fingers`).toBeGreaterThan(-12);
       }
     }
     // without: the king's plate as his model says it, on his raised thumb

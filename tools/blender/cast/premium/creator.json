@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "Limits for the rebuilt bodies of the cast kit (build_premium.py --set creator). The bodies themselves are the rows of src/shared/cast.ts. `low` is the file every machine can draw and takes the old file's place; its limits are the cast kit's own. `high` is what High and Ultra load. totalBytesBudget counts the light files, highBytesBudget the detailed ones: 26 bodies at up to 2.7 MB each.",
+  "representations": {
+    "high": {"suffix": "_high", "triTarget": 30000, "triBudget": 30500, "texBase": 2048, "texNormal": 1024, "texOrm": 1024, "bytesBudget": 4194304},
+    "low": {"suffix": "", "triTarget": 8800, "triBudget": 9000, "texBase": 1024, "texNormal": 512, "texOrm": 512, "bytesBudget": 921600}
+  },
+  "totalBytesBudget": 20971520,
+  "highBytesBudget": 73400320
+}

@@ -14,6 +14,7 @@ import { ClearanceLayer, itemPoints, measureClearance } from './clearance';
 import type { ClearanceInput, ClearanceShape } from './clearance';
 import { trimUnderHat, wrapOverHair } from './hats';
 import { liteInTurn } from './lite';
+import { fitClip, measureFitBody, type FitBody } from './clipFit';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
@@ -22,10 +23,10 @@ import type { RigUniforms } from './materials';
 import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
-import { ARM_CHAIN, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS, accessoryNode, hairNode } from './names';
+import { ARM_CHAIN, BODY_NODES, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS, accessoryNode, hairNode } from './names';
 import type { FaceMorph } from './names';
 import {
-  BANDS, HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, floorContactLift, heightScale,
+  BANDS, HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, heightScale,
   OFF_FEET_ANIMS, resolveAnim, seatContactHeight, visibilityPlan,
 } from './plan';
 import type { AnimPlan } from './plan';
@@ -66,6 +67,8 @@ export interface RigTemplate {
   scene: THREE.Object3D;
   clips: Map<string, THREE.AnimationClip>;
   mirrored: Map<string, THREE.AnimationClip>;
+  /** `clips` fitted to this very body (clipFit.ts), each when it is first played. */
+  fitted?: Map<string, THREE.AnimationClip>;
   carryPose: Map<string, THREE.Quaternion>;
   /** Per-clip carry placements (GLB Rig extras carryAnchors). */
   anchors: Map<string, CarryAnchor>;
@@ -75,6 +78,25 @@ export interface RigTemplate {
   clearance?: ClearanceShape | null;
   /** Hair trimmed to a hat, or a band let out over the hair (hats.ts), made once per pair; keyed `hair|accessory`. */
   headwear?: Map<string, THREE.BufferGeometry>;
+}
+
+/** The body zombie.glb's clips were made on, measured once; null when it cannot be. */
+const animators = new WeakMap<THREE.Object3D, FitBody | null>();
+export function animatorsBody(tpl: Pick<RigTemplate, 'scene'>): FitBody | null {
+  let b = animators.get(tpl.scene);
+  if (b === undefined) animators.set(tpl.scene, (b = measureFitBody(tpl.scene, (m) => (BODY_NODES as readonly string[]).includes(m.name))));
+  return b;
+}
+
+/** A clip as the starter body plays it: its feet on the floor, its hips on the seat. */
+export function ownClip(tpl: RigTemplate, name: AnyAnimState): THREE.AnimationClip | null {
+  const made = tpl.clips.get(name);
+  const body = made && animatorsBody(tpl);
+  if (!made || !body) return made ?? null;
+  const fitted = (tpl.fitted ??= new Map());
+  let c = fitted.get(name);
+  if (!c) fitted.set(name, (c = fitClip(made, body, { clip: made, body }, seatContactHeight(name))));
+  return c ?? null;
 }
 
 export const CROSSFADE_SEC = 0.25;
@@ -459,7 +481,7 @@ export class GltfRig implements RigImpl {
   }
 
   private clipFor(plan: AnimPlan): THREE.AnimationClip | null {
-    const base = this.tpl.clips.get(plan.clip) ?? this.tpl.clips.get('idle') ?? null;
+    const base = ownClip(this.tpl, plan.clip) ?? ownClip(this.tpl, 'idle');
     if (!base || !plan.mirror) return base;
     let m = this.tpl.mirrored.get(plan.clip);
     if (!m) {
@@ -638,7 +660,6 @@ export class GltfRig implements RigImpl {
     // normalise so interrupted fades never leak the bind pose (PropertyMixer fills weight < 1 with it)
     const norm = total > 1e-6 ? 1 / total : 0;
     let seatLift = 0;
-    let floorLift = 0;
     let postureW = 0;
     let standW = 0;
     let hugW = 0;
@@ -651,7 +672,6 @@ export class GltfRig implements RigImpl {
       const w = f.weight * norm;
       f.action.setEffectiveWeight(w);
       seatLift += w * seatContactHeight(f.clip);
-      floorLift += w * floorContactLift('classic', f.clip);
       postureW += w * postureGain(f.clip);
       if (!OFF_FEET_ANIMS.has(f.clip)) standW += w;
       if (f.clip === 'hug') hugW += w;
@@ -671,8 +691,7 @@ export class GltfRig implements RigImpl {
     this.mixer.update(dt);
     // keep the seat contact (SEAT_HEIGHT, or a saddle's height) where it is whatever the zombie's height scale
     // (offset the scaled model, absolute; blended by clip weight)
-    // + the floor-contact lift of floor clips (W-120: the crawl's planted palms), model units
-    this.inner.position.y = (seatLift > 0 ? seatLift * (1 - this.scale) : 0) + floorLift * this.scale;
+    this.inner.position.y = seatLift > 0 ? seatLift * (1 - this.scale) : 0;
     this.revealCarry();
     this.frame++;
     // carry hold layer (palm placements only; anchored items are held by the clip itself)

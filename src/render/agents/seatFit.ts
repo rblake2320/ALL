@@ -7,7 +7,7 @@
  */
 export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly [number, number]>>>> = {
   "classic": { sit: [-0.181, -0.066], sitEat: [-0.183, -0.094], sitTalk: [-0.184, -0.094], sitTV: [-0.175, -0.001], sitComputer: [-0.183, -0.094], sitRead: [-0.184, -0.094], sitChess: [-0.182, -0.094] },
-  "walker": { sit: [-0.099, 0.003], sitEat: [-0.098, -0.021], sitTalk: [-0.098, -0.021], sitTV: [-0.093, 0.067], sitComputer: [-0.097, -0.021], sitRead: [-0.098, -0.021], sitChess: [-0.096, -0.022] },
+  "walker": { sit: [-0.193, -0.11], sitEat: [-0.196, -0.127], sitTalk: [-0.196, -0.126], sitTV: [-0.198, -0.061], sitComputer: [-0.196, -0.127], sitRead: [-0.196, -0.126], sitChess: [-0.193, -0.128] },
   "cone": { sit: [-0.105, 0.011], sitEat: [-0.099, -0.011], sitTalk: [-0.102, -0.011], sitTV: [-0.106, 0.071], sitComputer: [-0.099, -0.011], sitRead: [-0.103, -0.011], sitChess: [-0.095, -0.011] },
   "hardhat": { sit: [-0.117, -0.017], sitEat: [-0.12, -0.038], sitTalk: [-0.121, -0.038], sitTV: [-0.123, 0.049], sitComputer: [-0.12, -0.038], sitRead: [-0.121, -0.038], sitChess: [-0.118, -0.039] },
   "runner": { sit: [-0.055, 0.023], sitEat: [-0.063, -0.004], sitTalk: [-0.066, -0.004], sitTV: [-0.058, 0.08], sitComputer: [-0.063, -0.004], sitRead: [-0.067, -0.003], sitChess: [-0.064, -0.004] },
@@ -20,7 +20,7 @@ export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly 
   "clown": { sit: [-0.091, -0.014], sitEat: [-0.108, -0.026], sitTalk: [-0.109, -0.026], sitTV: [-0.095, 0.048], sitComputer: [-0.108, -0.026], sitRead: [-0.109, -0.026], sitChess: [-0.107, -0.023] },
   "shield": { sit: [-0.101, -0.009], sitEat: [-0.098, -0.028], sitTalk: [-0.097, -0.027], sitTV: [-0.092, 0.055], sitComputer: [-0.098, -0.028], sitRead: [-0.097, -0.027], sitChess: [-0.097, -0.028] },
   "sneezer": { sit: [-0.073, 0.054], sitEat: [-0.044, 0.039], sitTalk: [-0.052, 0.039], sitTV: [-0.074, 0.114], sitComputer: [-0.044, 0.039], sitRead: [-0.054, 0.039], sitChess: [-0.039, 0.039] },
-  "boss": { sit: [-0.306, 0.129], sitEat: [-0.314, 0.084], sitTalk: [-0.315, 0.084], sitTV: [-0.319, 0.181], sitComputer: [-0.314, 0.084], sitRead: [-0.315, 0.084], sitChess: [-0.312, 0.084] },
+  "boss": { sit: [-0.306, 0.132], sitEat: [-0.314, 0.086], sitTalk: [-0.315, 0.086], sitTV: [-0.319, 0.181], sitComputer: [-0.314, 0.086], sitRead: [-0.315, 0.086], sitChess: [-0.312, 0.086] },
   "strongman": { sit: [-0.3, -0.098], sitEat: [-0.295, -0.107], sitTalk: [-0.294, -0.113], sitTV: [-0.305, -0.03], sitComputer: [-0.295, -0.107], sitRead: [-0.294, -0.113], sitChess: [-0.296, -0.107] },
   "ringmaster": { sit: [-0.168, -0.015], sitEat: [-0.17, -0.048], sitTalk: [-0.169, -0.047], sitTV: [-0.158, 0.047], sitComputer: [-0.17, -0.048], sitRead: [-0.169, -0.046], sitChess: [-0.17, -0.051] },
   "fortune": { sit: [-0.21, -0.017], sitEat: [-0.217, -0.029], sitTalk: [-0.218, -0.029], sitTV: [-0.214, 0.041], sitComputer: [-0.217, -0.029], sitRead: [-0.218, -0.029], sitChess: [-0.212, -0.029] },

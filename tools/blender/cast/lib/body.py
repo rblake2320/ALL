@@ -427,9 +427,11 @@ def limb_targets(zref, profile: dict) -> dict[str, Vector]:
     return out
 
 
-def repose(src: dict, targets: dict[str, Vector], keep: set[str] = frozenset()) -> dict:
+def repose(src: dict, targets: dict[str, Vector], keep: set[str] = frozenset(), flat_feet: bool = False) -> dict:
     """Rotate each limb segment (posed, in hierarchy order) onto its target direction, then apply the armature
-    modifier so the posed shape becomes the rest shape. Returns posed joints {bone: (head, tail)}."""
+    modifier so the posed shape becomes the rest shape. Returns posed joints {bone: (head, tail)}.
+    `flat_feet`: a foot only turns to the front. Aiming the line from the ankle to the toe tip tips the sole of a shoe
+    whose toe is higher or longer than the classic one's; the sculpt stands on flat soles, so they stay as they are."""
     arm, ob = src['arm'], src['ob']
     pbs = arm.pose.bones
     applied = {}
@@ -440,6 +442,13 @@ def repose(src: dict, targets: dict[str, Vector], keep: set[str] = frozenset()) 
         pb = pbs[name]
         kind, side = name.split('_')
         head = pb.head.copy()
+        if kind == 'foot' and flat_feet:
+            rest = pb.bone.tail_local - pb.bone.head_local
+            turn = math.atan2(targets[name].y, targets[name].x) - math.atan2(rest.y, rest.x)
+            turn = math.atan2(math.sin(turn), math.cos(turn))
+            pb.matrix = Matrix.Translation(head) @ Matrix.Rotation(turn, 4, 'Z') @ pb.bone.matrix_local.to_3x3().to_4x4()
+            applied[name] = round(math.degrees(abs(turn)), 1)
+            continue
         child = CHAIN_CHILD.get(kind)
         cur = (pbs[f'{child}_{side}'].head - head) if child else (pb.tail - head)
         if cur.length < 1e-6:
@@ -472,6 +481,76 @@ def normalize(src: dict, joints: dict, height: float) -> dict:
     J = {n: (M @ h, M @ t) for n, (h, t) in joints.items()}
     marks = {n: M @ p for n, p in src['marks'].items()}
     return {'M': M, 'S': S, 'joints': J, 'marks': marks}
+
+
+def level_feet(ob, J: dict) -> dict:
+    """Both soles on the floor. The straightened legs of a sculpt are rarely the same length to the millimetre, and the
+    shorter one would hang over the floor for good: it is stretched by what is missing, spread evenly from the hip to the
+    ankle, joints included. Call after normalize. Returns the metres added per side."""
+    me = ob.data
+    nv = len(me.vertices)
+    co = np.empty(nv * 3)
+    me.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    names = {g.index: g.name for g in ob.vertex_groups}
+    leg = {s: np.zeros(nv) for s in SIDES}
+    foot = {s: np.zeros(nv) for s in SIDES}
+    for v in me.vertices:
+        for g in v.groups:
+            kind, _, side = names[g.group].partition('_')
+            if side in leg and kind in ('thigh', 'shin', 'foot'):
+                leg[side][v.index] += g.weight
+                if kind == 'foot':
+                    foot[side][v.index] += g.weight
+    added = {}
+    for s in SIDES:
+        gap = float(co[foot[s] > 0.5, 2].min())
+        added[s] = round(gap, 4)
+        hip, ankle = J[f'thigh_{s}'][0].z, J[f'foot_{s}'][0].z
+        part = lambda z: np.clip((hip - z) / (hip - ankle), 0, 1)
+        co[:, 2] -= gap * part(co[:, 2]) * np.clip(leg[s], 0, 1)
+        for b in (f'shin_{s}', f'foot_{s}'):
+            J[b] = tuple(p - Vector((0, 0, gap * float(part(p.z)))) for p in J[b])
+        J[f'thigh_{s}'] = (J[f'thigh_{s}'][0], J[f'shin_{s}'][0].copy())
+    me.vertices.foreach_set('co', co.ravel())
+    me.update()
+    return added
+
+
+def turn_palms(ob, J: dict, deg: float) -> int:
+    """Turn both hands `deg` degrees round the forearm, the back of the hand coming forward (a sculpt made in an A-pose
+    often shows its palms to the front; hanging arms turn them to the thigh and a little back). The forearm goes along as
+    a real one does: nothing at the elbow, all of it at the wrist, so no part of the skin takes the whole twist. The
+    upper arm's own skin stays. Call after normalize, on the hanging arms. Returns the vertices moved."""
+    if not deg:
+        return 0
+    me = ob.data
+    nv = len(me.vertices)
+    co = np.empty(nv * 3)
+    me.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    names = {g.index: g.name for g in ob.vertex_groups}
+    share = {n: np.zeros(nv) for s in SIDES for n in (f'forearm_{s}', f'hand_{s}')}
+    for v in me.vertices:
+        for g in v.groups:
+            if names[g.group] in share:
+                share[names[g.group]][v.index] = g.weight
+    moved = 0
+    for s in SIDES:
+        elbow, wrist = (np.array(J[f'{b}_{s}'][0]) for b in ('forearm', 'hand'))
+        ax = wrist - elbow
+        length = np.linalg.norm(ax)
+        ax /= length
+        rel = co - elbow
+        along = np.clip(rel @ ax / length, 0, 1)
+        lower = np.clip(share[f'forearm_{s}'] + share[f'hand_{s}'], 0, 1)
+        a = math.radians(deg) * (1 if s == 'L' else -1) * np.maximum(along, share[f'hand_{s}']) * lower
+        c, k = np.cos(a)[:, None], np.sin(a)[:, None]
+        co = elbow + rel * c + np.cross(ax, rel) * k + ax * (rel @ ax)[:, None] * (1 - c)
+        moved += int((a != 0).sum())
+    me.vertices.foreach_set('co', co.ravel())
+    me.update()
+    return moved
 
 
 # ---------------------------------------------------------------------------------------------------- our rig

@@ -49,13 +49,11 @@ describe.skipIf(!hasAsset('models/characters/zombie.glb'))('clearance layer on t
     expect(bare).toBeGreaterThan(50); // control
   }, 120000);
 
-  it('soles stay out of the floor in standing gestures; without the layer they go through it', async () => {
-    let bare = 0;
+  it('soles stay out of the floor in standing gestures, with the layer and without it: the clips are fitted to the body now (clipFit.test.ts has the control)', async () => {
     for (const k of SOLE) {
       expect(await worst(k, /^pen:floor$/), k).toBeLessThanOrEqual(10);
-      bare = Math.max(bare, await off(() => worst(k, /^pen:floor$/)));
+      expect(await off(() => worst(k, /^pen:floor$/)), `${k} without the layer`).toBeLessThanOrEqual(10);
     }
-    expect(bare).toBeGreaterThan(40); // control
   }, 60000);
 
   it('an item lifted off the ground is not dragged through a leg or the chin (it starts below the floor)', async () => {

@@ -33,7 +33,7 @@ import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import {
-  LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, carryHand, carryShown, castHeightScale, floorContactLift, resolveAnim,
+  LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, carryHand, carryShown, castHeightScale, resolveAnim,
   seatContactHeight,
 } from './plan';
 import type { AnimPlan } from './plan';
@@ -496,7 +496,7 @@ export class CastRig implements RigImpl {
   }
 
   /** Baked clips of this body, else zombie.glb's (shared-clip rule), so cast bodies inherit extras (W-056). */
-  private readonly hasClip = (name: string): boolean => this.tpl.clip(name as AnyAnimState) !== null;
+  private readonly hasClip = (name: string): boolean => this.tpl.has(name as AnyAnimState);
 
   setAnim(state: AnyAnimState): void {
     this.requested = state;
@@ -702,7 +702,6 @@ export class CastRig implements RigImpl {
     }
     const norm = total > 1e-6 ? 1 / total : 0;
     let seatLift = 0;
-    let floorLift = 0;
     let postureW = 0;
     const styleW = this.styleW;
     let walkPhase = 0;
@@ -713,7 +712,6 @@ export class CastRig implements RigImpl {
       const w = f.weight * norm;
       f.action.setEffectiveWeight(w);
       seatLift += w * seatContactHeight(f.clip);
-      floorLift += w * floorContactLift(this.body, f.clip);
       postureW += w * postureGain(f.clip);
       styleW.stand += w * styleStandGain(f.clip);
       if (isStyleWalkClip(f.clip)) {
@@ -726,7 +724,7 @@ export class CastRig implements RigImpl {
     this.styleLayer.restore();
     this.posture.restore();
     this.mixer.update(dt);
-    this.inner.position.y = (seatLift > 0 ? seatLift * (1 - this.scale) : 0) + floorLift * this.scale;
+    this.inner.position.y = seatLift > 0 ? seatLift * (1 - this.scale) : 0;
     this.revealCarry();
     this.frame++;
     const holding = this.carryObj !== null && this.placement !== null && this.placement.hold;

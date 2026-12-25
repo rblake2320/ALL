@@ -3,9 +3,10 @@
  *  - every look x appearance.height 0 / 0.5 / 1 x the whole crawl cycle at 120 Hz (+ the end epsilon and t = 2,
  *    which now wraps to 0.4 s like the renderer), through both crawl paths: legless 'walk' (resolved to crawl) and
  *    a direct legless 'crawl' - both must sample identically;
- *  - the lowest visible mesh vertex stays >= -5 mm; the Lid Guard's lid (re-skinned to heldProp_L) and every stump
- *    cap stay above the floor; the hand bones stay exactly where they were before W-120 except for the documented
- *    floor-contact lift (plan.ts FLOOR_CONTACT_LIFT: millimetres - no float);
+ *  - the lowest visible mesh vertex stays >= -6 mm; the Lid Guard's lid (re-skinned to heldProp_L) and every stump
+ *    cap stay above the floor; the body touches the floor (no float) and pulls itself along with its hands on it. Before
+ *    the clips were fitted to each body (clipFit.ts) only the Classic's palms came down: every other body crawled with
+ *    its hands 73 to 390 mm in the air;
  *  - the lid never goes below the floor in ANY clip (prone / supine stow + floor clamp), also mid-crossfade and with
  *    intact legs, and it stays in the hand outside the stow clips.
  * The classic + shield sweep (request F's looks) always runs with the assets; the 26-look sweep is part of
@@ -19,7 +20,6 @@ import { CAST_BODY_IDS } from '../../../src/shared/cast';
 import type { CastKitBodyId } from '../../../src/shared/cast';
 /** This suite sweeps the classic body and the 25-body cast kit (the premium bodies are not in the clip gate yet). */
 type BodyId = 'classic' | CastKitBodyId;
-import { castHeightScale, floorContactLift, heightScale } from '../../../src/render/characters/plan';
 import { HELD_PROP_RULES } from '../../../src/render/characters/heldProps';
 import { HELD_PROP_FIT } from '../../../src/render/characters/heldPropFit';
 import { internals, poseRig, rigFor, sampleRig } from '../../../tools/clip-audit/rigs';
@@ -28,29 +28,19 @@ import { fullGate, published } from './gate';
 
 const HEIGHTS = [0, 0.5, 1] as const;
 const LEGLESS: Partial<LimbState> = { legL: 'missing', legR: 'missing' };
-/** Lowest visible vertex allowed (mm). */
-const FLOOR_TOL_MM = -5;
+/** Lowest visible vertex allowed (mm): a body may press 4 mm into what it lies on (clipFit.ts), and skin stretches a little. */
+const FLOOR_TOL_MM = -6;
 const ORIGIN = { x: 0, y: 0, z: 0, facing: 0 };
 
-/**
- * Hand-bone minima (mm, both hands, whole legless crawl cycle) at h0 / h0.5 / h1 measured on c7df1b4 BEFORE W-120
- * (crimson: measured when it was added, 2026-12-13, with CRAWL_ONLY=crimson below)
- * (Astra's PR #51 table for classic / shield). After W-120 they may move only by the look's floor-contact lift.
- */
-const HANDS_BEFORE_MM: Record<BodyId, [number, number, number]> = {
-  classic: [35.0, 39.0, 43.0], walker: [111.3, 118.4, 125.5], cone: [118.8, 126.3, 133.9], hardhat: [125.9, 133.9, 141.9],
-  runner: [84.9, 90.3, 95.7], thief: [73.0, 77.7, 82.3], gold: [186.8, 198.7, 210.6], bride: [289.9, 308.4, 327.0],
-  nurse: [221.9, 236.1, 250.3], granny: [122.6, 130.5, 138.3], screamer: [116.1, 123.5, 130.9], clown: [153.0, 162.8, 172.6],
-  shield: [83.8, 89.1, 94.5], sneezer: [136.8, 145.5, 154.2], boss: [389.5, 414.4, 439.2], strongman: [266.9, 283.9, 300.9],
-  ringmaster: [188.6, 200.7, 212.7], fortune: [133.9, 142.5, 151.0], mascot: [281.0, 299.0, 316.9], crimson: [182.4, 194.0, 205.7], civilian: [113.3, 120.5, 127.7],
-  business: [143.3, 152.4, 161.6], gamer: [151.4, 161.0, 170.7], jogger: [125.8, 133.8, 141.9], pizza: [125.0, 133.0, 140.9],
-  streamer: [132.6, 141.1, 149.5], tourist: [144.0, 153.2, 162.4],
-};
+/** A crawling body lies on the floor and pulls itself along on its hands: the lowest skin of both is at most this far above it (mm). */
+const FLOAT_MM = 20;
+/** Bodies whose arms are too short to reach the floor from on top of what they wear: the Bride's dress, the Mascot's bear suit. */
+const HIGH_HANDS: ReadonlySet<string> = new Set(['bride', 'mascot']);
 
 /**
  * Looks whose crawl still reaches below the floor for causes W-120 cannot fix at runtime (sculpt / GLB work, reported
  * in docs/audits/clipping-W073.md §W-120). Only vertices whose dominant bone matches `labels` are exempt from the
- * -5 mm floor: everything else on these bodies (stumps, other limbs, the trunk) is held to it like every other look.
+ * floor: everything else on these bodies (stumps, other limbs, the trunk) is held to it like every other look.
  */
 const ASSET_RESIDUAL: Partial<Record<BodyId, { labels: RegExp; reason: string }>> = {
   bride: { labels: /^(pelvis|thigh_[LR])$/, reason: 'long dress skinned rigid to pelvis / thighs' },
@@ -60,6 +50,10 @@ const ASSET_RESIDUAL: Partial<Record<BodyId, { labels: RegExp; reason: string }>
   ringmaster: { labels: /^(hand_L|spine|pelvis)$/, reason: 'held prop welded into the hand surface (no separable island); tailcoat tails skinned rigid to spine / pelvis hang ~0.3 m below the pelvis bone' },
   gamer: { labels: /^hand_L$/, reason: 'held prop welded into the hand surface (no separable island)' },
   tourist: { labels: /^hand_R$/, reason: 'held prop welded into the hand surface (no separable island)' },
+  // seen since the hands of every body come down to the floor
+  pizza: { labels: /^hand_L$/, reason: 'pizza boxes welded into the hand surface' },
+  streamer: { labels: /^(prop|hand)_L$/, reason: 'tablet hangs below the hand that holds it' },
+  clown: { labels: /^forearm_[LR]$/, reason: 'wide cuffs, skinned between forearm and hand, stretch below both' },
 };
 
 interface CycleStats {
@@ -75,8 +69,9 @@ interface CycleStats {
   /** Lowest held-prop / stump-cap vertex (m; Infinity when the look has none). */
   propMinY: number;
   stumpMinY: number;
-  /** Lowest hand bone origin (m). */
+  /** Lowest hand bone origin, and lowest skin of a hand (m). */
   handMinY: number;
+  handSkinY: number;
   /** Per-sample signature (for path equality). */
   trace: number[];
 }
@@ -104,7 +99,7 @@ async function sweep(lr: LiveRig, anim: AnimState, exempt: RegExp | null, times?
   const duration = action.getClip().duration;
   const st: CycleStats = {
     clip: action.getClip().name, duration, minY: Infinity, minLabel: '', minT: 0, gatedMinY: Infinity, gatedLabel: '',
-    propMinY: Infinity, stumpMinY: Infinity, handMinY: Infinity, trace: [],
+    propMinY: Infinity, stumpMinY: Infinity, handMinY: Infinity, handSkinY: Infinity, trace: [],
   };
   let n = 0;
   for (const t of times ?? cycleTimes(duration)) {
@@ -127,6 +122,7 @@ async function sweep(lr: LiveRig, anim: AnimState, exempt: RegExp | null, times?
         st.gatedLabel = label;
       }
       if (label.startsWith('heldProp_')) st.propMinY = Math.min(st.propMinY, y);
+      if (/^hand_[LR]$/.test(label)) st.handSkinY = Math.min(st.handSkinY, y);
       if (label.startsWith('Stump_Leg')) st.stumpMinY = Math.min(st.stumpMinY, y);
     }
     const hand = Math.min(s.bones.hand_L?.[1] ?? Infinity, s.bones.hand_R?.[1] ?? Infinity);
@@ -137,7 +133,6 @@ async function sweep(lr: LiveRig, anim: AnimState, exempt: RegExp | null, times?
 }
 
 const mm = (m: number) => Math.round(m * 10000) / 10;
-const scaleOf = (body: BodyId, h: number) => (body === 'classic' ? heightScale(h) : castHeightScale(h));
 
 /** Full adversarial check of one look at one height (both legless crawl paths); violations go to `fails`. */
 async function checkLook(body: BodyId, hi: number, rows: string[], fails: string[]): Promise<void> {
@@ -158,9 +153,8 @@ async function checkLook(body: BodyId, hi: number, rows: string[], fails: string
     check(mm(st.gatedMinY) >= FLOOR_TOL_MM, `${path}: lowest non-exempt vertex ${mm(st.gatedMinY)} mm (${st.gatedLabel})`);
     if (Number.isFinite(st.stumpMinY)) check(mm(st.stumpMinY) >= FLOOR_TOL_MM, `${path}: stump caps ${mm(st.stumpMinY)} mm`);
     if (Number.isFinite(st.propMinY)) check(mm(st.propMinY) >= 0, `${path}: held prop ${mm(st.propMinY)} mm`);
-    // hands: exactly the pre-W-120 minimum + the documented floor-contact lift (no float)
-    const expected = HANDS_BEFORE_MM[body][hi] + floorContactLift(body, 'crawl') * scaleOf(body, height) * 1000;
-    check(Math.abs(mm(st.handMinY) - expected) <= 1, `${path}: hand minimum ${mm(st.handMinY)} mm vs ${expected.toFixed(1)} mm`);
+    check(mm(st.minY) <= FLOAT_MM, `${path}: floats, lowest visible vertex ${mm(st.minY)} mm`);
+    if (!HIGH_HANDS.has(body)) check(mm(st.handSkinY) <= FLOAT_MM, `${path}: hands stay in the air, lowest hand skin ${mm(st.handSkinY)} mm`);
     check(st.handMinY > 0, `${path}: hand bone below the floor`);
   }
   if (HELD_PROP_RULES[body as keyof typeof HELD_PROP_RULES]) check(Number.isFinite(viaWalk.propMinY), 'held prop not re-skinned');
@@ -170,7 +164,7 @@ async function checkLook(body: BodyId, hi: number, rows: string[], fails: string
 const HEADER = '| look | h | lowest visible (label) | lowest non-exempt | hand bones min | held prop min | stump caps min |';
 
 describe.skipIf(!published)('W-120 crawl floor contact: classic + shield (request F looks)', () => {
-  it('every height, both legless crawl paths, whole 120 Hz cycle: >= -5 mm, lid above the floor, hands unmoved', async () => {
+  it('every height, both legless crawl paths, whole 120 Hz cycle: >= -6 mm, lid above the floor, hands on it', async () => {
     const rows = [HEADER];
     const fails: string[] = [];
     for (const body of ['classic', 'shield'] as const) for (let hi = 0; hi < HEIGHTS.length; hi++) await checkLook(body, hi, rows, fails);

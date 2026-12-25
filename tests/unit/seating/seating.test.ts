@@ -206,7 +206,9 @@ describe('AgentManager seated offset (adversarial inputs)', () => {
   });
   it('backless stools only lift', () => {
     const r = seatOffset({ height: 0.47, back: null, front: 0.18 }, 'boss', 'sit', 1);
-    expect(r.forward).toBe(0);
+    // only as far back as keeps the hips behind the front edge: millimetres
+    expect(r.forward).toBeLessThanOrEqual(0);
+    expect(r.forward).toBeGreaterThan(-0.005);
     expect(r.lift).toBeCloseTo(0.01, 5);
   });
 });

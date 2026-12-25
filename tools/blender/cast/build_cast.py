@@ -109,6 +109,15 @@ def main(argv: list[str]) -> int:
         log(f'unknown cast ids: {bad}')
         return 2
     todo = [b for b in bodies if not only or b['id'] in only]
+    # bodies rebuilt from new sources (premium/build_premium.py --set creator) have a detailed file too: not ours to build
+    rebuilt = set()
+    if os.path.exists(os.path.join(ASSETS_DIR, MANIFEST_NAME)):
+        with open(os.path.join(ASSETS_DIR, MANIFEST_NAME), 'r', encoding='utf-8') as fh:
+            rebuilt = {b['id'] for b in json.load(fh).get('bodies', []) if 'high' in b}
+    if rebuilt & set(only):
+        log(f'[cast] {sorted(rebuilt & set(only))} were rebuilt from new sources: use premium/build_premium.py --set creator')
+        return 2
+    todo = [b for b in todo if b['id'] not in rebuilt]
 
     root = os.path.abspath(args.out_dir) if args.out_dir else ASSETS_DIR
     glb_dir = os.path.join(root, GLB_DIR_REL)
@@ -195,6 +204,8 @@ def main(argv: list[str]) -> int:
             if bid in entries:
                 out_bodies.append(entries[bid])
                 continue
+            if bid in rebuilt and args.out_dir:
+                continue                             # a scratch build holds what this script builds
             e = old.get(bid)
             f = os.path.join(root, GLB_DIR_REL, f'{bid}.glb')
             if not e or not os.path.exists(f) or G.sha256(f) != e.get('sha256'):
@@ -207,7 +218,9 @@ def main(argv: list[str]) -> int:
             return 5
         manifest = {'version': MANIFEST_VERSION, 'rigVersion': CAST_RIG_VERSION, 'animationsShared': True,
                     'clipSource': 'models/characters/zombie.glb', 'clipSourceSha256': zsha,
-                    'bones': CAST_BONES, 'pelvisRule': pelvis_rule(zref, ztargets), 'totalBytes': total, 'bodies': out_bodies}
+                    'bones': CAST_BONES, 'pelvisRule': pelvis_rule(zref, ztargets), 'totalBytes': total,
+                    **({'highBytes': sum(b['high']['bytes'] for b in out_bodies if 'high' in b)} if rebuilt and not args.out_dir else {}),
+                    'bodies': out_bodies}
         mpath = os.path.join(stage, MANIFEST_NAME)
         with open(mpath, 'w', encoding='utf-8') as fh:
             json.dump(manifest, fh, indent=2, sort_keys=False)

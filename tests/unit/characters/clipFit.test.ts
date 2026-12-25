@@ -114,7 +114,9 @@ describe.each(BODIES)('%s', (name) => {
       });
     // a body lying down may press a centimetre into the mattress, a falling one is a blur for a tenth of a second, and a gown spreads on the bottom of the bath
     const most: Partial<Record<AnyAnimState, number>> = { collapse: -30, bath: -35 };
-    expect(deep(b.fitted).filter(([n, , mm]) => mm < (most[n] ?? -15))).toEqual([]);
+    // a head as wide as the shoulders is lifted as far as a pillow lifts one; the rest of it sinks in (8 cm of a head twice as big)
+    const pillow = (n: AnyAnimState, part: string): boolean => part === 'head' && ['sleep', 'beEmbalmed', 'collapse'].includes(n);
+    expect(deep(b.fitted).filter(([n, part, mm]) => mm < (pillow(n, part) && name.includes('big head') ? -90 : most[n] ?? -15))).toEqual([]);
     const without = deep(b.plain).filter(([, , mm]) => mm < -15);
     expect(without.length, JSON.stringify(without)).toBeGreaterThan(4);
   });

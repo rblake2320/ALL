@@ -7,7 +7,7 @@ import type { Evaluation } from './audit';
 import { THRESHOLDS } from './thresholds';
 
 /** Bodies of Create-a-Zombie that have been rebuilt (W-190): both of their files go through the whole gate from then on. */
-export const REBUILT_BODY_IDS = ['walker'] as const;
+export const REBUILT_BODY_IDS = ['walker', 'boss'] as const;
 
 export const GATE_LOOKS: Look[] = [
   { body: 'classic', height: 0.5 },

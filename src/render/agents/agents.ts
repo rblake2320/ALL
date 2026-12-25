@@ -10,7 +10,7 @@ import { frameToScene, type ContentFrameLookup, type RegionFrame } from '../worl
 import type { CharacterFactory, ZombieRig } from '../contracts';
 import type { AgentState, WorldState } from '../../sim/types';
 import type { SimulationAPI } from '../../sim/contracts';
-import { ANIM_STATES, EXTRA_ANIM_STATES, EXPRESSIONS, CARRY_ITEMS, LIMB_IDS, type AnimState, type AnyAnimState, type Expression, type CarryItem, type LimbState } from '../../shared/appearance';
+import { ANIM_STATES, EXTRA_ANIM_STATES, EXPRESSIONS, CARRY_ITEMS, LIMB_IDS, type AnimState, type AnyAnimState, type Expression, type CarryItem, type LimbState, type ZombieAppearance } from '../../shared/appearance';
 import { DIM } from '../../shared/dimensions';
 import { styleKey } from '../../shared/zombieStyle';
 import { createAgentPose, interpolateAgentPose, moveSpeedScale } from './interp';
@@ -20,7 +20,7 @@ import { rayCapsule } from '../picking/rayMath';
 import { dampFactor } from '../core/math';
 import { applyShadowFlags } from '../objects/objects';
 import { isSeatedClip, seatOffset, slotSeat, type SeatOffset } from './seat';
-import { castHeightScale, heightScale, OFF_FEET_ANIMS } from '../characters/plan';
+import { bodyScale, OFF_FEET_ANIMS } from '../characters/plan';
 import { catalogSlot, isPosedRestSlot, lieLift, socialPush, socialSpacing, workFaceDist, workStandoff, workTop, WORK_FACE_DIST } from './reach';
 import { faceObjectPose, frameCentre, frameLocalTile } from '../../sim/spatial/geometry';
 
@@ -734,9 +734,8 @@ export interface StandOffset {
 const NOT_STANDING: ReadonlySet<string> = new Set(['walk', 'limp', 'crawl']);
 
 function agentScale(app: unknown): { body: string | undefined; scale: number } {
-  const ap = (app ?? {}) as { body?: unknown; height?: unknown };
-  const body = typeof ap.body === 'string' && ap.body ? ap.body : undefined;
-  return { body, scale: body ? castHeightScale(ap.height) : heightScale(ap.height) };
+  const ap = (app ?? {}) as Partial<ZombieAppearance>;
+  return { body: typeof ap.body === 'string' && ap.body ? ap.body : undefined, scale: bodyScale(ap) };
 }
 
 /**
@@ -852,9 +851,7 @@ export function seatedOffset(a: Pick<AgentState, 'active' | 'appearance'>, anim:
   if (!o) return out;
   const seat = slotSeat(o.defId, act.slot);
   if (!seat) return out;
-  const app = (a.appearance ?? {}) as { body?: unknown; height?: unknown };
-  const body = typeof app.body === 'string' && app.body ? app.body : undefined;
-  const scale = body ? castHeightScale(app.height) : heightScale(app.height);
+  const { body, scale } = agentScale(a.appearance);
   return seatOffset(seat, body, anim, scale, out);
 }
 

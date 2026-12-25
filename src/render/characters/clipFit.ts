@@ -1416,9 +1416,9 @@ function settle(poses: readonly Posed[], theirs: readonly Posed[], name: string)
   for (const p of poses) {
     p.pelvis.z += by;
     p.solve();
-    for (const foot of feet) {
+    for (const foot of feet) for (let n = 0; n < 4; n++) {
       const [i, over] = [p.id(foot), furthest(p, [foot], 1) - end];
-      if (i < 0 || !(over > 0.002)) continue;
+      if (i < 0 || !(over > 0.002)) break;
       const shin = p.turn[i - 1].clone();
       p.hinges[i - 2] = new Vector3(1, 0, 0).applyQuaternion(INV.copy(p.turn[i - 2]).invert()); // a straight leg does not tell which way its knee bends
       p.reach(i - 2, GOAL.copy(p.at[i]).setZ(p.at[i].z - over).clone());
@@ -1444,12 +1444,13 @@ export const STRIDES: ReadonlySet<string> = new Set(['walk', 'limp']);
 
 /** How fast the ground goes by under a body in these poses, `rate` of them a second (m/s): the speed of the foot, or crawling the hand, that is on it. */
 function ground(poses: Iterable<Posed>, rate: number, gait: string): number {
-  const parts = (gait === 'crawl' ? ['hand_L', 'hand_R'] : ['foot_L', 'foot_R']) as PartName[];
+  // the left leg of the limp is the one that is missing
+  const parts = (gait === 'crawl' ? ['hand_L', 'hand_R'] : gait === 'limp' ? ['foot_R'] : ['foot_L', 'foot_R']) as PartName[];
   const speeds: number[] = [];
   let before: { z: number; y: number }[] | null = null;
   for (const p of poses) {
     const now = parts.map((f) => (p.id(f) < 0 ? { z: 0, y: Infinity } : { z: p.at[p.id(f)].z, y: p.low(f) }));
-    const n = now[0].y < now[1].y ? 0 : 1;
+    const n = now.length > 1 && now[1].y < now[0].y ? 1 : 0;
     if (before && now[n].y < 0.03 && before[n].y < 0.03) speeds.push((before[n].z - now[n].z) * rate);
     before = now;
   }

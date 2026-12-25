@@ -20,13 +20,15 @@ import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
+import { SizedMoves, walkRate, type Moves } from './moves';
 import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
+import { SupportRig } from './support';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import { ARM_CHAIN, BODY_NODES, BONE_NAMES, BUILD_MORPH, FACE_MORPHS, STITCH_HIDE_MORPHS, accessoryNode, hairNode } from './names';
 import type { FaceMorph } from './names';
 import {
-  BANDS, HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, buildInfluence, carryHand, carryShown, heightScale,
+  BANDS, HATS, LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, bodyScale, buildInfluence, carryHand, carryShown,
   OFF_FEET_ANIMS, resolveAnim, seatContactHeight, visibilityPlan,
 } from './plan';
 import type { AnimPlan } from './plan';
@@ -78,6 +80,8 @@ export interface RigTemplate {
   clearance?: ClearanceShape | null;
   /** Hair trimmed to a hat, or a band let out over the hair (hats.ts), made once per pair; keyed `hair|accessory`. */
   headwear?: Map<string, THREE.BufferGeometry>;
+  /** The body's movements at any size (moves.ts), made when the first rig asks. */
+  moves?: SizedMoves;
 }
 
 /** The body zombie.glb's clips were made on, measured once; null when it cannot be. */
@@ -97,6 +101,22 @@ export function ownClip(tpl: RigTemplate, name: AnyAnimState): THREE.AnimationCl
   let c = fitted.get(name);
   if (!c) fitted.set(name, (c = fitClip(made, body, { clip: made, body }, seatContactHeight(name))));
   return c ?? null;
+}
+
+/** The starter body's movements at any size. */
+export function movesOf(tpl: RigTemplate): SizedMoves {
+  const body = animatorsBody(tpl);
+  return (tpl.moves ??= new SizedMoves({
+    clip: (name) => ownClip(tpl, name),
+    mirrored: tpl.mirrored,
+    carryPose: tpl.carryPose,
+    fit: () => body,
+    made: body,
+    refit: (name, sized, seat, size) => {
+      const made = tpl.clips.get(name);
+      return made && body ? fitClip(made, sized, { clip: made, body }, seat, size) : null;
+    },
+  }));
 }
 
 export const CROSSFADE_SEC = 0.25;
@@ -227,7 +247,10 @@ export class GltfRig implements RigImpl {
   private readonly pelvis: THREE.Object3D | null;
   private readonly head: THREE.Object3D | null;
   private readonly chains: Record<'L' | 'R', (THREE.Object3D | null)[]>;
-  private readonly carryQuats: Record<'L' | 'R', (THREE.Quaternion | null)[]>;
+  private carryQuats!: Record<'L' | 'R', (THREE.Quaternion | null)[]>;
+  /** The body's movements at its size, and what it stands or sits on for them. */
+  private moves: Moves;
+  private readonly supports: SupportRig;
   private readonly headOffset = new THREE.Vector3();
   /** Animation-only arm rotations saved before the hold layer edits them (restored before mixer.update). */
   private readonly saved: THREE.Quaternion[] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
@@ -277,10 +300,9 @@ export class GltfRig implements RigImpl {
     this.pelvis = find('pelvis');
     this.head = find('head');
     this.chains = { L: ARM_CHAIN.L.map(find), R: ARM_CHAIN.R.map(find) };
-    this.carryQuats = {
-      L: ARM_CHAIN.L.map((b) => tpl.carryPose.get(b) ?? null),
-      R: ARM_CHAIN.R.map((b) => tpl.carryPose.get(b) ?? null),
-    };
+    this.moves = movesOf(tpl).own;
+    this.supports = new SupportRig(this.object);
+    this.setCarryPose();
     this.mixer = new THREE.AnimationMixer(this.inner);
     this.faceSeed = appearanceSeed(app);
     this.face = new FaceController(this.faceSeed, tpl.lidClosure);
@@ -453,8 +475,38 @@ export class GltfRig implements RigImpl {
     for (const mb of this.buildMorphs) {
       if (mb.mesh.morphTargetInfluences) mb.mesh.morphTargetInfluences[mb.index] = b;
     }
-    this.scale = heightScale(app.height);
+    this.scale = bodyScale({ height: app.height, stature: app.stature });
     this.inner.scale.setScalar(this.scale);
+    // a chosen height has movements of its own; the few percent of `height` share the model's
+    const all = movesOf(this.tpl);
+    const moves = app.stature === undefined ? all.own : all.at(this.scale);
+    if (moves === this.moves) return;
+    this.moves = moves;
+    this.setCarryPose();
+    this.replay();
+  }
+
+  private setCarryPose(): void {
+    const at = (b: string): THREE.Quaternion | null => this.moves.carryPose.get(b) ?? null;
+    this.carryQuats = { L: ARM_CHAIN.L.map(at), R: ARM_CHAIN.R.map(at) };
+  }
+
+  /** The body has another size: what plays now goes on where it was, made for that size. */
+  private replay(): void {
+    const now = this.fades.find((f) => f.target === 1);
+    if (!now) return;
+    const time = now.action.time;
+    for (const a of this.actions.values()) {
+      a.stop();
+      this.mixer.uncacheClip(a.getClip());
+    }
+    this.fades.length = 0;
+    this.actions.clear();
+    this.play(this.plan, true);
+    const next = this.fades[0];
+    if (next) next.action.time = time;
+    this.placement = null; // what it carries is as big as before
+    this.attachCarry();
   }
 
   setLimbs(limbs: LimbState): void {
@@ -481,12 +533,12 @@ export class GltfRig implements RigImpl {
   }
 
   private clipFor(plan: AnimPlan): THREE.AnimationClip | null {
-    const base = ownClip(this.tpl, plan.clip) ?? ownClip(this.tpl, 'idle');
+    const base = this.moves.clip(plan.clip) ?? this.moves.clip('idle');
     if (!base || !plan.mirror) return base;
-    let m = this.tpl.mirrored.get(plan.clip);
+    let m = this.moves.mirrored.get(plan.clip);
     if (!m) {
       m = mirrorClip(base);
-      this.tpl.mirrored.set(plan.clip, m);
+      this.moves.mirrored.set(plan.clip, m);
     }
     return m;
   }
@@ -540,7 +592,9 @@ export class GltfRig implements RigImpl {
   }
 
   private timeScaleFor(plan: AnimPlan): number {
-    return (LOCOMOTION_ANIMS.has(plan.clip) ? this.speed : 1) * plan.timeScale;
+    if (!LOCOMOTION_ANIMS.has(plan.clip)) return plan.timeScale;
+    // a legless body that stays where it is plays its crawl slowly, on the spot
+    return plan.timeScale * (LOCOMOTION_ANIMS.has(this.requested) ? walkRate(this.speed, this.moves.pace(plan.clip) * this.scale) : this.speed);
   }
 
   /** The Style (walk, idle, stance, resting face; resolved by the handle). A new walk re-plans the current clip (its gait). */
@@ -591,6 +645,11 @@ export class GltfRig implements RigImpl {
     this.clearIn.item = null;
   }
 
+  /** A small zombie carries a smaller plate, but not one as small as it is. */
+  private thingScale(): number {
+    return this.moves.sized ? this.scale ** -0.5 : 1;
+  }
+
   /** (Re)place the carried item for the current item / clip / limbs; no-op when the placement is unchanged. */
   private attachCarry(): void {
     if (this.disposed) return;
@@ -607,6 +666,7 @@ export class GltfRig implements RigImpl {
     if (parent) {
       const obj = this.tpl.carry.create(this.carryItem, next.variant);
       if (next.matrix) next.matrix.decompose(obj.position, obj.quaternion, obj.scale);
+      obj.scale.multiplyScalar(this.thingScale());
       parent.add(obj);
       this.carryObj = obj;
       const side = next.bone.endsWith('_L') ? 'L' : next.bone.endsWith('_R') ? 'R' : null;
@@ -617,6 +677,7 @@ export class GltfRig implements RigImpl {
       if (ep) {
         const ex = this.tpl.carry.createExtra(next.extra.item);
         next.extra.matrix.decompose(ex.position, ex.quaternion, ex.scale);
+        ex.scale.multiplyScalar(this.thingScale());
         ep.add(ex);
         this.extraObj = ex;
       }
@@ -635,7 +696,7 @@ export class GltfRig implements RigImpl {
     if (s === this.speed) return;
     this.speed = s;
     for (const f of this.fades) {
-      if (LOCOMOTION_ANIMS.has(f.clip)) f.action.timeScale = this.speed * (f.clip === this.plan.clip ? this.plan.timeScale : 1);
+      if (LOCOMOTION_ANIMS.has(f.clip)) f.action.timeScale = this.timeScaleFor(f.clip === this.plan.clip ? this.plan : { clip: f.clip, mirror: false, timeScale: 1 });
     }
   }
 
@@ -690,8 +751,9 @@ export class GltfRig implements RigImpl {
     this.posture.restore();
     this.mixer.update(dt);
     // keep the seat contact (SEAT_HEIGHT, or a saddle's height) where it is whatever the zombie's height scale
-    // (offset the scaled model, absolute; blended by clip weight)
-    this.inner.position.y = seatLift > 0 ? seatLift * (1 - this.scale) : 0;
+    // (offset the scaled model, absolute; blended by clip weight); sized movements are made for the seat as it is, and
+    // what a small body stands on lifts it
+    this.inner.position.y = this.moves.sized ? this.supports.update(this.fades, this.moves) : seatLift > 0 ? seatLift * (1 - this.scale) : 0;
     this.revealCarry();
     this.frame++;
     // carry hold layer (palm placements only; anchored items are held by the clip itself)
@@ -811,6 +873,7 @@ export class GltfRig implements RigImpl {
       /* ignore */
     }
     this.detachCarry();
+    this.supports.dispose();
     disposeMaterials(this.materials);
     this.materials.length = 0;
     // bone textures are GPU resources owned by the (per-rig) skeletons

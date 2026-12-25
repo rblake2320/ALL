@@ -290,7 +290,7 @@ describe('the bodies of the game', () => {
 
   it('a hand something is grown into stays in one piece until that body is rebuilt', async () => {
     // what each of them holds is part of its own skin (W-190, W-192): the list only gets shorter
-    const grown: [string, HandSide][] = [['strongman', 'R'], ['pizza', 'L'], ['pizza', 'R'], ['fortune', 'R'], ['streamer', 'L'], ['tourist', 'R'], ['ringmaster', 'R'], ['gamer', 'L']];
+    const grown: [string, HandSide][] = [['strongman', 'R'], ['pizza', 'L'], ['pizza', 'R'], ['fortune', 'R']];
     for (const [id, side] of grown) {
       const g = await loadGlb(`models/characters/cast/${id}.glb`);
       expect(growFingers(bodyMesh(g.scene)).map((h) => h.side), `${id} ${side}`).not.toContain(side);

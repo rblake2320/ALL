@@ -4,12 +4,13 @@
  *   two edits never accumulate and undo exactly (the restore order is the reverse of the apply order), on the classic
  *   and the cast rig;
  * - the scratch idle never raises a hand that holds a sculpted prop (the shield, the cane, the phone, and the props
- *   the king's sceptre, or welded into the hand of the gamer and tourist bodies): it uses the other hand, or none.
+ *   the king's sceptre, or welded into the hand): it uses the other hand, or none.
  */
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CARRY_ITEMS, defaultAppearance, intactLimbs } from '../../../src/shared/appearance';
+import { CAST_BODY_IDS } from '../../../src/shared/cast';
 import type { LimbState, ZombieAppearance } from '../../../src/shared/appearance';
 import { createCharacterFactory } from '../../../src/render/characters/index';
 import type { ZombieRigDebug } from '../../../src/render/characters/index';
@@ -83,9 +84,8 @@ describe('the scratch keeps away from a hand that holds a prop', () => {
     expect(styleScratchArm(limbs({ armL: 'prosthetic' }), false, false, false)).toBe('L');
   });
 
-  // real cast bodies: shield / ringmaster / streamer hold a separable prop in the left hand, the boss his sceptre, gamer a welded
-  // one; the tourist's welded prop is in the right hand
-  for (const [body, propHand] of [['shield', 'L'], ['ringmaster', 'L'], ['streamer', 'L'], ['boss', 'L'], ['gamer', 'L'], ['tourist', 'R']] as const) {
+  // real cast bodies: the shield holds a separable prop in the left hand, the boss his sceptre
+  for (const [body, propHand] of [['shield', 'L'], ['boss', 'L']] as const) {
     it(`${body}: the ${propHand === 'L' ? 'left' : 'right'} hand with the prop stays put`, async () => {
       const f = auditFactory();
       await f.ready;
@@ -143,7 +143,7 @@ describe('the scratch keeps away from a hand that holds a prop', () => {
 
   it('the welded-prop table names cast bodies and hands only', () => {
     for (const [body, hand] of Object.entries(WELDED_PROP_HANDS)) {
-      expect(['gamer', 'ringmaster', 'tourist']).toContain(body);
+      expect(CAST_BODY_IDS).toContain(body);
       expect(['L', 'R']).toContain(hand);
     }
   });

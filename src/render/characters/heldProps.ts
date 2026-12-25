@@ -71,27 +71,18 @@ export function stowFor(body: string): Map<AnyAnimState, StowSpot> {
 
 /**
  * Per-look rules. Only bodies whose prop is a separate rigid island on a prop bone are listed: the other cast hand
- * props (gamer, tourist) are welded into the arm surface. The king's sceptre is a belonging of its own (belongings.ts).
+ * props are welded into the arm surface until their body is rebuilt. The king's sceptre is a belonging of its own (belongings.ts).
  */
 export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]>> = {
   shield: [{ bone: 'prop_L', hand: 'hand_L', minVerts: 200, anchor: 'chest', gap: 0.03, stow: stowFor('shield') }],
-  // the phone (16 vertices on prop_L since W-120 step 2a) dipped 6.6-7.5 mm under the floor in the crawl
-  streamer: [{ bone: 'prop_L', hand: 'hand_L', minVerts: 8, anchor: 'chest', gap: 0.02, stow: stowFor('streamer'), wear: false }],
-  // the cane became a separate island on prop_L with the cast props batch (PR #74); unstowed it went 205-231 mm
-  // under the floor through the whole legless crawl (clip gate, batch 1106)
-  ringmaster: [{ bone: 'prop_L', hand: 'hand_L', minVerts: 8, anchor: 'chest', gap: 0.03, stow: stowFor('ringmaster') }],
 };
 
 /**
  * Hand of the cast props that are welded into the hand surface (no separable island, so no HELD_PROP_RULES entry; the
  * clip gate lists them as asset residuals, tests/unit/clip-audit/crawlFloor.test.ts). The style layer's scratch idle
- * never raises a prop hand (style.ts styleScratchArm); the ringmaster's cane is also a separable island (above).
+ * never raises a prop hand (style.ts styleScratchArm).
  */
-export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({
-  gamer: 'L',
-  ringmaster: 'L',
-  tourist: 'R',
-});
+export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({});
 
 /** Prepared stow data of one prop (immutable, template-owned). */
 export interface HeldPropBinding {

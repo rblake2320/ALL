@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HINTS, HintEngine, MIN_GAP_MS, parseTutorialProgress, type HintFacts } from '../../../src/game/hints';
+import { HINTS, HintEngine, MIN_GAP_MS, missingBeds, parseTutorialProgress, type HintFacts } from '../../../src/game/hints';
+import { loadContent } from '../../../src/sim/index';
+import type { WorldState } from '../../../src/sim/types';
 
 const facts = (over: Partial<HintFacts> = {}): HintFacts => ({
   inGame: true,
@@ -15,6 +17,8 @@ const facts = (over: Partial<HintFacts> = {}): HintFacts => ({
   lowestFreshness: 90,
   anyCareer: false,
   choicePending: false,
+  hour: 12,
+  missingBeds: 0,
   ...over,
 });
 
@@ -23,6 +27,33 @@ function engine(seen: string[] = []) {
   const e = new HintEngine(seen, (ids) => persisted.push(ids));
   return { e, persisted };
 }
+
+describe('somewhere to sleep for everybody', () => {
+  const content = loadContent();
+  const home = (objects: [string, string?][]): WorldState =>
+    ({ objects: Object.fromEntries(objects.map(([defId, regionId], i) => [`o${i}`, { id: `o${i}`, defId, placement: { kind: 'floor', x: i, z: 1, rot: 0 }, ...(regionId ? { regionId } : {}) }])) }) as unknown as WorldState;
+
+  it('counts places to sleep on the own lot: a coffin is one, a double bed two, a sofa and a neighbour\'s coffin none', () => {
+    expect(missingBeds(home([['coffin_pine']]), content, 2)).toBe(1);
+    expect(missingBeds(home([['coffin_pine'], ['coffin_chillrest']]), content, 2)).toBe(0);
+    expect(missingBeds(home([['bed_normal']]), content, 2)).toBe(0);
+    expect(missingBeds(home([['coffin_pine'], ['sofa_velvet'], ['coffin_pine', 'r2']]), content, 2)).toBe(1);
+    expect(missingBeds(home([]), content, 3)).toBe(3);
+    expect(missingBeds(null as never, content, 2)).toBe(0); // no world, nothing to say
+  });
+  it('is said in the afternoon, before anybody collapses, ahead of the general tips, and only when it is true', () => {
+    const at = (over: Partial<HintFacts>): string | null => {
+      const { e } = engine(['select', 'fridge', 'needs', 'speed']);
+      e.update(facts({ sessionSeconds: 200, ...over }), 10_000, true);
+      return e.current?.id ?? null;
+    };
+    expect(at({ hour: 15, missingBeds: 1 })).toBe('beds');
+    expect(at({ hour: 23, missingBeds: 1 })).toBe('beds');
+    expect(at({ hour: 9, missingBeds: 1 })).toBe('buy');
+    expect(at({ hour: 15, missingBeds: 0 })).toBe('buy');
+    expect(HINTS.find((h) => h.id === 'beds')!.text).toMatch(/coffin/);
+  });
+});
 
 describe('HintEngine', () => {
   it('starts with the selection hint and advances as the player learns', () => {

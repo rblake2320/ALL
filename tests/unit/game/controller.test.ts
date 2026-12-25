@@ -339,7 +339,7 @@ describe('in game: interaction menu, selection, choices, phone', () => {
     h.game.chooseMenuEntry(menu.entries[0]); // has children: needs a child
     expect(h.game.menu).not.toBeNull();
     h.game.chooseMenuEntry(menu.entries[0], menu.entries[0].children![0]);
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'home_cook', target: { kind: 'object', id: 'o1' }, params: { a: 1, recipe: 'stew' } });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'home_cook', target: { kind: 'object', id: 'o1' }, params: { a: 1, recipe: 'stew' }, stay: true });
     expect(h.game.menu).toBeNull();
   });
 
@@ -438,7 +438,7 @@ describe('in game: interaction menu, selection, choices, phone', () => {
     const sim = h.gameSim();
     sim.state.agents.a2.queue.push({ uid: 77, interactionId: 'x', target: { kind: 'self' }, params: {}, source: 'player', priority: 200, queuedTick: 0 });
     h.game.cancelQueueItem(77);
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'cancel', actorId: 'a2', uid: 77 });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'cancel', actorId: 'a2', uid: 77, stay: true });
   });
 
   it('Escape chain: menu → buy placement → pause menu; open dialogs are left to the UI', async () => {

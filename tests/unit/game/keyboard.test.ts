@@ -148,6 +148,16 @@ describe('UI-origin filtering', () => {
     expect(isActivationTarget(el('BUTTON'), 'KeyW')).toBe(false);
     expect(isActivationTarget(el('CANVAS'), 'Space')).toBe(false);
   });
+  it('a button that was clicked with the mouse does not keep Space from pausing; one reached with the keyboard does', () => {
+    // a browser says which of the two it was: only keyboard focus is :focus-visible on a button
+    const clicked = { ...el('BUTTON'), matches: () => false };
+    const tabbed = { ...el('BUTTON'), matches: (s: string) => s === ':focus-visible' };
+    expect(isActivationTarget(clicked, 'Space')).toBe(false);
+    expect(isActivationTarget(tabbed, 'Space')).toBe(true);
+    // Enter stays with the button either way, and a browser that does not know the question keeps the old answer
+    expect(isActivationTarget(clicked, 'Enter')).toBe(true);
+    expect(isActivationTarget({ ...el('BUTTON'), matches: () => { throw new Error('unknown pseudo-class'); } }, 'Space')).toBe(true);
+  });
   it('browser defaults (F5 reload, F1, F3, F10) are always suppressed in game', () => {
     expect(shouldPreventDefault(null, 'F5')).toBe(true);
     expect(shouldPreventDefault(null, 'F3')).toBe(true);

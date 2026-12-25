@@ -145,6 +145,7 @@ interface ElementLike {
   isContentEditable?: boolean;
   getAttribute?(name: string): string | null;
   closest?(selector: string): unknown;
+  matches?(selector: string): boolean;
 }
 
 /** Text fields, selects, sliders, contenteditable: their keys belong to the UI. */
@@ -177,15 +178,27 @@ export function isUiOwnedTarget(t: unknown): boolean {
   }
 }
 
-/** Buttons/links activate on Space/Enter; let them. */
+/**
+ * Buttons/links activate on Space/Enter; let them. But a button that was clicked with the mouse keeps the focus without
+ * showing it, and Space then has to pause the game, as it always does: only a button reached with the keyboard owns it.
+ */
 export function isActivationTarget(t: unknown, code: string): boolean {
   if (code !== 'Space' && code !== 'Enter' && code !== 'NumpadEnter') return false;
   if (!t || typeof t !== 'object') return false;
   const el = t as ElementLike;
+  if (code === 'Space' && focusedByMouse(el)) return false;
   const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
   if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
   const role = typeof el.getAttribute === 'function' ? el.getAttribute('role') : null;
   return role === 'button' || role === 'menuitem' || role === 'tab' || role === 'checkbox' || role === 'switch' || role === 'option';
+}
+
+function focusedByMouse(el: ElementLike): boolean {
+  try {
+    return typeof el.matches === 'function' && !el.matches(':focus-visible');
+  } catch {
+    return false; // a browser that does not know the question
+  }
 }
 
 /** Browser defaults we must suppress in game (F5 reload, ctrl+S save page, F1 help, F3 find, Tab focus, ...). */

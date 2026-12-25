@@ -33,7 +33,7 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
   2K maps) for the High/Ultra graphics levels and a low file (8.8k tris, 1K) inside the cast budget for the rest.
 - Everything else, the Classic starter and the 25 cast bodies included, keeps the rules above.
 - "Not horror realism" still holds for the world. The tier must fit E10+ (D-085): mild blood only; no exposed bone,
-  teeth or jaw through torn flesh, no empty eye sockets, no organs or deep wounds. Exception: blood in Arcade Fight (D-091). Wound add-on parts stay out. Provenance: `tools/blender/cast/premium/PROVENANCE.md`.
+  teeth or jaw through torn flesh, no empty eye sockets, no organs or deep wounds. Exception: blood in Arcade Fight (D-101). Wound add-on parts stay out. Provenance: `tools/blender/cast/premium/PROVENANCE.md`.
 
 ## Characters (zombies)
 - Stylised chibi-adjacent proportions: head ~1/4.5 of height, big expressive eyes (droopy lids), small nose, wide thin mouth,

@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ANIM_STATES, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
+import { ANIM_STATES, CARRY_ITEMS, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
 import type { AnyAnimState } from '../../shared/appearance';
 import { CAST_BODY_IDS, castBody, isCastBodyId } from '../../shared/cast';
 import type { CastBodyDef, CastBodyId } from '../../shared/cast';
@@ -21,12 +21,13 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
-import { fitClip, measureFitBody, roomToCarry, withHands, type FitBody } from './clipFit';
+import { fitClip, handSkin, measureFitBody, roomToCarry, withHands, type FitBody } from './clipFit';
 import { stripClip } from './clips';
 import { SizedMoves } from './moves';
 import { bindBelonging, type BelongingBinding } from './belongings';
 import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
-import { handWork, type HandWork } from './handPoses';
+import { handCarrying, handWork, type HandWork } from './handPoses';
+import { PALM_OFFSET } from './carry';
 import { HELD_PROP_RULES, prepareHeldProps } from './heldProps';
 import type { HeldPropBinding } from './heldProps';
 import { BONE_NAMES } from './names';
@@ -223,6 +224,8 @@ export interface CastTemplate {
   readonly heldProps: readonly HeldPropBinding[];
   /** The hands in which fingers were found (fingers.ts): none, one or both. */
   readonly hands: readonly Hand[];
+  /** How much higher than its palm bone says something lies on the open hand (m), by `item side`. */
+  readonly palm: ReadonlyMap<string, number>;
   /** How the fingers of a hand close round a bar. */
   readonly bar: ReadonlyMap<HandSide, Grip>;
   /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
@@ -449,6 +452,21 @@ export function disposeCastScene(scene: THREE.Object3D | null | undefined): void
  * Build the immutable template for one cast body from its parsed glTF. Throws when the asset is structurally
  * unusable (no skinned mesh, no pelvis/head bones); the library then reports the body as failed.
  */
+/** A plate stands on this much of its bottom, from the middle (m). */
+const FOOT = 0.085;
+
+/**
+ * How high the open hand is under something that stands at the origin of `frame` (in the space of the hand bone, y up):
+ * there it rests. The sculpted hand, thumb up, had carried it on the thumb.
+ */
+function palmTop(frame: THREE.Matrix4, skin: readonly THREE.Vector3[]): number {
+  const inv = frame.clone().invert();
+  const at = new THREE.Vector3();
+  let top = -Infinity;
+  for (const p of skin) if (Math.hypot(at.copy(p).applyMatrix4(inv).x, at.z) < FOOT) top = Math.max(top, at.y);
+  return Number.isFinite(top) ? top : 0;
+}
+
 export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManifestEntry, classic: RigTemplate | null): CastTemplate {
   const scene = gltf.scene;
   if (!scene) throw new Error(`cast ${id}: no scene`);
@@ -579,6 +597,21 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       poseHand(h, at, HAND_POSES[work === 'bar' ? 'fist' : work], work === 'bar' ? bar.get(h.side)! : null);
     }
   };
+  const palm = new Map<string, number>();
+  if (hands.length) {
+    setHands('open', 'open');
+    const skin = handSkin(scene);
+    for (const [name, a] of anchors) {
+      const on = a.items.has('plate') ? skin.get(a.bone) : undefined;
+      if (on) anchors.set(name, { ...a, matrix: a.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(0, palmTop(a.matrix, on), 0)) });
+    }
+    for (const { side } of hands) {
+      const [prop, on] = [scene.getObjectByName(`prop_${side}`), skin.get(`hand_${side}`)];
+      if (!prop || !on || prop.parent?.name !== `hand_${side}`) continue;
+      prop.updateMatrix();
+      for (const item of CARRY_ITEMS) if (handCarrying(item) === 'open') palm.set(`${item} ${side}`, palmTop(prop.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(...PALM_OFFSET[item])), on));
+    }
+  }
   setHands('relaxed', 'relaxed');
   const mirrored = new Map<string, THREE.AnimationClip>();
   const fit = measureFitBody(scene);
@@ -601,7 +634,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   /** The arm that carries has room beside this body as it stands and walks; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, moves: null as unknown as SizedMoves,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, palm, moves: null as unknown as SizedMoves,
     get carryPose(): Map<string, THREE.Quaternion> {
       return (carrying ??= fit ? roomToCarry(carryPose, fit, [tpl.clip('idle'), tpl.clip('walk')]) : carryPose);
     },

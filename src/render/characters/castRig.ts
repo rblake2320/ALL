@@ -674,6 +674,7 @@ export class CastRig implements RigImpl {
     if (parent) {
       const obj = this.carryLib.create(this.carryItem, next.variant);
       if (next.matrix) next.matrix.decompose(obj.position, obj.quaternion, obj.scale);
+      else obj.position.y = this.tpl.palm.get(`${this.carryItem} ${this.hand}`) ?? 0;
       obj.scale.multiplyScalar(this.thingScale());
       parent.add(obj);
       this.carryObj = obj;

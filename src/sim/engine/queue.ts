@@ -83,11 +83,11 @@ export function playerCancellable(eng: Engine, run: { interactionId: string; pha
   return def.interruptible !== false || run.phase !== 'run';
 }
 
-/** The player has spoken: free will waits this long (game minutes), or a few minutes when the zombie is starving or about to collapse. A longer wait that already runs stays. */
+/** The player has spoken: free will waits this long (game minutes), or a few minutes when the zombie is starving or about to collapse. A longer wait that already runs stays, unless it has become that urgent. */
 export function holdFreeWill(eng: Engine, agent: AgentState, minutes: number): void {
   const urgent = agent.status.feral || num(agent.needs.hunger, 50) <= HOLD_URGENT_NEED || num(agent.needs.energy, 50) <= HOLD_URGENT_NEED;
   const until = eng.state.tick + minutesToTicks(urgent ? Math.min(minutes, HOLD_URGENT_MIN) : minutes);
-  agent.status.autonomyCooldownUntil = Math.max(num(agent.status.autonomyCooldownUntil, 0), until);
+  agent.status.autonomyCooldownUntil = urgent ? until : Math.max(num(agent.status.autonomyCooldownUntil, 0), until);
 }
 
 /** Cancel a queued or active item. `player` respects the interruptible flag. */

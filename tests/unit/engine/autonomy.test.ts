@@ -275,6 +275,20 @@ describe('orders come first', () => {
     expect(until(sim, () => ['fx_snack', 'fx_dinner'].includes(busyWith(a) ?? ''), minutes(30))).toBeLessThan(minutes(8));
   });
 
+  it('a need that becomes urgent during a wait cuts that wait short at the next order', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { hunger: 30, energy: 80 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    firstPick(sim, a);
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true });
+    until(sim, () => busyWith(a) === null);
+    a.needs.hunger = 6;
+    sim.dispatch({ type: 'queue', actorId: a.id, interactionId: ENGINE_INTERACTIONS.goHere, target: { kind: 'tile', x: 12, z: 12 }, stay: true });
+    until(sim, () => a.active?.source === 'player');
+    until(sim, () => a.active === null && a.queue.length === 0);
+    expect(a.status.autonomyCooldownUntil - sim.state.tick).toBeLessThanOrEqual(minutes(3));
+  });
+
   it('what a zombie finishes of its own accord holds nothing up', () => {
     const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { hunger: 20, fun: 10, energy: 90, hygiene: 90, social: 90 } });
     const a = agents[0];

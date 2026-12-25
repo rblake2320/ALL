@@ -6,6 +6,7 @@ import {
   SHIFT_AGNOSTIC,
   formatCombo,
   isActivationTarget,
+  PointerFocus,
   isEditableTarget,
   matchCombo,
   parseCombo,
@@ -149,14 +150,19 @@ describe('UI-origin filtering', () => {
     expect(isActivationTarget(el('CANVAS'), 'Space')).toBe(false);
   });
   it('a button that was clicked with the mouse does not keep Space from pausing; one reached with the keyboard does', () => {
-    // a browser says which of the two it was: only keyboard focus is :focus-visible on a button
-    const clicked = { ...el('BUTTON'), matches: () => false };
-    const tabbed = { ...el('BUTTON'), matches: (s: string) => s === ':focus-visible' };
-    expect(isActivationTarget(clicked, 'Space')).toBe(false);
-    expect(isActivationTarget(tabbed, 'Space')).toBe(true);
-    // Enter stays with the button either way, and a browser that does not know the question keeps the old answer
-    expect(isActivationTarget(clicked, 'Enter')).toBe(true);
-    expect(isActivationTarget({ ...el('BUTTON'), matches: () => { throw new Error('unknown pseudo-class'); } }, 'Space')).toBe(true);
+    const [clicked, tabbed] = [el('BUTTON'), el('BUTTON')];
+    const f = new PointerFocus();
+    f.pointer();
+    f.focusIn(clicked);
+    f.key(); // the very press of Space: the browser would now call the button :focus-visible
+    expect(isActivationTarget(clicked, 'Space', f.target)).toBe(false);
+    expect(isActivationTarget(clicked, 'Enter', f.target)).toBe(true); // Enter stays with the button
+    f.focusIn(tabbed);
+    expect(isActivationTarget(tabbed, 'Space', f.target)).toBe(true);
+    // clicked where the keyboard had already put the focus: nothing moves, and the mouse was last
+    f.pointer();
+    f.clicked(tabbed);
+    expect(isActivationTarget(tabbed, 'Space', f.target)).toBe(false);
   });
   it('browser defaults (F5 reload, F1, F3, F10) are always suppressed in game', () => {
     expect(shouldPreventDefault(null, 'F5')).toBe(true);

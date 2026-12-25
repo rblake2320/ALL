@@ -15,7 +15,7 @@ cast remains available in the Body tab. Premium-body ownership rules are unchang
 
 | Preset | Existing body | Personality | Life goal | Height at asset scale | Triangles | GLB bytes |
 |---|---|---|---|---:|---:|---:|
-| The New Arrival | `walker` | Cheerful, Bookworm, Neat Freak | Master Preserver | 1.72 m | 8,799 | 617,192 |
+| The New Arrival | `walker` | Cheerful, Bookworm, Neat Freak | Master Preserver | 1.72 m | 8,800 (30,000 on High and Ultra) | 570,256 (2,742,308) |
 | The Fixer | `hardhat` | Ambitious, Neat Freak, Loner | Renaissance Corpse | 1.78 m | 8,798 | 642,832 |
 | The Caretaker | `nurse` | Neat Freak, Bookworm, Cheerful | Master Preserver | 1.70 m | 8,799 | 598,756 |
 | The Night Reader | `granny` | Bookworm, Night Owl, Loner | Renaissance Corpse | 1.58 m | 8,800 | 788,644 |

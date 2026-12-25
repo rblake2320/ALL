@@ -71,7 +71,7 @@ export function stowFor(body: string): Map<AnyAnimState, StowSpot> {
 
 /**
  * Per-look rules. Only bodies whose prop is a separate rigid island on a prop bone are listed: the other cast hand
- * props (boss, gamer, tourist) are welded into the arm surface until W-120 step 2b cuts them free.
+ * props (gamer, tourist) are welded into the arm surface. The king's sceptre is a belonging of its own (belongings.ts).
  */
 export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]>> = {
   shield: [{ bone: 'prop_L', hand: 'hand_L', minVerts: 200, anchor: 'chest', gap: 0.03, stow: stowFor('shield') }],
@@ -88,7 +88,6 @@ export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]
  * never raises a prop hand (style.ts styleScratchArm); the ringmaster's cane is also a separable island (above).
  */
 export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({
-  boss: 'L',
   gamer: 'L',
   ringmaster: 'L',
   tourist: 'R',

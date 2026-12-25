@@ -651,8 +651,8 @@ const [LIFT, TILT] = [0.06, 0.6];
 
 /** What a body lies on; its neck carries the head. */
 const BACK = ['pelvis', 'spine', 'chest'] as const;
-/** Furthest a neck bends to lift the head (rad); what is still too low then sinks into the pillow. */
-const NOD = 1;
+/** Furthest a neck bends to lift the head (rad): as far as a pillow does. What is still too low then, a veil or a ponytail, sinks into it. */
+const NOD = 0.52;
 
 /** A head bigger than the animator's would lie in the floor or the mattress: the neck lifts it until it lies on it, as on a pillow, while the back stays where it is. */
 function pillow(p: Posed): void {
@@ -1007,49 +1007,68 @@ function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L'
 }
 const [V5, V6] = [new Vector3(), new Vector3()];
 
+/** Moments of a movement at which a carrying arm must have room. */
+const MOMENTS = [0, 0.25, 0.5, 0.75] as const;
+
 /** What is carried on a palm: its middle is this far from the wrist, and it is this wide to every side (m). */
 const [CARRIED, WIDE] = [0.13, 0.13];
 
 /**
  * The pose in which an arm carries something before the body, with room for this body: the arm turns outward from the
- * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands in `idle`. The palm
- * stays as level as it was. A pose that has room comes back as it was.
+ * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands and moves in `during`.
+ * The palm stays as level as it was. A pose that has room comes back as it was.
  */
-export function roomToCarry(pose: Map<string, Q>, body: FitBody, idle: THREE.AnimationClip | null): Map<string, Q> {
+export function roomToCarry(pose: Map<string, Q>, body: FitBody, during: readonly (THREE.AnimationClip | null)[]): Map<string, Q> {
   const g = body.girth;
   if (!g) return pose;
   const out = new Map(pose);
   for (const side of ['L', 'R'] as const) {
-    const p = new Posed(body);
-    const upper = p.id(`upperarm_${side}`);
     const names = [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
-    if (upper < 0 || !names.every((n) => pose.has(n))) continue;
-    if (idle) reader(idle, body)(idle.duration / 2, p);
-    names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
-    p.solve();
-    const slack = (): number => {
+    if (!names.every((n) => pose.has(n))) continue;
+    const moments = during.flatMap((clip) => (clip ? MOMENTS.map((t) => [clip, t] as const) : []));
+    const stands = moments.map(([clip, t]) => {
+      const p = new Posed(body);
+      reader(clip, body)(clip.duration * t, p);
+      return p;
+    });
+    if (!stands.length) stands.push(new Posed(body));
+    const upper = stands[0].id(`upperarm_${side}`);
+    if (upper < 0) continue;
+    for (const p of stands) {
+      names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
+      p.solve();
+    }
+    const slack = (p: Posed): number => {
       const [elbow, wrist] = [p.at[upper + 1], p.at[upper + 2]];
       const thing = V5.set(0, CARRIED, 0).applyQuaternion(p.turn[upper + 2]).add(wrist);
       return Math.min(...([[V6.copy(elbow).lerp(wrist, 0.5), 0.8 * g.elbow], [wrist, 0.05], [thing, WIDE]] as const).map(([at, need]) => besideTrunk(p, at) - need));
     };
-    if (slack() >= 0) continue;
+    if (stands.every((p) => slack(p) >= 0)) continue;
+    const p = stands[0];
     const [q0, level] = [p.q[upper].clone(), p.turn[upper + 2].clone()];
     const way = side === 'L' ? 1 : -1;
-    const turn = new Quaternion();
+    /** The arm turned outward by this much, against the body as it stands at each moment. */
+    const swing = (at: Posed, turn: Q): void => {
+      at.q[upper].copy(q0);
+      at.solve(upper, upper + 3);
+      at.bend(upper, turn, 0);
+      at.solve(upper, upper + 3);
+    };
     let best = { cost: Infinity, turn: new Quaternion() };
     for (let yaw = 0; yaw <= 1.25; yaw += 0.1) for (let lift = 0; lift <= 0.7; lift += 0.1) {
-      p.q[upper].copy(q0);
-      p.solve(upper, upper + 3);
-      turn.setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
-      p.bend(upper, turn.clone(), 0);
-      p.solve(upper, upper + 3);
-      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -slack());
-      if (cost < best.cost) best = { cost, turn: turn.clone() };
+      const turn = new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
+      swing(p, turn);
+      const kept = p.q[upper].clone();
+      let least = slack(p);
+      for (const at of stands.slice(1)) {
+        at.q[upper].copy(kept);
+        at.solve(upper, upper + 3);
+        least = Math.min(least, slack(at));
+      }
+      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -least);
+      if (cost < best.cost) best = { cost, turn };
     }
-    p.q[upper].copy(q0);
-    p.solve(upper, upper + 3);
-    p.bend(upper, best.turn, 0);
-    p.solve(upper, upper + 3);
+    swing(p, best.turn);
     // level as before, and turned with the arm, so that the wrist does not have to make up for it
     p.face(upper + 2, new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(best.turn.y, best.turn.w)).multiply(level));
     names.forEach((n, k) => out.set(n, p.q[upper + k].clone()));

@@ -7,7 +7,7 @@
  *   UPDATE_HELD_PROP_FIT=1 npx vitest run tests/unit/clip-audit/heldPropFit.test.ts
  * The full sweep runs in `npm run clip:gate`; `npm test` always runs the table/rule check and the owner-report case.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BELONGINGS } from '../../../src/render/characters/belongings';
@@ -61,6 +61,7 @@ export const HELD_PROP_FIT: Readonly<Record<string, Readonly<Record<string, 'bac
 ${rows.join('\n')}
 };
 `);
+      mkdirSync(resolve(ROOT, 'dev/out'), { recursive: true }); // not there in a fresh clone
       writeFileSync(resolve(ROOT, 'dev/out/heldPropFit-report.txt'), report.join('\n') + '\n');
     } else expect(table).toEqual(HELD_PROP_FIT);
   }, 600_000);

@@ -353,7 +353,7 @@ describe('the king and his sceptre', () => {
   });
 
   it('puts it on his back when he needs the hand, orb up, and takes it again', () => {
-    for (const anim of ['cook', 'standEat', 'read', 'exercise', 'cry'] as const) {
+    for (const anim of ['standEat', 'read', 'exercise', 'paint', 'phone'] as const) {
       poseRig(king, { anim }, ORIGIN, 0.5);
       const s = state();
       expect(s.size, anim).toBeCloseTo(king.rig.root.getObjectByName('hand_L')!.getWorldScale(new V()).x, 3);
@@ -365,8 +365,8 @@ describe('the king and his sceptre', () => {
     expect(state().fist.distanceTo(state().hand)).toBeLessThan(IN_HAND);
   });
 
-  it('has nothing in the way when he sits, and both hands do what the clip says', () => {
-    for (const anim of ['sit', 'sitEat', 'sitTV', 'sitComputer'] as const) {
+  it('has nothing in the way when he sits, or bends so far that it would swing into what is behind him', () => {
+    for (const anim of ['sit', 'sitEat', 'sitTV', 'sitComputer', 'clean', 'mourn', 'crawl'] as const) {
       poseRig(king, { anim }, ORIGIN, 0.5);
       expect(state().size, anim).toBeLessThan(1e-6);
     }

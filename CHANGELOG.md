@@ -7,6 +7,10 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **Hands with fingers, on every zombie whose shape has them, a player's own character included (W-192).** They hang relaxed, wave open, clench in anger, lie flat when crawling, type at the
+  computer and close round a fork, a handlebar or a broom.
+- **The Big Lug is new, and so is his sceptre (W-190, W-192).** The king is rebuilt from scratch with empty hands. The sceptre is an object of its own now: he carries it upright in his fist, raises it when he
+  cheers, wears it on his back when he reads or eats standing, and has both hands free when he sits.
 - **The Walker is new (W-190).** The first of the zombies in Create-a-Zombie rebuilt from scratch: a grown-up figure with pores, stitches, worn denim and separate fingers, in a
   detailed version for High and Ultra and a light one for everything else. Existing Walkers in saved games get the new look; nothing else about them changes.
 - **Game Modes and Arcade Fight.** A new Game Modes entry in the main menu and the pause menu, for profiles of 15 and over. Arcade Fight is one on one against the computer: best of three rounds in the Boneyard Ring, with punches, kicks, throws, blocks, combos and a power move, three skill levels, keyboard, touch and game controller (Xbox and PlayStation layouts). Fight as any body you have, your own characters or the zombies of your home; a body is only a look, all fighters are equally strong. A home that was being played stops, is saved, and continues exactly where it was. See `docs/ARCADE_FIGHT.md`.

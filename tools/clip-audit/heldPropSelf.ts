@@ -59,8 +59,11 @@ export async function propSelf(body: BodyId, anim: AnimState, side: 'L' | 'R', s
   return out;
 }
 
-/** From the middle of a tile to the wall behind it, and the audit's threshold (m). */
-const BEHIND = 0.5 + 0.015;
+/**
+ * How far behind the middle of its tile a body may swing what it wears on its back (m). A wall there, half a metre back, is
+ * rare, and a hand's breadth in it is better than a thing that vanishes; a body that bends to the floor swings it much further.
+ */
+const BEHIND = 0.62;
 
 /** Deepest the prop may sit in its own body (mm): the audit's penetration FAIL threshold. */
 export const PROP_SELF_MAX_MM = 15;
@@ -80,7 +83,7 @@ export interface FitRow {
  *   around the body) · every other clip -> hand, back (worn props only), away - but the idle's spot first, so a prop
  *   that cannot hang in the idle hand is worn the same way in every standing clip instead of swapping at each one.
  * A candidate is accepted when the prop stays within PROP_SELF_MAX_MM of the body surface over the whole clip, and, on the
- * back of a body that has it as an object of its own, inside the tile the body stands on.
+ * back of a body that has it as an object of its own, does not swing far behind the body.
  * Measuring mutates the rule's live stow map; it is left holding the chosen table.
  */
 export async function chooseFit(body: BodyId, samples = 6): Promise<Record<string, FitRow>> {

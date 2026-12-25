@@ -13,6 +13,7 @@
  * header is readable at the top of an exported file. Formatting is irrelevant to verification:
  * hashes are computed over the canonical re-serialization of the parsed values.
  */
+import { worldSchemaOf } from './lineage';
 import type { SaveMeta } from './contracts';
 import { canonicalJson } from './canonicalJson';
 import { isIsoTimestamp, sanitizeMeta, sanitizeSlotName } from './meta';
@@ -140,8 +141,11 @@ export async function verifyEnvelope(obj: unknown, maxSchemaVersion: number): Pr
     const sv = obj.schemaVersion;
     if (typeof sv !== 'number' || !Number.isInteger(sv) || sv < 1) return fail('corrupt', 'save header is damaged (schemaVersion)');
     if (payload.schemaVersion !== sv) return fail('corrupt', `schema version mismatch between header (v${sv}) and payload`);
-    if (sv > maxSchemaVersion) {
-      return fail('future_version', `save uses world schema v${sv}, this build supports up to v${maxSchemaVersion} — update the game to load it`);
+    // A save of a world with an import lineage is stored at world schema + LINEAGE_SCHEMA_OFFSET (lineage.ts, D-091):
+    // what has to be understood here is the world schema it carries.
+    const worldSv = worldSchemaOf(sv).schema;
+    if (worldSv > maxSchemaVersion) {
+      return fail('future_version', `save uses world schema v${worldSv}, this build supports up to v${maxSchemaVersion} — update the game to load it`);
     }
 
     // Header fields are covered by headerSha256, but a hand-made or legacy file may still be odd:

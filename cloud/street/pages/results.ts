@@ -30,7 +30,7 @@ export function screenLines(s: SpotSummary): ResultLine[] {
     { label: 'Longest wait for news of the others', value: `${whole(s.gapMax)} ms`, target: `${whole(TARGETS.gapMax)} ms`, ok: s.gapMax <= TARGETS.gapMax },
     { label: 'Pulled back by the street', value: `${one(s.pullsPerMinute)} a minute`, target: `${TARGETS.pullsPerMinute} a minute`, ok: s.pullsPerMinute <= TARGETS.pullsPerMinute },
     { label: 'Lost connections', value: whole(s.reconnects), target: 'none', ok: s.reconnects <= TARGETS.reconnects },
-    { label: 'Graphics chip', value: s.noGpu ? 'not used: the processor draws the pictures' : 'used', target: 'used', ok: !s.noGpu },
+    { label: 'Graphics chip', value: { used: 'used', none: 'not used: the processor draws the pictures', unknown: 'the browser does not say' }[s.chip], target: 'used', ok: s.chip === 'unknown' ? null : s.chip === 'used' },
     info('Picture quality the game chose', s.levelMin === s.levelMax ? LEVELS[s.levelMax] : `${LEVELS[s.levelMin]} to ${LEVELS[s.levelMax]}`),
     info('Picture size', `${one(s.kpx / 1000)} million pixels`),
     info('Data received', `${whole(s.kbPerMinute)} kB a minute`),
@@ -56,16 +56,25 @@ export function streetLines(s: ServerSummary, run: Pick<RunInfo, 'restarts'>): R
   ];
 }
 
-export function resultCards(run: Pick<RunInfo, 'restarts'>, rows: readonly RunRow[]): ResultCard[] {
-  return [
-    { title: 'The street', lines: streetLines(summarizeServer(rows.map((r) => ({ at: r.at, d: r.street }))), run) },
-    ...summarizePages(pageRowsOf(rows)).map((s) => ({ title: `Screen ${s.spot}`, lines: screenLines(s) })),
-  ];
+/** A screen reports every ten seconds and may miss two reports. One that was silent for longer before the end had gone. */
+const GONE_AFTER_S = 25;
+const NEVER = 'Never reported';
+/** The street first, then every screen that took part, in the order of their numbers: also one that never reported. */
+export function resultCards(run: Pick<RunInfo, 'restarts' | 'screens'>, rows: readonly RunRow[]): ResultCard[] {
+  const end = rows.at(-1)?.at ?? 0;
+  const heard = new Map(summarizePages(pageRowsOf(rows)).map((s) => [s.spot, s]));
+  const cards = Array.from({ length: Math.max(run.screens, ...heard.keys()) }, (_, i): ResultCard => {
+    const s = heard.get(i + 1);
+    const lines = s ? screenLines(s) : [{ label: NEVER, value: 'no numbers came from this screen', target: 'a report every 10 seconds', ok: false }];
+    if (s && end - s.lastAt > GONE_AFTER_S) lines.unshift({ label: 'Gone before the end', value: `last heard of after ${one(s.lastAt / 60)} of ${one(end / 60)} minutes`, target: 'there until the end', ok: false });
+    return { title: `Screen ${i + 1}`, lines };
+  });
+  return [{ title: 'The street', lines: streetLines(summarizeServer(rows.map((r) => ({ at: r.at, d: r.street }))), run) }, ...cards];
 }
 
 /** One sentence for the top of a run's results. */
 export function verdict(cards: readonly ResultCard[]): { ok: boolean | null; text: string } {
-  if (cards.length < 2) return { ok: null, text: 'No screen reported during this run, so there is nothing to judge.' };
+  if (cards.slice(1).every((c) => c.lines[0].label === NEVER)) return { ok: null, text: 'No screen reported during this run, so there is nothing to judge.' };
   const misses = cards.flatMap((c) => c.lines.filter((l) => l.ok === false).map((l) => `${c.title}: ${l.label.toLowerCase()}`));
   return misses.length === 0
     ? { ok: true, text: `It held up: the street and ${cards.length - 1 === 1 ? 'the one screen' : `all ${cards.length - 1} screens`} stayed within every target.` }

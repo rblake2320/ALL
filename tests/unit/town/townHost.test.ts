@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../../../src/shared/appearance';
 import { lookOf, parseServerMessage, TOWN_PROTOCOL_VERSION, type ServerMsg, type SnapMsg } from '../../../src/shared/townNet/protocol';
-import { GIVE_UP_TICKS, HOLD_TICKS, TickClock, TownHost, type Conn, type HostOptions } from '../../../src/shared/townNet/host';
+import { BURST_SECONDS, DEFAULT_MESSAGES_PER_SECOND, GIVE_UP_TICKS, HOLD_TICKS, TickClock, TownHost, type Conn, type HostOptions } from '../../../src/shared/townNet/host';
 import { ROOM_CAPACITY, SNAP_EVERY_TICKS, TOWN_TICK_HZ } from '../../../src/shared/townNet/room';
 import { PAGE_FIELDS } from '../../../src/shared/townNet/report';
 
@@ -114,6 +114,38 @@ describe('one broken connection never takes the town down', () => {
     expect(town.counters.faults).toBe(1);
     expect(b.c.closed).toBe(false);
     expect(town.playerCount).toBe(1);
+  });
+
+  it('a line that stalls for ten seconds while its player walks delivers everything at once: they stay', () => {
+    // what a walking page sends in that time with a test run on: ten step messages and one keep-alive a second, a report
+    const { town, join, run } = setup();
+    const a = join();
+    run(TOWN_TICK_HZ * 10);
+    let seq = 1;
+    for (let s = 0; s < 10; s++) {
+      for (let n = 0; n < 10; n++, seq += 3) town.message(a.c, JSON.stringify({ t: 'in', seq, k: 0, m: [[1000, 0], [1000, 0], [1000, 0]] }));
+      town.message(a.c, '{"t":"ping","c":1,"k":0}');
+    }
+    town.message(a.c, JSON.stringify({ t: 'rep', run: 1, d: PAGE_FIELDS.map(() => 0) }));
+    expect([a.bye(), a.c.closed, town.counters.faults]).toEqual([undefined, false, 0]);
+    // and the next one is no shock either, once the line has flowed for a while
+    run(TOWN_TICK_HZ * 10);
+    for (let n = 0; n < 100; n++, seq += 3) town.message(a.c, JSON.stringify({ t: 'in', seq, k: 0, m: [[0, 1000], [0, 1000], [0, 1000]] }));
+    expect(a.c.closed).toBe(false);
+  });
+  it('control: more than any stall can hold back is a flood, and over time only the steady pace is let through', () => {
+    const { town, join, run, ping } = setup();
+    const flood = join();
+    const most = DEFAULT_MESSAGES_PER_SECOND * BURST_SECONDS;
+    for (let n = 1; n < most; n++) ping(flood.c, 0); // the hello was the first one
+    expect(flood.c.closed).toBe(false);
+    ping(flood.c, 0);
+    expect(flood.bye()).toEqual({ t: 'bye', reason: 'tooFast' });
+    const fast = join();
+    run(TOWN_TICK_HZ * 30, () => {
+      if (!fast.c.closed) for (let n = 0; n < 2; n++) ping(fast.c, 0); // 60 a second
+    });
+    expect(fast.bye()).toEqual({ t: 'bye', reason: 'tooFast' });
   });
 
   it('messages delivered after a connection was ended are ignored', () => {

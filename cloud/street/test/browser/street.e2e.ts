@@ -9,7 +9,7 @@ import type { InviteView, OwnerState, RunDetail } from '../../src/api';
 import { resultCards } from '../../pages/results';
 import { sleep, TestStreet } from '../street';
 import { axeProblems, fitsEverywhere, launch, shot, type Browser } from './browser';
-import { agree, is, others, players, pulls, self, status, visit, type Visitor } from './visitor';
+import { agree, is, others, PHONE, players, pulls, self, status, visit, type Visitor } from './visitor';
 
 /** A better look must not come at the price of a street that a phone cannot open: raise this knowingly, with a measurement. */
 const FIRST_VISIT_MB = 15;
@@ -66,6 +66,38 @@ it('two people see each other, and one watches the other walk', async () => {
   await shot(a.page, 'street-two');
 });
 
+it('somebody on a phone walks with a finger: the zombie follows it and stops with it, the page does not move', async () => {
+  const p = await visit(browser, s, `/#i=${(await s.invite('Phone')).code}`, PHONE);
+  await p.page.getByRole('button', { name: 'I am 18 or over. Go in' }).tap();
+  await players(p, 3);
+  const from = await self(p);
+  const finger = await p.ctx.newCDPSession(p.page); // real touches, which the browser may also take for scrolling
+  const touch = (type: string, x?: number, y?: number): Promise<void> => finger.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  await touch('touchStart', 180, 560);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', 180 + i * 10, 560 + i * 4);
+  /** How far they get from `p0` while the finger does nothing; by distance, as this screen shows few pictures a second. */
+  const walksOn = async (p0: { x: number; z: number }, tiles: number): Promise<{ x: number; z: number }> => {
+    for (let i = 0; ; i++) {
+      const at = await self(p);
+      if (Math.hypot(at.x - p0.x, at.z - p0.z) >= tiles) return at;
+      expect(i, 'the zombie stands although the finger is down').toBeLessThan(150);
+      await sleep(100);
+    }
+  };
+  await walksOn(await walksOn(from, 2), 1);
+  await touch('touchEnd');
+  await sleep(1200);
+  const there = await self(p);
+  await sleep(1000);
+  expect(await self(p), 'stands once the finger is up').toEqual({ ...there, moving: false });
+  expect(await p.page.evaluate(() => [scrollX, scrollY, visualViewport!.scale])).toEqual([0, 0, 1]);
+  expect((await others(a)).some((o) => Math.hypot(o.x - there.x, o.z - there.z) < 0.02), 'the others see them there').toBe(true);
+  expect(p.errors).toEqual([]);
+  await shot(p.page, 'street-phone');
+  await p.ctx.close();
+  await players(a, 2);
+});
+
 it('a first visit is small enough for a phone on mobile data', async () => {
   const mb = (v: Visitor): number => v.bytes / 1_000_000;
   console.log(`[data] a first visit downloads ${mb(a).toFixed(1)} MB in ${a.asked.length} files, the other window ${mb(b).toFixed(1)} MB in ${b.asked.length}`);
@@ -116,6 +148,29 @@ it('a test run: both are told, walk by themselves, and are measured', async () =
   console.info(`[data] two browsers on this machine, no graphics chip: ${JSON.stringify(cards.map((c) => [c.title, c.lines.map((l) => `${l.label}: ${l.value}`)]))}`);
 });
 
+it('a screen that walks by itself is kept from going dark, and only as long as it does', async () => {
+  // this browser refuses the real thing without a screen, so a stand-in notes what the page asks for
+  await a.page.evaluate(() => {
+    const w = window as unknown as { __awake: string[] };
+    w.__awake = [];
+    const request = (kind: string): Promise<{ release(): Promise<void> }> => {
+      w.__awake.push(kind);
+      return Promise.resolve({ release: () => (w.__awake.push('released'), Promise.resolve()) });
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  const asked = (): Promise<string[]> => a.page.evaluate(() => (window as unknown as { __awake: string[] }).__awake);
+  await s.ask('run', { on: true });
+  await a.page.getByLabel('Walk by itself').uncheck();
+  expect(await asked()).toEqual([]);
+  await a.page.getByLabel('Walk by itself').check();
+  await a.page.waitForFunction(() => (window as unknown as { __awake: string[] }).__awake.length > 0);
+  expect(await asked()).toEqual(['screen']);
+  await a.page.getByLabel('Walk by itself').uncheck();
+  expect(await asked()).toEqual(['screen', 'released']);
+  await s.ask('run', { on: false });
+});
+
 it('a reload comes straight back in: the invite and the agreement are remembered', async () => {
   await b.page.reload();
   await players(b, 2);
@@ -141,6 +196,13 @@ it('an invite that is switched off: its page says so and stops trying, the other
   await sleep(3000);
   expect(a.sockets).toHaveLength(n);
   await shot(a.page, 'street-switched-off');
+});
+
+it('switched on again, "Try again" brings that page back', async () => {
+  await s.ask('invite/set', { id: first.id, on: true });
+  await a.page.getByRole('button', { name: 'Try again' }).click();
+  await Promise.all([players(a, 2), players(b, 2)]);
+  expect(await a.page.locator('#town-actions button').count()).toBe(0);
 });
 
 it('a closed street says so and says when it tries again; no page threw an error', async () => {

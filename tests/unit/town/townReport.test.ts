@@ -57,10 +57,21 @@ describe('the summary says what the rows say', () => {
       { at: 20, spot: 2, d: page({ connects: 1, memMb: 230, delay: 0 }) },
     ];
     const [one, two] = summarizePages(rows);
-    expect(one).toMatchObject({ spot: 1, fps: 60, reconnects: 0, pullsPerMinute: 0, noGpu: false });
-    expect(two).toMatchObject({ spot: 2, reconnects: 2, memStartMb: 200, memEndMb: 260, gapMax: 1500, pullCm: 40, delay: 70 });
+    expect(one).toMatchObject({ spot: 1, fps: 60, reconnects: 0, pullsPerMinute: 0, chip: 'used', lastAt: 20 });
+    expect(two).toMatchObject({ spot: 2, reconnects: 2, memStartMb: 200, memEndMb: 260, gapMax: 1500, pullCm: 40, delay: 70, lastAt: 30 });
     expect(two.fps).toBeCloseTo(50, 9);
     expect(two.pullsPerMinute).toBeCloseTo(4, 9);
+  });
+  it('a screen that was jerky for the last two fifths of a run is not summed up as smooth', () => {
+    const half = summarizePages(Array.from({ length: 180 }, (_, n) => ({ at: (n + 1) * 10, spot: 1, d: page(n < 108 ? {} : { frames: 150, frameP95: 66 }) })))[0];
+    expect(half.frameP95).toBe(66);
+    // control: one bad moment in half an hour is not the whole run, and does show in the longest wait for a picture
+    const once = summarizePages(Array.from({ length: 180 }, (_, n) => ({ at: (n + 1) * 10, spot: 1, d: page(n === 50 ? { frameP95: 66 } : {}) })))[0];
+    expect(once.frameP95).toBe(17);
+  });
+  it('the graphics chip: one report without it is enough to say so, and "the browser does not say" is not "used"', () => {
+    const chip = (...v: number[]): string => summarizePages(v.map((noGpu, n) => ({ at: n * 10, spot: 1, d: page({ noGpu }) })))[0].chip;
+    expect([chip(0, 0), chip(0, 1), chip(2, 1), chip(2, 2), chip(0, 2)]).toEqual(['used', 'none', 'none', 'unknown', 'unknown']);
   });
   it('time a page was hidden does not count against its picture rate, and is shown', () => {
     const [s] = summarizePages([{ at: 10, spot: 1, d: page({ hiddenMs: 5000, frames: 300 }) }]);

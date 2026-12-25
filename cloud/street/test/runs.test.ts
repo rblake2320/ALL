@@ -1,9 +1,9 @@
 /** Test runs and the owner's check, on Cloudflare's own server software: what is written down, for whom, and what is not. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PAGE_FIELDS, SERVER_FIELDS, serverValue } from '../../../src/shared/townNet/report';
+import { PAGE_FIELDS, REPORT_EVERY_MS, SERVER_FIELDS, serverValue } from '../../../src/shared/townNet/report';
 import type { CheckLine, OwnerState, RunDetail } from '../src/api';
 import { RUN_LIMIT_MS } from '../src/book';
-import { ROOM, sleep, TestStreet, type Player } from './street';
+import { newWindow, ROOM, sleep, TestStreet, type Player } from './street';
 
 const report = (first: number): number[] => PAGE_FIELDS.map((f, i) => (i === 0 ? first : Math.min(i, f.max)));
 
@@ -54,6 +54,40 @@ describe('a test run', () => {
       expect([r.at, ...r.street].every((n) => Number.isInteger(n) && n >= 0)).toBe(true);
     }
     expect(serverValue(rows.at(-1)!.street, 'players')).toBe(1);
+    p.leave();
+  });
+
+  it('a window that loses its line comes back as the same screen, whichever of the two on its invite it is', async () => {
+    const id = await start();
+    const words = [newWindow(), newWindow()];
+    let here = [await s.join(codes[0], { window: words[0] }), await s.join(codes[0], { window: words[1] })];
+    expect([(await here[0].next('run')).spot, (await here[1].next('run')).spot]).toEqual([1, 2]);
+    for (const n of [1, 0]) { // the newer one first: making room by age alone would throw out the one that works
+      here[n].line.pause(); // the street is not told
+      const back = await s.join(codes[0], { window: words[n] });
+      expect((await back.next('run')).spot, `window ${n + 1}`).toBe(n + 1);
+      here[n].line.resume();
+      expect(await here[n].bye()).toBe('replaced');
+      here = here.with(n, back);
+    }
+    expect(here.map((p) => p.closed)).toEqual([null, null]);
+    await s.ask('run', { on: false });
+    expect((await read(id)).run.screens).toBe(2);
+    for (const p of here) p.leave();
+  });
+
+  it('a report that a stalled line held back is kept, although the next one comes in right behind it; a third is not', async () => {
+    const p = await s.join(codes[0]);
+    const stop = p.keepAlive();
+    const id = await start();
+    await p.next('run');
+    await sleep(REPORT_EVERY_MS);
+    for (const n of [111, 222, 333]) p.send({ t: 'rep', run: id, d: report(n) });
+    p.send({ t: 'ping', c: 9, k: p.k });
+    await p.until('the last pong', () => p.got.some((m) => m.t === 'pong' && m.c === 9));
+    await s.ask('run', { on: false });
+    expect((await read(id)).rows.flatMap((r) => r.pages)).toEqual([[1, ...report(111)], [1, ...report(222)]]);
+    stop();
     p.leave();
   });
 

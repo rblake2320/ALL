@@ -86,6 +86,12 @@ export async function deploy(o, t) {
   const args = ['deploy', '--prebuilt', '--durable-objects-code-update-mode', 'immediate', '--tag', t.tag, '--message', 'node scripts/deploy.mjs'];
   if (o.dryRun) args.push('--dry-run');
   const box = mkdtempSync(path.join(tmpdir(), 'street-')); // a folder only this user can open
+  const clear = () => rmSync(box, { recursive: true, force: true });
+  // the window is closed, or something else ends this program half way: without these the secrets would stay behind
+  const leave = () => process.exit(1);
+  const ends = /** @type {const} */ (['SIGHUP', 'SIGTERM', 'SIGBREAK']);
+  process.on('exit', clear);
+  for (const s of ends) process.on(s, leave);
   /** @type {Ran} */
   let ran;
   try {
@@ -96,7 +102,9 @@ export async function deploy(o, t) {
     }
     ran = await t.cf(args, true);
   } finally {
-    rmSync(box, { recursive: true, force: true });
+    clear();
+    process.off('exit', clear);
+    for (const s of ends) process.off(s, leave);
   }
   if (ran.code !== 0) throw new Stop(`Cloudflare did not take the deployment (see above).${secrets.SETUP_CODE && !o.dryRun ? ' When that is solved, run this again with --new-owner, so that you get an owner link.' : ''}`);
   if (o.dryRun) {

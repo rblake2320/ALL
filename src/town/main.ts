@@ -22,13 +22,13 @@ import { DEALT_BODY_IDS } from '../shared/cast';
 import { TOWN_NAMES, TOWN_SUBPROTOCOL, type TownLook } from '../shared/townNet/protocol';
 import { REPORT_EVERY_MS } from '../shared/townNet/report';
 import { TOWN_TICK_HZ } from '../shared/townNet/room';
-import { INVITE_SUBPROTOCOL_PREFIX } from '../shared/townNet/seal';
+import { INVITE_SUBPROTOCOL_PREFIX, randomCode, WINDOW_BYTES, WINDOW_SUBPROTOCOL_PREFIX } from '../shared/townNet/seal';
 import { AutoWalk } from './autowalk';
 import { createTownScene, type TownActor } from './scene';
 import { connectToTown, isTownServerUrl, SAME_ORIGIN, type TownConnection } from './connection';
 import { forgetInvite, takeInvite } from './invite';
 import { RunMeter, type PageFacts } from './meter';
-import { statusView, type TownAction } from './status';
+import { statusView, type StatusView, type TownAction } from './status';
 import './town.css';
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
     // an invite opened in a page that is already here only changes the part after "#", which loads nothing by itself
     addEventListener('hashchange', () => location.reload());
     if (!invite) {
-      statusEl.textContent = 'This street is open to invited people only. Open the invite link you were given.';
+      statusEl.textContent = invite === null ? 'This street is open to invited people only. Open the invite link you were given.' : 'This invite link is not complete. Copy the whole link again, or ask the person who sent it for a new one.';
       document.body.dataset.town = 'noInvite';
       return;
     }
@@ -130,7 +130,7 @@ async function main(): Promise<void> {
     statusEl.textContent = '';
     await passGate();
     url = `${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/ws`;
-    protocols = [TOWN_SUBPROTOCOL, INVITE_SUBPROTOCOL_PREFIX + invite];
+    protocols = [TOWN_SUBPROTOCOL, INVITE_SUBPROTOCOL_PREFIX + invite, WINDOW_SUBPROTOCOL_PREFIX + randomCode(WINDOW_BYTES)];
   }
   if (!url) {
     statusEl.textContent = 'The shared town is not switched on for this copy of the game.';
@@ -171,7 +171,7 @@ async function main(): Promise<void> {
     return {
       pullsTotal: conn.core.corrections, stepsTotal: conn.core.stepsWalked, biggestPullTiles: conn.core.takeBiggestPull(),
       memMb: typeof heap === 'number' ? heap / 1048576 : 0,
-      kpx: g ? (g.bufferWidth * g.bufferHeight) / 1000 : 0, noGpu: g?.auto?.gpuKind === 'software',
+      kpx: g ? (g.bufferWidth * g.bufferHeight) / 1000 : 0, chip: g?.auto?.gpuKind === 'software' ? 'none' : g?.auto && g.auto.gpuKind !== 'unknown' ? 'used' : 'unknown',
       level: g ? ['low', 'medium', 'high', 'ultra'].indexOf(g.level) + 1 : 0,
       zombies: conn.core.playerCount,
     };
@@ -182,7 +182,21 @@ async function main(): Promise<void> {
     make('p', {}, runText, ' This page measures how well it runs. Nothing about you.'),
     make('label', { className: 'town-check' }, autoBox, 'Walk by itself, nobody is here'));
   panel.append(runBox);
-  autoBox.addEventListener('change', () => (autoWalk = autoBox.checked ? new AutoWalk(scene.area, spot) : null));
+  /** Nobody touches an unattended screen, so the device would switch it off, and a page that cannot be seen leaves the street. */
+  let awake: WakeLockSentinel | null = null;
+  const stayAwake = async (): Promise<void> => {
+    const wanted = (): boolean => autoWalk !== null && document.visibilityState === 'visible';
+    // a browser may not have this, or refuse it on a low battery: docs/ONLINE_STREET.md says to switch the screen lock off
+    if (wanted() && !awake) awake = (await (navigator.wakeLock as WakeLock | undefined)?.request('screen').catch(() => null)) ?? null;
+    if (wanted()) return;
+    void awake?.release().catch(() => {});
+    awake = null;
+  };
+  addEventListener('visibilitychange', () => void stayAwake());
+  autoBox.addEventListener('change', () => {
+    autoWalk = autoBox.checked ? new AutoWalk(scene.area, spot) : null;
+    void stayAwake();
+  });
   const onRun = (n: number, s: number): void => {
     if (reportTimer) clearInterval(reportTimer);
     reportTimer = null;
@@ -222,17 +236,29 @@ async function main(): Promise<void> {
     if (s.kind === 'away' && s.why === 'still') conn.comeBack();
   };
 
-  // ── the one button under the status line ──
-  let action: TownAction | null = null;
-  const actionEl = make('button', { type: 'button', id: 'town-action', className: 'town-button', hidden: true });
-  moreEl.after(actionEl);
-  actionEl.addEventListener('click', () => {
-    if (action === 'back') conn.comeBack();
-    else if (action === 'forget') {
+  // ── the buttons under the status line ──
+  const press: Record<TownAction, () => void> = {
+    back: () => conn.comeBack(),
+    reload: () => location.reload(),
+    forget: () => {
       forgetInvite(stores);
       location.reload();
-    } else location.reload();
-  });
+    },
+  };
+  const actionsEl = make('div', { id: 'town-actions' });
+  moreEl.after(actionsEl);
+  let actionsShown = '';
+  /** New buttons only when they are other ones: a button that somebody is about to press stays where it is. */
+  const showActions = (list: StatusView['actions']): void => {
+    const now = list.map((a) => a.label).join('|');
+    if (now === actionsShown) return;
+    actionsShown = now;
+    actionsEl.replaceChildren(...list.map((a, i) => {
+      const b = make('button', { type: 'button', className: i === 0 ? 'town-button' : 'town-button town-button--second' }, a.label);
+      b.addEventListener('click', press[a.id]);
+      return b;
+    }));
+  };
 
   // ── input: keys, or press and drag anywhere (mouse or touch) ──
   const keys = new Set<string>();
@@ -377,10 +403,8 @@ async function main(): Promise<void> {
       // written only when it changed: a screen reader reads every change out
       if (statusEl.textContent !== view.text) statusEl.textContent = view.text;
       moreEl.textContent = s.kind === 'inTown' ? `Town time ${clockText(conn.core.minute)}.` : view.again;
-      action = view.action?.id ?? null;
-      actionEl.hidden = !view.action;
+      showActions(view.actions);
       helpEl.hidden = s.kind !== 'inTown';
-      if (view.action) actionEl.textContent = view.action.label;
       document.body.dataset.town = s.kind;
       document.body.dataset.players = String(conn.core.playerCount);
       document.body.dataset.run = String(run);

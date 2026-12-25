@@ -17,7 +17,8 @@ export interface PageFacts {
   biggestPullTiles: number;
   memMb: number;
   kpx: number;
-  noGpu: boolean;
+  /** Whether a graphics chip draws the pictures. Some browsers do not say which one there is. */
+  chip: 'used' | 'none' | 'unknown';
   /** 1 low, 2 medium, 3 high, 4 ultra, 0 unknown. */
   level: number;
   zombies: number;
@@ -108,7 +109,7 @@ export class RunMeter {
       updates: this.updates, gapMax: Math.max(this.gapMax, waiting),
       pulls: f.pullsTotal - this.pullsBefore, pullCm: f.biggestPullTiles * 100, steps: f.stepsTotal - this.stepsBefore,
       connects: this.connects, kb: this.chars / 1024,
-      memMb: f.memMb, kpx: f.kpx, noGpu: f.noGpu ? 1 : 0, zombies: f.zombies, level: f.level,
+      memMb: f.memMb, kpx: f.kpx, noGpu: { used: 0, none: 1, unknown: 2 }[f.chip], zombies: f.zombies, level: f.level,
     });
     this.restart(now, f);
     return d;

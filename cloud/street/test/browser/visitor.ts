@@ -1,5 +1,4 @@
 /** Somebody at the street page, in a browser window of their own. */
-import type { TestStreet } from '../street';
 import { watchErrors, type Browser, type Context, type Page } from './browser';
 
 export interface Visitor {
@@ -12,8 +11,10 @@ export interface Visitor {
   /** what came over the line for the page's files, headers included */
   bytes: number;
 }
-export const visit = async (browser: Browser, s: TestStreet, path: string): Promise<Visitor> => {
-  const ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
+/** What a phone's browser says about itself; the screen is drawn small, because this machine draws without a graphics chip. */
+export const PHONE = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true };
+export const visit = async (browser: Browser, street: string | { url: URL }, path: string, device: Partial<typeof PHONE> = {}): Promise<Visitor> => {
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1, ...device });
   const page = await ctx.newPage();
   const v: Visitor = { ctx, page, errors: watchErrors(page), asked: [], sockets: [], bytes: 0 };
   page.on('request', (r: { url(): string }) => v.asked.push(r.url()));
@@ -22,7 +23,7 @@ export const visit = async (browser: Browser, s: TestStreet, path: string): Prom
     if (n) v.bytes += n.responseBodySize + n.responseHeadersSize;
   });
   page.on('websocket', (w: { url(): string }) => v.sockets.push(w.url()));
-  await page.goto(s.url.origin + path);
+  await page.goto((typeof street === 'string' ? street : street.url.origin) + path);
   return v;
 };
 export const agree = (v: Visitor): Promise<void> => v.page.getByRole('button', { name: 'I am 18 or over. Go in' }).click();

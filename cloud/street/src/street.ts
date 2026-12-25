@@ -21,8 +21,20 @@ import type { CheckLine, InviteMade, InviteView, OwnerState } from './api';
 
 /** Windows one invite may have open. The newest one always gets in; the oldest makes way. */
 export const WINDOWS_PER_INVITE = 2;
-/** The Worker (index.ts) hands the room an invite it has checked, by its id, in this header. */
-export const INVITE_HEADER = 'x-street-invite';
+/**
+ * What a page had already sent when it was shown out arrives after its goodbye, and a stalled line can hold it back for
+ * some seconds. Whoever goes on sending after this long, this many more, is not a page.
+ */
+const LATE_MS = 10_000;
+const MAX_LATE = 200;
+/**
+ * The Worker (index.ts) hands the room an invite it has checked, by its id, in this header. Cloudflare may keep the
+ * headers of a request beside a line of the log, and blanks out those with "key" in their name: the log is not to say
+ * who came in when (https://developers.cloudflare.com/workers/observability/logs/workers-logs/#fetch-request-data).
+ */
+export const INVITE_HEADER = 'x-street-invite-key';
+/** ...and which of the invite's windows it is, so that one that lost its line takes its own old place again. */
+export const WINDOW_HEADER = 'x-street-window-key';
 /** ...and the room says in this one why it does not let the visitor in. */
 export const BYE_HEADER = 'x-street-bye';
 
@@ -31,7 +43,14 @@ interface Seat {
   invite: string;
   /** Screen number in the test run that is on, 0 when there is none. */
   spot: number;
+  /** Reports it may make now, and when that was worked out: one every ten seconds, two at once after a line that stalled. */
+  reportsLeft: number;
   reportedAt: number;
+  /** Which window this is: a word the page makes up when it opens, '' when it did not say. In memory only. */
+  window: string;
+  /** When the first message after its goodbye came in, and how many have since the time for that was over. */
+  lateFrom: number;
+  late: number;
   /** One of the two test zombies of the owner's "Check the street". */
   test: boolean;
 }
@@ -98,18 +117,23 @@ export class Street extends DurableObject<Env> {
       this.town.noteRefusal(why);
       return new Response(null, { status: 403, headers: { [BYE_HEADER]: why } }); // index.ts tells the page
     }
-    const mine = this.town.connections().filter((c) => c.tag.invite === invite);
+    const window = req.headers.get(WINDOW_HEADER) ?? '';
+    const windows = (): Conn<Seat>[] => this.town.connections().filter((c) => c.tag.invite === invite);
+    // a window that lost its line is back before the street has noticed: its old place would count as somebody else
+    if (window) for (const old of windows()) if (old.tag.window === window) this.town.drop(old, 'replaced');
+    const mine = windows();
     for (const old of mine.slice(0, Math.max(0, mine.length - WINDOWS_PER_INVITE + 1))) this.town.drop(old, 'replaced');
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    this.conns.set(pair[1], this.town.connect(pair[1], { invite, spot: 0, reportedAt: -Infinity, test }));
+    this.conns.set(pair[1], this.town.connect(pair[1], { invite, window, spot: 0, reportsLeft: 0, reportedAt: 0, lateFrom: 0, late: 0, test }));
     this.wake();
     return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': TOWN_SUBPROTOCOL } });
   }
 
   override webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): void {
     const c = this.conns.get(ws);
-    if (c) this.town.message(c, typeof data === 'string' ? data : null);
+    if (c?.closed) this.unwanted(c);
+    else if (c) this.town.message(c, typeof data === 'string' ? data : null);
   }
   override webSocketClose(ws: WebSocket): void {
     this.left(ws);
@@ -117,6 +141,21 @@ export class Street extends DurableObject<Env> {
   }
   override webSocketError(ws: WebSocket): void {
     this.left(ws);
+  }
+  /**
+   * A program that ignores its goodbye keeps its line, past every limit, and each message uses up allowance. Only a new
+   * start of the room ends that line. Its invite is switched off first, or it would be back at once; everybody else is
+   * back within seconds, as after an update. A flood that was already on its way must not get that far: it would send
+   * everybody out.
+   */
+  private unwanted(c: Conn<Seat>): void {
+    c.tag.lateFrom ||= Date.now();
+    if (Date.now() - c.tag.lateFrom < LATE_MS) return;
+    c.tag.late += 1;
+    if (c.tag.late !== MAX_LATE) return;
+    this.book.switchInvite(c.tag.invite, false);
+    log('unwanted', { messages: c.tag.late });
+    void this.ctx.storage.sync().then(() => this.ctx.abort('a visitor who was shown out goes on sending'));
   }
   private left(ws: WebSocket): void {
     const c = this.conns.get(ws);
@@ -172,12 +211,17 @@ export class Street extends DurableObject<Env> {
     const windows = this.players().filter((o) => o.tag.invite === c.tag.invite);
     const taken = windows.map((o) => (o === c ? 0 : o.tag.spot));
     c.tag.spot = this.book.spotsOf(this.run.id, c.tag.invite, windows.length).find((s) => !taken.includes(s)) ?? 0;
+    c.tag.reportsLeft = 1;
+    c.tag.reportedAt = Date.now();
     if (c.tag.spot) this.town.send(c, { t: 'run', run: this.run.id, spot: c.tag.spot });
   }
   private takeReport(c: Conn<Seat>, run: number, d: number[]): void {
     const now = Date.now();
     // a page may still be reporting a run that has just ended; and nobody fills the results by reporting all the time
-    if (!this.run || run !== this.run.id || !c.tag.spot || now - c.tag.reportedAt < REPORT_EVERY_MS / 2) return;
+    if (!this.run || run !== this.run.id || !c.tag.spot) return;
+    const left = Math.min(2, c.tag.reportsLeft + (now - c.tag.reportedAt) / (REPORT_EVERY_MS * 0.9));
+    if (left < 1) return;
+    c.tag.reportsLeft = left - 1;
     c.tag.reportedAt = now;
     this.reports.push([c.tag.spot, ...d]);
   }
@@ -225,7 +269,6 @@ export class Street extends DurableObject<Env> {
     this.busy = false;
     for (const c of this.players()) {
       c.tag.spot = 0;
-      c.tag.reportedAt = -Infinity;
       this.town.send(c, { t: 'run', run: 0, spot: 0 });
     }
   }

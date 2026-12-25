@@ -6,7 +6,7 @@ import { defaultAppearance } from '../../../src/shared/appearance';
 import { TownClientCore } from '../../../src/shared/townNet/client';
 import { lookOf, parseServerMessage, TOWN_PROTOCOL_VERSION, TOWN_SUBPROTOCOL, type ServerMsg, type StepDir } from '../../../src/shared/townNet/protocol';
 import { TOWN_TICK_HZ } from '../../../src/shared/townNet/room';
-import { createSealer, INVITE, INVITE_SUBPROTOCOL_PREFIX, newCodeId, randomCode } from '../../../src/shared/townNet/seal';
+import { createSealer, INVITE, INVITE_SUBPROTOCOL_PREFIX, newCodeId, randomCode, WINDOW_BYTES, WINDOW_SUBPROTOCOL_PREFIX } from '../../../src/shared/townNet/seal';
 import { townStreetArea } from '../../../src/shared/townNet/street';
 import type { InviteView, OwnerCalls, OwnerState } from '../src/api';
 import { newSetupCode } from '../src/setup';
@@ -18,6 +18,8 @@ export const ROOM = { name: 'mildew-lane' };
 /** Every test player comes from an address of its own unless a test says otherwise. Only this local runtime believes the header. */
 let addresses = 0;
 export const newAddress = (): string => `198.51.${(addresses += 1) >> 8}.${addresses & 255}`;
+/** The word a page makes up when it opens: src/town/main.ts. */
+export const newWindow = (): string => randomCode(WINDOW_BYTES);
 
 export class Player {
   readonly got: ServerMsg[] = [];
@@ -96,7 +98,8 @@ export class Player {
   }
   async hello(name = 0): Promise<this> {
     this.send({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name, look: LOOK });
-    await this.until('the welcome', () => this.id > 0 || this.over);
+    // the goodbye can be here a moment before the line closes
+    await this.until('the welcome', () => this.id > 0 || this.over || this.last('bye'));
     return this;
   }
   /** Newest position report received: what a page tells the street it has. */
@@ -128,6 +131,11 @@ export class Player {
   get line(): { pause(): void; resume(): void } {
     return (this.ws as unknown as { _socket: { pause(): void; resume(): void } })._socket;
   }
+  /** From now on this is a program that takes no notice when the street says goodbye: it never closes its own side. */
+  ignoreGoodbyes(): this {
+    (this.ws as unknown as { _receiver: { removeAllListeners(event: 'conclude'): void } })._receiver.removeAllListeners('conclude');
+    return this;
+  }
   /** Keep the connection alive as the page does, until the returned function is called. */
   keepAlive(ms = 1000): () => void {
     const t = setInterval(() => this.ws.readyState === WebSocket.OPEN && this.send({ t: 'ping', c: 1, k: this.k }), ms);
@@ -146,8 +154,8 @@ export class Player {
 export class PagePlayer {
   readonly core = new TownClientCore(townStreetArea());
   private constructor(readonly link: Player) {}
-  static async join(s: TestStreet, code: string): Promise<PagePlayer> {
-    const me = new PagePlayer(await s.open(code));
+  static async join(s: TestStreet, code: string, o?: JoinOptions): Promise<PagePlayer> {
+    const me = new PagePlayer(await s.open(code, o));
     me.link.onEach = (m) => {
       const now = performance.now();
       if (m.t === 'welcome') me.core.welcome(m, now);
@@ -183,6 +191,8 @@ export interface JoinOptions {
   origin?: string | null;
   protocols?: string[];
   address?: string;
+  /** Which window this is, as the page says it (`newWindow`). */
+  window?: string;
 }
 
 export class TestStreet {
@@ -279,7 +289,7 @@ export class TestStreet {
   /** Open a connection. Resolves with the HTTP status when the door does not let it through. */
   knock(code: string | null, o: JoinOptions = {}): Promise<Player | number> {
     return new Promise((resolve, reject) => {
-      const protocols = o.protocols ?? [TOWN_SUBPROTOCOL, ...(code === null ? [] : [INVITE_SUBPROTOCOL_PREFIX + code])];
+      const protocols = o.protocols ?? [TOWN_SUBPROTOCOL, ...(code === null ? [] : [INVITE_SUBPROTOCOL_PREFIX + code]), ...(o.window ? [WINDOW_SUBPROTOCOL_PREFIX + o.window] : [])];
       const ws = new WebSocket(new URL('/ws', this.url).href.replace(/^http/, 'ws'), protocols, {
         headers: { 'cf-connecting-ip': o.address ?? newAddress(), ...(o.origin === null ? {} : { origin: o.origin ?? this.url.origin }) },
       });

@@ -54,8 +54,13 @@ async function ask<A, N extends keyof OwnerCalls = keyof OwnerCalls>(name: N, bo
   if (res.ok && answer) return answer;
   throw new Refused(res.status, answer?.error ?? `The street answered with an error (${res.status}). Try again in a minute.`);
 }
+/** Commands that are waiting for their answer, and how many there have been: see the refresh at the end of this file. */
+let running = 0;
+let commands = 0;
 /** Run what a button asks for: the button waits, and whatever goes wrong is said on the page. */
 async function run(button: HTMLButtonElement | null, work: () => Promise<void>): Promise<void> {
+  running += 1;
+  commands += 1;
   if (button) button.disabled = true;
   try {
     await work();
@@ -66,6 +71,7 @@ async function run(button: HTMLButtonElement | null, work: () => Promise<void>):
     } else say(e instanceof Refused ? e.message : 'Something on this page went wrong. Reload it and try again.', true);
     if (!(e instanceof Refused)) console.error('[owner]', e);
   } finally {
+    running -= 1;
     if (button) button.disabled = false;
   }
 }
@@ -352,9 +358,11 @@ onClick('signout', async () => {
 let touchedAt = performance.now();
 for (const t of ['pointerdown', 'keydown'] as const) addEventListener(t, () => (touchedAt = performance.now()), { passive: true });
 setInterval(() => {
-  if (view !== 'main' || document.visibilityState !== 'visible') return;
+  if (running > 0 || view !== 'main' || document.visibilityState !== 'visible') return;
   if (!state?.run && performance.now() - touchedAt > 5 * 60_000) return;
-  void run(null, refresh);
+  const asked = commands;
+  const still = (): boolean => asked === commands; // an answer that a command has overtaken is old news, or about an old key
+  void ask<OwnerState>('state', {}).then((s) => still() && draw(s), (e: unknown) => void (still() && run(null, () => Promise.reject(e))));
 }, 10_000);
 
 const setup = /^#setup=([\w.-]{1,100})$/.exec(location.hash);

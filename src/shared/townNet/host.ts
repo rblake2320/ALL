@@ -75,6 +75,8 @@ export const HOLD_TICKS = TOWN_TICK_HZ * 10;
 /** ...and is dropped when it has not caught up this many ticks later (fifteen seconds). */
 export const GIVE_UP_TICKS = TOWN_TICK_HZ * 15;
 export const DEFAULT_MESSAGES_PER_SECOND = 45;
+/** What a line held back while it stalled arrives at once: this many seconds' worth is let through. */
+export const BURST_SECONDS = 4;
 
 /** WebSocket close codes. The page reads the `bye` message, not these. */
 const CODE: Partial<Record<ByeReason, number>> = { full: 1013, shutdown: 1001 };
@@ -119,7 +121,7 @@ export class TownHost<T> {
 
   connect(sock: HostSocket, tag: T): Conn<T> {
     const t = this.now();
-    const c: Conn<T> = { sock, tag, openedAt: t, room: null, playerId: 0, tokens: this.rate, tokensAt: t, lastMessageAt: t, sentTick: 0, ackTick: 0, heldFrom: 0, closed: false };
+    const c: Conn<T> = { sock, tag, openedAt: t, room: null, playerId: 0, tokens: this.rate * BURST_SECONDS, tokensAt: t, lastMessageAt: t, sentTick: 0, ackTick: 0, heldFrom: 0, closed: false };
     this.conns.add(c);
     return c;
   }
@@ -184,7 +186,7 @@ export class TownHost<T> {
   private read(c: Conn<T>, text: string | null): void {
     this.counters.msgsIn += 1;
     const t = this.now();
-    c.tokens = Math.min(this.rate, c.tokens + (Math.max(0, t - c.tokensAt) / 1000) * this.rate);
+    c.tokens = Math.min(this.rate * BURST_SECONDS, c.tokens + (Math.max(0, t - c.tokensAt) / 1000) * this.rate);
     c.tokensAt = t;
     if (c.tokens < 1) return this.drop(c, 'tooFast');
     c.tokens -= 1;

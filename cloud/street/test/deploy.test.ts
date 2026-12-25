@@ -3,6 +3,7 @@
  * as told and keeps what it was given; and one real rehearsal with the real tool. No account is touched.
  * Data collected: none.
  */
+import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -156,6 +157,41 @@ describe('when something goes wrong half way', () => {
     const r = await run([], { ...FIRST, health: [null] });
     expect(linkIn(r.text)).toBe(r.uploaded!.SETUP_CODE);
     expect(r.error).toMatch(/A new address can take a few minutes/);
+  });
+});
+
+describe('the terminal is closed while the secrets lie in their file', () => {
+  /** A program of its own that gets as far as the upload and is then ended from outside. What is left in its folder for temporary files? */
+  const ended = async (signal: 'SIGHUP' | 'SIGTERM', before = ''): Promise<{ during: string[]; after: string[] }> => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ended-'));
+    const files = (): string[] => readdirSync(dir, { recursive: true }).map((f) => path.basename(String(f)));
+    try {
+      const program = `
+        import { deploy, readOptions } from ${JSON.stringify(new URL('../scripts/steps.mjs', import.meta.url).href)};
+        const cf = (args) => {
+          if (args[0] === 'build') return Promise.resolve({ code: 0, out: '', all: '' });
+          ${before}
+          console.log('uploading');
+          return new Promise(() => setInterval(() => {}, 1000));
+        };
+        await deploy(readOptions(['--dry-run']), { cf, say() {}, ask: async () => null, pause: async () => {}, tag: 'abc', now: Date.now });`;
+      const child = spawn(process.execPath, ['--input-type=module', '-e', program], { env: { ...process.env, TMPDIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+      const over = new Promise((done) => child.once('exit', done));
+      await new Promise((ready) => child.stdout.once('data', ready));
+      const during = files();
+      child.kill(signal);
+      await over;
+      return { during, after: files() };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const there = expect.arrayContaining(['secrets.json']);
+  it.skipIf(process.platform === 'win32').each(['SIGHUP', 'SIGTERM'] as const)('%s: the file goes with the program', async (signal) => {
+    expect(await ended(signal)).toEqual({ during: there, after: [] });
+  });
+  it.skipIf(process.platform === 'win32')('control: a program that is ended without a chance to clear up leaves it behind, and this test sees it', async () => {
+    expect(await ended('SIGHUP', "process.removeAllListeners('SIGHUP');")).toEqual({ during: there, after: there });
   });
 });
 

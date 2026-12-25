@@ -10,16 +10,16 @@ export interface StatusView {
   text: string;
   /** When the page tries again; changes every second. */
   again: string;
-  /** The button under the text, or null when there is nothing to do but wait. */
-  action: { id: TownAction; label: string } | null;
+  /** The buttons under the text, the most useful first. None when there is nothing to do but wait. */
+  actions: readonly { id: TownAction; label: string }[];
 }
 
 /** After this many failed tries in a row the page says that the street itself may be down. */
 export const MANY_TRIES = 5;
 
 export function statusView(s: TownStatus, players: number, now: number): StatusView {
-  const wait = (text: string, again = ''): StatusView => ({ text, again, action: null });
-  const act = (text: string, id: TownAction, label: string): StatusView => ({ text, again: '', action: { id, label } });
+  const wait = (text: string, again = ''): StatusView => ({ text, again, actions: [] });
+  const act = (text: string, id: TownAction, label: string): StatusView => ({ text, again: '', actions: [{ id, label }] });
   switch (s.kind) {
     case 'connecting':
       return wait('Finding the street...');
@@ -37,7 +37,11 @@ export function statusView(s: TownStatus, players: number, now: number): StatusV
     }
     case 'stopped':
       if (s.reason === 'version') return act('This page is out of date.', 'reload', 'Reload the page');
-      if (s.reason === 'invite') return act('This invite does not work any more. Ask the person who sent it for a new one.', 'forget', 'Forget this invite');
+      if (s.reason === 'invite') {
+        // the owner can switch an invite on again: the page does not go on asking by itself, the person can
+        const text = 'This invite does not work any more. Ask the person who sent it for a new one.';
+        return { text, again: '', actions: [{ id: 'back', label: 'Try again' }, { id: 'forget', label: 'Forget this invite' }] };
+      }
       if (s.reason === 'replaced') return act('This invite was opened in another window, so this one left the street.', 'back', 'Come back here');
       return act('Could not join the street.', 'reload', 'Reload the page');
   }

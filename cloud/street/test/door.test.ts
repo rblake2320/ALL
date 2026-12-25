@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSealer, INVITE, newCodeId, OWNER_KEY, randomCode } from '../../../src/shared/townNet/seal';
 import type { OwnerState } from '../src/api';
 import { newSetupCode, SETUP_LASTS_MS, setupCodeWorks } from '../src/setup';
-import { newAddress, ROOM, sleep, TestStreet, type Player } from './street';
+import { newAddress, newWindow, ROOM, sleep, TestStreet, type Player } from './street';
 
 let s: TestStreet;
 beforeAll(async () => {
@@ -275,6 +275,38 @@ describe('the owner\'s switches', () => {
     expect((await s.state()).invites.find((i) => i.id === id)?.here).toBe(2);
     two.leave();
     three.leave();
+  });
+  it('a window whose line died without a word takes its own old place when it comes back, not that of the other window', async () => {
+    const { id, code } = await s.invite('Desk and phone');
+    const [desk, phone] = [newWindow(), newWindow()];
+    const [one, two] = [await s.join(code, { window: desk }), await s.join(code, { window: phone })];
+    two.line.pause(); // nobody tells the street
+    const back = await s.join(code, { window: phone });
+    expect(back.id).toBeGreaterThan(0);
+    expect((await s.state()).invites.find((i) => i.id === id)?.here).toBe(2);
+    expect(one.closed).toBeNull();
+    two.line.resume();
+    expect(await two.bye()).toBe('replaced');
+    // control: a page that does not say which window it is counts as one more, and the oldest makes way
+    const unnamed = await s.join(code);
+    expect(await one.bye()).toBe('replaced');
+    expect([back.closed, unnamed.closed]).toEqual([null, null]);
+    back.leave();
+    unnamed.leave();
+  });
+  it('a window\'s word means nothing on another invite, and only the word a page makes counts as one', async () => {
+    const [a, b] = [(await s.invite('Mine')).code, (await s.invite('Theirs')).code];
+    const word = newWindow();
+    const mine = await s.join(a, { window: word });
+    const theirs = await s.join(b, { window: word });
+    const odd = [await s.join(b, { window: 'x' })];
+    expect([mine.closed, theirs.closed]).toEqual([null, null]);
+    theirs.leave();
+    await mine.next('leave');
+    odd.push(await s.join(b, { window: 'x' })); // the same word again, but not one of ours: a second window
+    await sleep(200);
+    expect(odd.map((p) => p.closed)).toEqual([null, null]);
+    for (const p of [mine, ...odd]) p.leave();
   });
   it('closing the street empties it and keeps everybody out; open again, the same invites work', async () => {
     const { code } = await s.invite('C');

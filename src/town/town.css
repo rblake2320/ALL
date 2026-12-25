@@ -105,8 +105,14 @@ body[data-town='noInvite'] #town-panel {
 #town-help p {
   margin: 0;
 }
-#town-more:empty {
+#town-more:empty,
+#town-actions:empty {
   display: none;
+}
+#town-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
 }
 #town-run {
   margin-top: 0.5rem;
@@ -137,6 +143,11 @@ body[data-town='noInvite'] #town-panel {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+.town-button--second {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--bone);
 }
 .town-button:hover {
   filter: brightness(1.08);

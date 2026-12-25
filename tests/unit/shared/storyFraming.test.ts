@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { WorldState } from '../../../src/sim/types';
 import { ACT1_QUESTS } from '../../../src/sim/content/quests';
+import { homeRegionIdOf } from '../../../src/shared/town';
 import { activeStoryStep, STORY_STEP_TARGETS, storyTargetOf } from '../../../src/shared/storyTarget';
 import { anchorInBox, pickFramePoint, rectOverlap, solveFocus, STORY_FRAME_BOX, type FrameRect } from '../../../src/shared/framing';
 import { storyFramePoint } from '../../../src/ui/hud/lib/storyFraming';
@@ -54,6 +55,27 @@ describe('storyTargetOf (step → target object)', () => {
     // buy / build / room / chat steps have no single object: no marker, no "Show me"
     for (const [q, i] of [['act1_hunger', 0], ['act1_hunger', 1], ['act1_scrub', 0], ['act1_patch', 0], ['act1_patch', 1], ['act1_curb', 0], ['act1_curb', 1], ['act1_neighbour', 0]] as const) expect(at(q, i), `${q}#${i}`).toBeNull();
     expect(storyTargetOf(world('act1_claim', 0, all), tagsOf)).toEqual({ questId: 'act1_claim', stepId: 'mail', objectId: 'o3', defId: 'mailbox_crooked' });
+  });
+
+  it('points at your own stove, shower and mailbox, never at a neighbour\'s, whose things are older than what you buy', () => {
+    const at = (step: [string, number], objects: [string, string, string?][]) => {
+      const w = world(step[0], step[1], objects.map(([id, def]) => [id, def]));
+      for (const [id, , region] of objects) if (region) (w.objects as unknown as Record<string, { regionId?: string }>)[id].regionId = region;
+      return storyTargetOf(w, tagsOf)?.objectId ?? null;
+    };
+    // o40 to o42 came with the neighbour's house; o90 and later were bought by the player
+    const next: [string, string, string][] = [['o40', 'microwave_nuke', 'r2'], ['o41', 'shower_drizzle', 'r2'], ['o42', 'mailbox_crooked', 'r2'], ['o43', 'fridge_humming', 'r2']];
+    expect(at(['act1_hunger', 2], [...next, ['o90', 'stove_greasefire']])).toBe('o90');
+    expect(at(['act1_scrub', 1], [...next, ['o91', 'shower_drizzle']])).toBe('o91');
+    expect(at(['act1_claim', 0], [...next, ['o92', 'mailbox_crooked']])).toBe('o92');
+    // nothing of your own yet: no marker is better than a stranger's roof
+    expect(at(['act1_hunger', 2], next)).toBeNull();
+    // the home region may also be written out in full
+    const w = world('act1_scrub', 1, [['o41', 'shower_drizzle'], ['o91', 'shower_drizzle']]);
+    const objs = w.objects as unknown as Record<string, { regionId?: string }>;
+    objs.o41.regionId = 'r2';
+    objs.o91.regionId = homeRegionIdOf(w);
+    expect(storyTargetOf(w, tagsOf)?.objectId).toBe('o91');
   });
 
   it('every mapped key is a real Act 1 step (no typo silently hides a marker)', () => {

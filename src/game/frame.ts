@@ -6,7 +6,7 @@
 import type { SimEvent, SimulationAPI } from '../sim/contracts';
 import type { Speed } from '../sim/types';
 import type { Core } from './core';
-import type { HintFacts } from './hints';
+import { missingBeds, type HintFacts } from './hints';
 import { TICK_BUDGET_MS, advanceAccumulator, runTicks, sanitizeDt } from './loop';
 import { DEMO_MAX_AGE_MS } from './demoWorld';
 import { STORY_INTRO_MS } from './storyIntro';
@@ -164,6 +164,8 @@ export function hintFacts(c: Core): HintFacts {
     lowestFreshness: null,
     anyCareer: false,
     choicePending: false,
+    hour: 0,
+    missingBeds: 0,
   };
   if (!s || c.screen !== 'game' || s.gameOver) return base;
   const f: HintFacts = { ...base, ...s.facts, inGame: true, sessionSeconds: s.sessionSeconds, choicePending: c.play.pendingChoices() > 0 };
@@ -173,11 +175,19 @@ export function hintFacts(c: Core): HintFacts {
   } catch {
     /* keep 0 */
   }
+  let atHome = 0;
   for (const a of c.play.householdMembers(s.sim)) {
     if (!a) continue;
+    atHome++;
     if (a.career) f.anyCareer = true;
     const p = a.needs?.preservation;
     if (a.presence === 'onLot' && Number.isFinite(p)) f.lowestFreshness = f.lowestFreshness === null ? p : Math.min(f.lowestFreshness, p);
+  }
+  try {
+    f.hour = s.sim.time().hour;
+    f.missingBeds = missingBeds(s.sim.state, s.sim.content, atHome);
+  } catch {
+    /* keep the quiet values */
   }
   return f;
 }

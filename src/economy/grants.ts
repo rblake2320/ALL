@@ -31,6 +31,8 @@ export type EventLike = { type?: unknown; [k: string]: unknown };
 export interface WorldLike {
   seed?: unknown;
   flags?: Record<string, unknown>;
+  /** Import lineage (D-090): only the world registry reads it (worldRegistry.ts `registryWorldId`, W-170). */
+  lineage?: unknown;
 }
 
 const seg = (v: unknown): string => String(v ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || '_';

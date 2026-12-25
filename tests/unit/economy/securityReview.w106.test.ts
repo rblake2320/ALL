@@ -206,7 +206,7 @@ describe('H-1 forged / shared saves cannot mint Bones (re-keyed quests.worldId, 
     expect(svc.wallet.bones).toBe(later.reward.bones);
   });
 
-  it('importing a file that reuses a NATIVE world id downgrades it (never reconciled again)', async () => {
+  it('importing a file that reuses a NATIVE world id WITHOUT an import lineage downgrades it (never reconciled again; with a lineage see importLineage.w170.test.ts)', async () => {
     const { svc } = econ(createMemoryBackend());
     await svc.init();
     svc.registerNewWorld(worldOf('mine'));

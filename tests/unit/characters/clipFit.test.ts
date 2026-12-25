@@ -13,7 +13,7 @@ import { boneOf, SEL } from '../../../tools/clip-audit/audit';
 import { prepareTemplate } from '../../../src/render/characters';
 import { CarryLibrary } from '../../../src/render/characters/carry';
 import { fitAhead, parseCastManifest, parsePremiumManifest, prepareCastTemplate, type CastTemplate } from '../../../src/render/characters/cast';
-import { fitClip, measureFitBody, WORK_CLIPS } from '../../../src/render/characters/clipFit';
+import { fitClip, measureFitBody, roomToCarry, WORK_CLIPS } from '../../../src/render/characters/clipFit';
 import { mirrorClip } from '../../../src/render/characters/clips';
 import { BODY_NODES } from '../../../src/render/characters/names';
 import { ONE_SHOT_ANIMS, seatContactHeight } from '../../../src/render/characters/plan';
@@ -243,15 +243,15 @@ describe('working hands', () => {
 });
 
 describe('a wide body', () => {
-  /** How deep the joints of both elbows are in the trunk (mm, 0 outside), the worst of a movement. */
-  const elbows = (b: Body, clip: Clip): number => Math.max(...at(clip, 5).map((t) => {
+  /** How deep joints are in the trunk (mm, 0 outside), the worst of a movement: both elbows. */
+  const elbows = (b: Body, clip: Clip, joints = ['forearm_L', 'forearm_R']): number => Math.max(...at(clip, 5).map((t) => {
     const m = skin(b.scene, clip, t); // leaves the body as it is at that moment
-    const trunk = makeSolid(filterTriangles(m, (l) => /^(pelvis|spine|chest)$/.test(boneOf(l))));
+    const trunk = makeSolid(filterTriangles(m, (l) => !/^(shoulder|upperarm|forearm|hand)_/.test(boneOf(l)))); // all but the arms, or it is too open to have an inside
     const mixer = new THREE.AnimationMixer(b.scene);
     mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
     mixer.setTime(t);
     b.scene.updateMatrixWorld(true);
-    const tips = ['forearm_L', 'forearm_R'].map((n) => {
+    const tips = joints.map((n) => {
       const { x, y, z } = b.scene.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
       const hit: ClosestHit = { d: 0, tri: -1, x: 0, y: 0, z: 0 };
       return insideDepth(trunk, x, y, z, hit) ? hit.d * 1000 : 0;
@@ -260,15 +260,37 @@ describe('a wide body', () => {
     mixer.uncacheRoot(b.scene);
     return Math.max(...tips);
   }));
-  it('has its elbows beside its belly, not in it', async () => {
-    const watched: AnyAnimState[] = ['sit', 'sitTV', 'sitRead', 'sitTalk', 'idle', 'listen'];
-    for (const name of ['lowside', 'boss']) {
+  it('has its elbows beside its belly when it sits and stands, not in it', async () => {
+    for (const name of ['lowside', 'boss', 'fisherman']) {
       const b = await body(name);
-      const [now, before] = [watched.map((n) => elbows(b, b.fitted(n))), watched.map((n) => elbows(b, b.plain(n)))];
-      const said = watched.map((n, k) => `${n} ${before[k].toFixed(0)} -> ${now[k].toFixed(0)}`).join(', ');
-      expect(Math.max(...now), `${name}: ${said}`).toBeLessThan(12);
-      expect(Math.max(...before), `${name}: ${said}`).toBeGreaterThan(30);
+      for (const n of ['sit', 'sitTV', 'sitRead', 'sitTalk', 'idle', 'listen'] as AnyAnimState[]) expect(elbows(b, b.fitted(n)), `${name} ${n}`).toBeLessThan(12);
+      expect(elbows(b, b.fitted('sit'), ['spine', 'chest']), 'the measure sees a joint that is inside').toBeGreaterThan(40);
     }
+  });
+
+  it('carries a plate beside its belly, not through it, and a slim one carries it as it always did', async () => {
+    // the cast has the classic's own bone turns at rest: its carrying pose is theirs, before it is given room
+    const raw = classic.carryPose;
+    const deep = (b: Body, pose: Map<string, THREE.Quaternion>): number => {
+      const clip = b.fitted('idle').clone();
+      for (const n of ['upperarm_R', 'forearm_R', 'hand_R']) {
+        clip.tracks = clip.tracks.filter((t) => t.name !== `${n}.quaternion`);
+        clip.tracks.push(new THREE.QuaternionKeyframeTrack(`${n}.quaternion`, [0], pose.get(n)!.toArray()));
+      }
+      const s = makeSolid(skin(b.scene, clip, 1));
+      return penetration(s, makeSolid(filterTriangles(s.mesh, (l) => /^(pelvis|spine|chest)$/.test(boneOf(l)))), { aFilter: (l) => /^(forearm|hand)_R$/.test(boneOf(l)), oneWay: true }).maxDepthMm;
+    };
+    for (const name of ['boss', 'fisherman']) {
+      const b = await body(name);
+      const now = roomToCarry(raw, measureFitBody(b.scene)!, b.fitted('idle'));
+      const [before, after] = [deep(b, raw), deep(b, now)];
+      expect(after, `${name}: ${before.toFixed(0)} -> ${after.toFixed(0)}`).toBeLessThan(Math.max(8, 0.75 * before));
+      // the palm is as level as it was
+      const level = (m: Map<string, THREE.Quaternion>): number => new THREE.Vector3(0, 1, 0).applyQuaternion(['shoulder_R', 'upperarm_R', 'forearm_R', 'hand_R'].reduce((q, n) => q.multiply(n === 'shoulder_R' ? b.scene.getObjectByName(n)!.quaternion : m.get(n)!), b.scene.getObjectByName('chest')!.getWorldQuaternion(new THREE.Quaternion()))).y;
+      expect(Math.abs(level(now) - level(raw)), name).toBeLessThan(0.05);
+    }
+    const slim = await body('granny');
+    for (const [n, q] of roomToCarry(raw, measureFitBody(slim.scene)!, slim.fitted('idle'))) expect(q.angleTo(raw.get(n)!), n).toBeLessThan(1e-6);
   });
 });
 

@@ -1509,8 +1509,8 @@ export function paceOf(clip: THREE.AnimationClip, body: FitBody): number {
 }
 
 /** Longer steps: every ankle swings `by` times as far from under its hip, and the hips come down as far as the legs need. */
-function stride(poses: readonly Posed[], by: number, loops: boolean): void {
-  const legs = (['L', 'R'] as const).map((s) => poses[0].id(`foot_${s}`)).filter((i) => i >= 0);
+function stride(poses: readonly Posed[], by: number, loops: boolean, sides: readonly ('L' | 'R')[]): void {
+  const legs = sides.map((s) => poses[0].id(`foot_${s}`)).filter((i) => i >= 0);
   const goals = poses.map((p) => legs.map((i) => new Vector3().copy(p.at[i]).setZ(p.at[i - 2].z + (p.at[i].z - p.at[i - 2].z) * by)));
   const down = blur(poses.map((p, k) => Math.max(0, ...legs.map((i, n) => {
     const [hip, to] = [p.at[i - 2], goals[k][n]];
@@ -1631,7 +1631,7 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   }
   if (STRIDES.has(clip.name)) {
     const longer = Math.min(STRIDE.most, Math.max(1, GAITS[clip.name] / ground(my, steps / clip.duration, clip.name)) ** STRIDE.power);
-    if (longer > 1.01) stride(my, longer, loops);
+    if (longer > 1.01) stride(my, longer, loops, clip.name === 'limp' ? ['R'] : ['L', 'R']); // the left leg of the limp is missing
   }
   const was = my.map(pose);
   learnBends(my, loops);

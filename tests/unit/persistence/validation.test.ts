@@ -31,6 +31,21 @@ describe('validateWorld — valid input', () => {
   });
 });
 
+describe('validateWorld — a chosen height (W-191)', () => {
+  const put = (stature: unknown) => validateWorld(mutate((w) => void (w.agents.a1.appearance.stature = stature)));
+  const world = (r: ReturnType<typeof validateWorld>) => {
+    if (!r.ok) throw new Error('refused');
+    return r.world;
+  };
+  it('is kept, brought into range, or dropped; a save without it stays byte for byte the same', () => {
+    expect(world(put(0.914)).agents.a1.appearance.stature).toBe(0.914);
+    expect(world(put(40)).agents.a1.appearance.stature).toBe(2.134);
+    for (const v of ['2', null, [], {}]) expect(Object.keys(world(put(v)).agents.a1.appearance)).not.toContain('stature');
+    const old = canonicalJson(makeWorld());
+    expect(canonicalJson(world(validateWorld(JSON.parse(old))))).toBe(old);
+  });
+});
+
 describe('validateWorld — fatal structure', () => {
   const fatal: [string, (w: Json) => void, RegExp][] = [
     ['non-object payload', () => undefined, /not an object/],

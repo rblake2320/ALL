@@ -26,7 +26,7 @@ const aboveAxis = (top: number, f: { y: number; z: number; lookY: number }) =>
 const HEADROOM = THREE.MathUtils.degToRad(CAM_FOV / 2 - 1.1);
 
 /** The top of the picture: the tallest zombie a player can make, standing on the plinth. */
-const TALLEST = PLINTH_H + STATURE_MAX;
+const TALLEST = PLINTH_H + STATURE_MAX + 0.001;
 
 /**
  * Camera framing for an appearance: the same for every size, far enough off for seven feet, so that a small zombie looks

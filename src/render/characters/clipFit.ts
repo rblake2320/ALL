@@ -613,8 +613,8 @@ const [LIFT, TILT] = [0.06, 0.6];
 
 /** What a body lies on; its neck carries the head. */
 const BACK = ['pelvis', 'spine', 'chest'] as const;
-/** Furthest a neck bends to lift the head (rad); what is still too low then sinks into the pillow. */
-const NOD = 1;
+/** Furthest a neck bends to lift the head (rad): as far as a pillow does. What is still too low then, a veil or a ponytail, sinks into it. */
+const NOD = 0.52;
 
 /** A head bigger than the animator's would lie in the floor or the mattress: the neck lifts it until it lies on it, as on a pillow, while the back stays where it is. */
 function pillow(p: Posed): void {

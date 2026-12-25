@@ -21,7 +21,7 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
-import { fitClip, measureFitBody } from './clipFit';
+import { fitClip, measureFitBody, roomToCarry } from './clipFit';
 import { stripClip } from './clips';
 import { HELD_PROP_RULES, prepareHeldProps } from './heldProps';
 import type { HeldPropBinding } from './heldProps';
@@ -557,6 +557,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   }
   const mirrored = new Map<string, THREE.AnimationClip>();
   const fit = measureFitBody(scene);
+  if (fit) carryPose = roomToCarry(carryPose, fit);
   const tpl: CastTemplate = {
     id, def: castBody(id), entry, scene, clips, mirrored, baked, carryPose, anchors, boneNames, headTopRest, tint, heldProps,
     has: (name: AnyAnimState): boolean => clips.has(name) || classic?.clips.has(name) === true,

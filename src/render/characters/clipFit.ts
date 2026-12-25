@@ -135,6 +135,19 @@ export interface FitBody {
   solid: Partial<Record<PartName, Solid>>;
   /** The foot's sideways axis (the rig's x at rest) in the foot bone's space: toes go down turning about it. */
   ankle: Partial<Record<PartName, V>>;
+  /** How far the trunk reaches round its own axis; null when it cannot be told. */
+  girth: Girth | null;
+}
+
+/** How far the trunk reaches from its own axis at even steps from the hips to the neck (m). */
+export interface Girth {
+  side: number[];
+  front: number[];
+  back: number[];
+  /** The joints of the axis from below, how high each is on it (0 hips, 1 neck), and how its bone stood at rest. */
+  axis: { i: number; h: number; rest: Q }[];
+  /** Half the thickness of the arm at the elbow. */
+  elbow: number;
 }
 
 /** Skin points are kept this far apart (m). */
@@ -188,6 +201,95 @@ function flesh(points: V[]): V[] {
     const list = far.get(ring(p))!;
     return Math.hypot(p.x, p.z) <= LOOSE * list[list.length >> 1];
   });
+}
+
+const LEVELS = 12;
+/** The value below which this part of a sorted row lies. */
+const upTo = (row: readonly number[], part: number): number => row[Math.min(row.length - 1, Math.floor(row.length * part))];
+
+function girthOf(root: THREE.Object3D, skeleton: Skeleton, points: ReadonlyMap<string, V[]>): Girth | null {
+  const bone = (n: string): THREE.Object3D | undefined => root.getObjectByName(n);
+  const joints = ['pelvis', 'spine', 'chest', 'neck'].flatMap((n) => (bone(n) && skeleton.index.has(n) ? [{ i: skeleton.index.get(n)!, bone: bone(n)!, at: bone(n)!.getWorldPosition(new Vector3()) }] : []));
+  if (joints.length < 3) return null;
+  const hips = (bone('thigh_L')!.getWorldPosition(V1).y + bone('thigh_R')!.getWorldPosition(V2).y) / 2;
+  const tall = joints[joints.length - 1].at.y - hips;
+  if (!(tall > 0.1)) return null;
+  const rows = Array.from({ length: LEVELS }, () => ({ side: [] as number[], deep: [] as number[] }));
+  // at the hips the sides belong to the thighs
+  for (const part of ['pelvis', 'spine', 'chest', 'thigh_L', 'thigh_R']) for (const q of points.get(part) ?? []) {
+    const at = bone(part)!.localToWorld(V1.copy(q));
+    const n = Math.round(((at.y - hips) / tall) * (LEVELS - 1));
+    if (n < 0 || n >= LEVELS) continue;
+    let k = 0;
+    while (k + 2 < joints.length && at.y > joints[k + 1].at.y) k++;
+    const [a, b] = [joints[k].at, joints[k + 1].at];
+    const o = V2.copy(a).lerp(b, THREE.MathUtils.clamp((at.y - a.y) / Math.max(1e-4, b.y - a.y), 0, 1));
+    rows[n].side.push(Math.abs(at.x - o.x));
+    rows[n].deep.push(at.z - o.z);
+  }
+  if (rows.filter((r) => r.side.length > 5).length < LEVELS / 2) return null;
+  for (const r of rows) for (const row of [r.side, r.deep]) row.sort((a, b) => a - b);
+  const known = (f: (r: (typeof rows)[number]) => number): number[] => {
+    const row = rows.map((r) => (r.side.length > 5 ? f(r) : NaN));
+    return blur(row.map((v, n) => (Number.isFinite(v) ? v : row.map((w, m) => [Math.abs(m - n), w] as const).filter(([, w]) => Number.isFinite(w)).sort((a, b) => a[0] - b[0])[0][1])), 1, false);
+  };
+  const near = (['L', 'R'] as const).flatMap((s) => {
+    const along = skeleton.index.get(`hand_${s}`);
+    const long = along === undefined ? 0 : skeleton.offset[along].length();
+    return (points.get(`forearm_${s}`) ?? []).filter((q) => q.y < 0.3 * long).map((q) => Math.hypot(q.x, q.z));
+  }).sort((a, b) => a - b);
+  return {
+    side: known((r) => upTo(r.side, 0.95)),
+    front: known((r) => Math.max(0.03, upTo(r.deep, 0.97))),
+    back: known((r) => Math.max(0.03, -upTo(r.deep, 0.03))),
+    axis: joints.map((j) => ({ i: j.i, h: (j.at.y - hips) / tall, rest: j.bone.getWorldQuaternion(new Quaternion()) })),
+    elbow: near.length ? upTo(near, 0.5) : 0.04,
+  };
+}
+
+/** Where a place is round the trunk: how high (0 hips, 1 neck), how far from the trunk's axis, how far the skin is out in that direction, and the direction (rig space). */
+function roundTrunk(p: Posed, q: V): { h: number; far: number; skin: number; out: V } {
+  const g = p.body.girth!;
+  const last = g.axis.length - 2;
+  let [best, seg, along] = [Infinity, 0, 0];
+  for (let n = 0; n <= last; n++) {
+    const a = p.at[g.axis[n].i];
+    const d = V1.subVectors(p.at[g.axis[n + 1].i], a);
+    const u = THREE.MathUtils.clamp(V2.subVectors(q, a).dot(d) / Math.max(1e-6, d.lengthSq()), n === 0 ? -1 : 0, n === last ? 2 : 1);
+    const off = V2.copy(a).addScaledVector(d, u).distanceTo(q);
+    if (off < best) [best, seg, along] = [off, n, u];
+  }
+  const [a, b] = [g.axis[seg], g.axis[seg + 1]];
+  const o = V1.copy(p.at[a.i]).lerp(p.at[b.i], along);
+  T1.copy(p.turn[a.i]).multiply(INV.copy(a.rest).invert());
+  const [side, ahead] = [V3.set(1, 0, 0).applyQuaternion(T1), V4.set(0, 0, 1).applyQuaternion(T1)];
+  o.subVectors(q, o);
+  const [x, z] = [o.dot(side), o.dot(ahead)];
+  const far = Math.max(1e-4, Math.hypot(x, z));
+  const h = THREE.MathUtils.lerp(a.h, b.h, along);
+  const n = THREE.MathUtils.clamp(h, 0, 1) * (LEVELS - 1);
+  const read = (row: readonly number[]): number => THREE.MathUtils.lerp(row[Math.floor(n)], row[Math.ceil(n)], n % 1);
+  const skin = 1 / Math.hypot(x / far / read(g.side), z / far / read(z > 0 ? g.front : g.back));
+  return { h, far, skin, out: new Vector3().addScaledVector(side, x / far).addScaledVector(ahead, z / far) };
+}
+
+function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<FitBody, 'arms' | 'long' | 'box'> {
+  const arms: FitBody['arms'] = {};
+  for (const [name, list] of points) {
+    if (!/^(hand|forearm)_/.test(name) || !hull[name as PartName]) continue;
+    const cells = new Map(list.map((q) => [`${Math.round(q.x / SPREAD)} ${Math.round(q.y / SPREAD)} ${Math.round(q.z / SPREAD)}`, q]));
+    arms[name as PartName] = [...cells.values()];
+  }
+  const long: FitBody['long'] = {};
+  const box: FitBody['box'] = {};
+  for (const name of points.keys()) {
+    const pts = hull[name as PartName];
+    if (!pts) continue;
+    long[name as PartName] = Math.max(...pts.map((v) => v.length()));
+    const b = new THREE.Box3().setFromPoints(pts);
+    box[name as PartName] = { middle: b.getCenter(new Vector3()), half: b.getSize(new Vector3()).multiplyScalar(0.5) };
+  }
+  return { arms, long, box };
 }
 
 /** Parts whose skin stretches enough to matter for what a body sits or lies on. */
@@ -268,19 +370,7 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
     const near = along && flesh(points.get(`thigh_${side}`) ?? []).filter((q) => q.dot(along) < 0.35 * along.lengthSq());
     if (near && near.length >= 4) soft[`thigh_${side}`] = softened(hullOf(near));
   }
-  const arms: FitBody['arms'] = {};
-  for (const [name, list] of points) {
-    if (!/^(hand|forearm)_/.test(name) || !hull[name as PartName]) continue;
-    const cells = new Map(list.map((q) => [`${Math.round(q.x / SPREAD)} ${Math.round(q.y / SPREAD)} ${Math.round(q.z / SPREAD)}`, q]));
-    arms[name as PartName] = [...cells.values()];
-  }
-  const long: FitBody['long'] = {};
-  const box: FitBody['box'] = {};
-  for (const [name, pts] of Object.entries(hull)) {
-    long[name as PartName] = Math.max(...pts.map((v) => v.length()));
-    const b = new THREE.Box3().setFromPoints(pts);
-    box[name as PartName] = { middle: b.getCenter(new Vector3()), half: b.getSize(new Vector3()).multiplyScalar(0.5) };
-  }
+  const { arms, long, box } = shapes(points, hull);
   const solid: FitBody['solid'] = {};
   const under: FitBody['under'] = {};
   for (const [name, cells] of skins) {
@@ -306,7 +396,7 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
     if (b) ankle[`foot_${side}`] = new Vector3(1, 0, 0).applyQuaternion(b.getWorldQuaternion(new Quaternion()).invert()).normalize();
   }
   for (const need of ['pelvis', 'head', 'thigh_L', 'shin_L', 'foot_L', 'thigh_R', 'shin_R', 'foot_R']) if (!skeleton.index.has(need)) return null;
-  return hull.foot_L && hull.foot_R ? { skeleton, hull, arms, long, box, under, soft, solid, ankle } : null;
+  return hull.foot_L && hull.foot_R ? { skeleton, hull, arms, long, box, under, soft, solid, ankle, girth: girthOf(root, skeleton, points) } : null;
 }
 
 /** A body in a pose. */
@@ -472,6 +562,41 @@ const PRESS = 0.004;
 const ANKLE = [-0.6, 1.45] as const;
 /** Lifting the ankle this much costs as much as turning the foot that much. */
 const [LIFT, TILT] = [0.06, 0.6];
+
+/** What a body lies on; its neck carries the head. */
+const BACK = ['pelvis', 'spine', 'chest'] as const;
+/** Furthest a neck bends to lift the head (rad); what is still too low then sinks into the pillow. */
+const NOD = 1;
+
+/** A head bigger than the animator's would lie in the floor or the mattress: the neck lifts it until it lies on it, as on a pillow, while the back stays where it is. */
+function pillow(p: Posed): void {
+  const [neck, head] = [p.id('neck'), p.id('head')];
+  if (neck < 0 || head < 0) return;
+  const low = (): number => Math.min(p.lowest(p.body.soft.neck), p.lowest(p.body.soft.head));
+  if (low() >= -PRESS) return;
+  const axis = V5.subVectors(p.at[head], p.at[neck]).cross(V6.set(0, 1, 0));
+  if (axis.lengthSq() < 1e-6) return;
+  axis.normalize();
+  const [n, h] = [p.q[neck].clone(), p.q[head].clone()];
+  const nod = (a: number): number => {
+    p.q[neck].copy(n);
+    p.q[head].copy(h);
+    p.solve(neck);
+    p.bend(neck, BY.setFromAxisAngle(axis, a / 2), 0);
+    p.solve(neck + 1);
+    p.bend(head, BY.setFromAxisAngle(axis, a / 2), 0);
+    p.solve(head + 1);
+    return low();
+  };
+  let [less, more] = [0, NOD];
+  if (nod(more) < -PRESS) return;
+  for (let k = 0; k < 9; k++) {
+    const a = (less + more) / 2;
+    if (nod(a) < -PRESS) less = a;
+    else more = a;
+  }
+  nod(more);
+}
 
 /** The lowest skin of the hips: what a body sits or lies on. */
 const seatOf = (p: Posed): number => Math.min(...(['pelvis', 'thigh_L', 'thigh_R'] as const).map((t) => p.lowest(p.body.soft[t])));
@@ -743,6 +868,119 @@ function tuck(poses: readonly Posed[], side: 'L' | 'R'): void {
       p.solve(upper, upper + 3);
     }
   }
+}
+
+/** An arm this close to the animator's trunk (m) belongs to it and keeps its distance on a wider one; from the second number on it is about something else. */
+const CLOSE = [0.05, 0.24] as const;
+
+/**
+ * An arm goes round a belly, not through it: a wrist the animator had close to the trunk stays as far from this body's
+ * trunk (`hands`), and the elbow turns out about the line from shoulder to wrist until the arm has room.
+ */
+function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, hands: boolean): void {
+  const g = poses[0].body.girth;
+  const [upper, their] = [poses[0], theirs[0]].map((p) => p.id(`upperarm_${side}`));
+  if (!g || !theirs[0].body.girth || upper < 0 || their < 0) return;
+  if (hands) {
+    const by = poses.map((p, k) => {
+      const [t, m] = [roundTrunk(theirs[k], theirs[k].at[their + 2]), roundTrunk(p, p.at[upper + 2])];
+      const room = t.far - t.skin;
+      const sure = (1 - smooth(CLOSE[0], CLOSE[1], room)) * (1 - smooth(0.6, 0.85, m.h)) * smooth(-0.4, -0.1, m.h);
+      return m.out.multiplyScalar(sure * Math.max(0, m.skin + room - m.far));
+    });
+    const [x, y, z] = (['x', 'y', 'z'] as const).map((c) => blur(by.map((v) => v[c]), 6, loops));
+    if (Math.max(...x.map((_, k) => Math.hypot(x[k], y[k], z[k]))) > 0.003) poses.forEach((p, k) => p.reach(upper, GOAL.set(x[k], y[k], z[k]).add(p.at[upper + 2]).clone(), SOFT));
+  }
+  // the elbow: out to one side for the whole clip, so that it never crosses the arm's own line
+  const solids = (['pelvis', 'spine', 'chest'] as const).flatMap((n) => (poses[0].body.solid[n] && poses[0].id(n) >= 0 ? [{ i: poses[0].id(n), solid: poses[0].body.solid[n]! }] : []));
+  /** How much room the arm round the elbow has, less than it needs: below 0 (m). */
+  const slack = (p: Posed, by: number): number => {
+    BY.setFromAxisAngle(armLine(p, upper), by);
+    const from = p.at[upper];
+    const elbow = V5.subVectors(p.at[upper + 1], from).applyQuaternion(BY).add(from);
+    let least = 1;
+    for (const [a, b, part, need] of [[elbow, elbow, 0, 0.75], [from, elbow, 0.7, 0.6], [elbow, p.at[upper + 2], 0.35, 0.65]] as const) {
+      const at = V6.copy(a).lerp(b, part);
+      for (const { i, solid } of solids) {
+        const q = V1.copy(at).sub(p.at[i]).applyQuaternion(INV.copy(p.turn[i]).invert());
+        least = Math.min(least, -solid.depth(q.x, q.y, q.z) - need * g.elbow);
+      }
+    }
+    return least;
+  };
+  let turns: number[] | null = null;
+  let least = Infinity;
+  for (const way of [1, -1]) {
+    let cost = 0;
+    const row = poses.map((p) => {
+      let [best, at] = [Infinity, 0];
+      for (let a = 0; a <= 1.7; a += 0.1) {
+        const c = 0.1 * a + 5 * Math.max(0, -slack(p, way * a));
+        if (c < best - 1e-6) [best, at] = [c, way * a];
+      }
+      cost += best;
+      return at;
+    });
+    if (cost < least - 1e-6) [least, turns] = [cost, row];
+  }
+  if (!turns || !turns.some((a) => a !== 0)) return;
+  blur(turns, 8, loops).forEach((a, k) => void (Math.abs(a) > 1e-3 && swivel(poses[k], upper, a)));
+}
+const [V5, V6] = [new Vector3(), new Vector3()];
+
+/** What is carried on a palm: its middle is this far from the wrist, and it is this wide to every side (m). */
+const [CARRIED, WIDE] = [0.13, 0.13];
+
+/**
+ * The pose in which an arm carries something before the body, with room for this body: the arm turns outward from the
+ * shoulder until the forearm and what lies on the palm are clear of the trunk. The palm stays as level as it was. A pose
+ * that has room comes back as it was.
+ */
+export function roomToCarry(pose: Map<string, Q>, body: FitBody): Map<string, Q> {
+  const g = body.girth;
+  if (!g) return pose;
+  const out = new Map(pose);
+  for (const side of ['L', 'R'] as const) {
+    const p = new Posed(body);
+    const upper = p.id(`upperarm_${side}`);
+    const names = [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
+    if (upper < 0 || !names.every((n) => pose.has(n))) continue;
+    names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
+    p.solve();
+    const solids = (['pelvis', 'spine', 'chest'] as const).flatMap((n) => (body.solid[n] ? [{ i: p.id(n), solid: body.solid[n]! }] : []));
+    const slack = (): number => {
+      const [elbow, wrist] = [p.at[upper + 1], p.at[upper + 2]];
+      const thing = V5.set(0, CARRIED, 0).applyQuaternion(p.turn[upper + 2]).add(wrist);
+      let least = Infinity;
+      for (const [at, need] of [[V6.copy(elbow).lerp(wrist, 0.5), 0.7 * g.elbow], [wrist.clone(), 0.05], [thing.clone(), WIDE]] as const) for (const { i, solid } of solids) {
+        const q = V1.copy(at).sub(p.at[i]).applyQuaternion(INV.copy(p.turn[i]).invert());
+        least = Math.min(least, -solid.depth(q.x, q.y, q.z) - need);
+      }
+      return least;
+    };
+    if (slack() >= 0) continue;
+    const [q0, level] = [p.q[upper].clone(), p.turn[upper + 2].clone()];
+    const way = side === 'L' ? 1 : -1;
+    const turn = new Quaternion();
+    let best = { cost: Infinity, turn: new Quaternion() };
+    for (let yaw = 0; yaw <= 1.25; yaw += 0.1) for (let lift = 0; lift <= 0.7; lift += 0.1) {
+      p.q[upper].copy(q0);
+      p.solve(upper, upper + 3);
+      turn.setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
+      p.bend(upper, turn.clone(), 0);
+      p.solve(upper, upper + 3);
+      const cost = yaw + 1.2 * lift + 60 * Math.max(0, -slack());
+      if (cost < best.cost) best = { cost, turn: turn.clone() };
+    }
+    p.q[upper].copy(q0);
+    p.solve(upper, upper + 3);
+    p.bend(upper, best.turn, 0);
+    p.solve(upper, upper + 3);
+    // level as before, and turned with the arm, so that the wrist does not have to make up for it
+    p.face(upper + 2, new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(best.turn.y, best.turn.w)).multiply(level));
+    names.forEach((n, k) => out.set(n, p.q[upper + k].clone()));
+  }
+  return out;
 }
 
 /** An elbow that moves this part of the upper arm's length from one key to the next has flipped: nobody's arm does that. */
@@ -1157,11 +1395,12 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
       }
       const all = rests.reduce((sum, [w]) => sum + w, 0);
       let up = (rests.reduce((sum, [w, e]) => sum + w * e, 0) / Math.max(1e-6, all)) * Math.min(1, all);
-      up = Math.max(up, ...TRUNK.map((t) => -PRESS - mine.lowest(mine.body.soft[t])));
+      up = Math.max(up, ...BACK.map((t) => -PRESS - mine.lowest(mine.body.soft[t])));
       if (Math.abs(up) > 0.0005) {
         mine.pelvis.y += up;
         mine.solve();
       }
+      pillow(mine);
     }
     for (const { f, their: y, sure } of stand) {
       if (seated) footDown(mine, f, Math.max(0, y), sure);
@@ -1186,8 +1425,10 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   comeCloser(my, kneeling, loops);
   for (const side of ['L', 'R'] as const) unflip(my, side);
   if (WORK_CLIPS.has(clip.name)) work(my, their, loops);
+  const wide = body.girth ? body.girth.side[Math.round(0.3 * (LEVELS - 1))] + body.girth.elbow > ARMREST.from : false;
   for (const side of ['L', 'R'] as const) {
-    if (seated) tuck(my, side);
+    roundBelly(my, their, side, loops, !WORK_CLIPS.has(clip.name));
+    if (seated && !wide) tuck(my, side); // a body as wide as its seat has its arms where the armrests are
     for (let k = 0; k <= steps; k++) {
       const [theirs, mine] = [their[k], my[k]];
       lift(mine, `upperarm_${side}`, 2);

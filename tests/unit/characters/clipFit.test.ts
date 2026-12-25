@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { filterTriangles } from '../../../tools/clip-audit/geometry';
+import { filterTriangles, type ClosestHit } from '../../../tools/clip-audit/geometry';
 import { extractMeshes, loadGlb, parseGlb, readJson } from '../../../tools/clip-audit/assets';
-import { makeSolid, penetration } from '../../../tools/clip-audit/detect';
+import { insideDepth, makeSolid, penetration } from '../../../tools/clip-audit/detect';
 import { boneOf, SEL } from '../../../tools/clip-audit/audit';
 import { prepareTemplate } from '../../../src/render/characters';
 import { CarryLibrary } from '../../../src/render/characters/carry';
@@ -39,7 +39,7 @@ const bodies = new Map<string, Body>();
 
 /** Uploads are the hard cases: a head as wide as the shoulders, arms half as long. */
 const OWN: Record<string, object> = { 'own: big head, short arms': { head: 2, arms: 0.55 }, 'own: long arms': { arms: 1.25 } };
-const BODIES = ['classic', 'walker', 'granny', 'sexton', ...Object.keys(OWN)];
+const BODIES = ['classic', 'walker', 'granny', 'sexton', 'lowside', ...Object.keys(OWN)];
 
 async function body(name: string): Promise<Body> {
   const have = bodies.get(name);
@@ -239,6 +239,58 @@ describe('working hands', () => {
       expect(Math.max(...before.map(Math.abs)), name).toBeGreaterThan(60);
     }
     for (const n of WORK_CLIPS) expect(classic.clips.has(n), n).toBe(true);
+  });
+});
+
+describe('a wide body', () => {
+  /** How deep the joints of both elbows are in the trunk (mm, 0 outside), the worst of a movement. */
+  const elbows = (b: Body, clip: Clip): number => Math.max(...at(clip, 5).map((t) => {
+    const m = skin(b.scene, clip, t); // leaves the body as it is at that moment
+    const trunk = makeSolid(filterTriangles(m, (l) => /^(pelvis|spine|chest)$/.test(boneOf(l))));
+    const mixer = new THREE.AnimationMixer(b.scene);
+    mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
+    mixer.setTime(t);
+    b.scene.updateMatrixWorld(true);
+    const tips = ['forearm_L', 'forearm_R'].map((n) => {
+      const { x, y, z } = b.scene.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+      const hit: ClosestHit = { d: 0, tri: -1, x: 0, y: 0, z: 0 };
+      return insideDepth(trunk, x, y, z, hit) ? hit.d * 1000 : 0;
+    });
+    mixer.stopAllAction();
+    mixer.uncacheRoot(b.scene);
+    return Math.max(...tips);
+  }));
+  it('has its elbows beside its belly, not in it', async () => {
+    const watched: AnyAnimState[] = ['sit', 'sitTV', 'sitRead', 'sitTalk', 'idle', 'listen'];
+    for (const name of ['lowside', 'boss']) {
+      const b = await body(name);
+      const [now, before] = [watched.map((n) => elbows(b, b.fitted(n))), watched.map((n) => elbows(b, b.plain(n)))];
+      const said = watched.map((n, k) => `${n} ${before[k].toFixed(0)} -> ${now[k].toFixed(0)}`).join(', ');
+      expect(Math.max(...now), `${name}: ${said}`).toBeLessThan(12);
+      expect(Math.max(...before), `${name}: ${said}`).toBeGreaterThan(30);
+    }
+  });
+});
+
+describe('a head bigger than the animator\'s', () => {
+  it('lies on the same floor as the back: the neck lifts it, and the back stays down', async () => {
+    for (const name of ['jogger', 'tourist', 'nurse', 'own: big head, short arms']) {
+      const b = await body(name);
+      for (const n of ['sleep', 'beEmbalmed'] as AnyAnimState[]) {
+        const [now, before] = [b.fitted(n), b.plain(n)].map((c) => lows(skin(b.scene, c, c.duration / 2)));
+        const back = Math.min(now.spine, now.chest);
+        expect(back, `${name} ${n}: the back`).toBeLessThan(20);
+        expect(back, `${name} ${n}: the back`).toBeGreaterThan(-15);
+        expect(now.head, `${name} ${n}: head ${before.head.toFixed(0)} -> ${now.head.toFixed(0)}`).toBeGreaterThan(-15);
+        expect(now.head).toBeLessThan(15);
+        expect(before.head, `${name} ${n}, without`).toBeLessThan(-40);
+      }
+    }
+  });
+  it('a head that was high enough is not moved', async () => {
+    const b = await body('classic');
+    const turn = (c: Clip): number[] => [...c.tracks.find((t) => t.name === 'head.quaternion')!.values.slice(0, 4)];
+    expect(turn(b.fitted('sleep')).map((v) => v.toFixed(4))).toEqual(turn(b.plain('sleep')).map((v) => v.toFixed(4)));
   });
 });
 

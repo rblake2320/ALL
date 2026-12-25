@@ -273,6 +273,20 @@ function roundTrunk(p: Posed, q: V): { h: number; far: number; skin: number; out
   return { h, far, skin, out: new Vector3().addScaledVector(side, x / far).addScaledVector(ahead, z / far) };
 }
 
+/** How far a place is from the trunk (m, below 0: in it): from its skin where that is near, from its outline further off. */
+function besideTrunk(p: Posed, at: V): number {
+  let deep = -Infinity;
+  for (const n of ['pelvis', 'spine', 'chest'] as const) {
+    const [i, solid] = [p.id(n), p.body.solid[n]];
+    if (i < 0 || !solid) continue;
+    const q = V1.copy(at).sub(p.at[i]).applyQuaternion(INV.copy(p.turn[i]).invert());
+    deep = Math.max(deep, solid.depth(q.x, q.y, q.z));
+  }
+  if (deep > 0) return -deep;
+  const { h, far, skin } = roundTrunk(p, at);
+  return Math.min(-deep, h > 0.9 || h < -0.25 ? Infinity : Math.max(0, far - skin));
+}
+
 function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<FitBody, 'arms' | 'long' | 'box'> {
   const arms: FitBody['arms'] = {};
   for (const [name, list] of points) {
@@ -892,20 +906,13 @@ function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L'
     if (Math.max(...x.map((_, k) => Math.hypot(x[k], y[k], z[k]))) > 0.003) poses.forEach((p, k) => p.reach(upper, GOAL.set(x[k], y[k], z[k]).add(p.at[upper + 2]).clone(), SOFT));
   }
   // the elbow: out to one side for the whole clip, so that it never crosses the arm's own line
-  const solids = (['pelvis', 'spine', 'chest'] as const).flatMap((n) => (poses[0].body.solid[n] && poses[0].id(n) >= 0 ? [{ i: poses[0].id(n), solid: poses[0].body.solid[n]! }] : []));
   /** How much room the arm round the elbow has, less than it needs: below 0 (m). */
   const slack = (p: Posed, by: number): number => {
     BY.setFromAxisAngle(armLine(p, upper), by);
     const from = p.at[upper];
     const elbow = V5.subVectors(p.at[upper + 1], from).applyQuaternion(BY).add(from);
     let least = 1;
-    for (const [a, b, part, need] of [[elbow, elbow, 0, 0.75], [from, elbow, 0.7, 0.6], [elbow, p.at[upper + 2], 0.35, 0.65]] as const) {
-      const at = V6.copy(a).lerp(b, part);
-      for (const { i, solid } of solids) {
-        const q = V1.copy(at).sub(p.at[i]).applyQuaternion(INV.copy(p.turn[i]).invert());
-        least = Math.min(least, -solid.depth(q.x, q.y, q.z) - need * g.elbow);
-      }
-    }
+    for (const [a, b, part, need] of [[elbow, elbow, 0, 0.75], [from, elbow, 0.7, 0.6], [elbow, p.at[upper + 2], 0.35, 0.65]] as const) least = Math.min(least, besideTrunk(p, V6.copy(a).lerp(b, part)) - need * g.elbow);
     return least;
   };
   let turns: number[] | null = null;
@@ -933,10 +940,10 @@ const [CARRIED, WIDE] = [0.13, 0.13];
 
 /**
  * The pose in which an arm carries something before the body, with room for this body: the arm turns outward from the
- * shoulder until the forearm and what lies on the palm are clear of the trunk. The palm stays as level as it was. A pose
- * that has room comes back as it was.
+ * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands in `idle`. The palm
+ * stays as level as it was. A pose that has room comes back as it was.
  */
-export function roomToCarry(pose: Map<string, Q>, body: FitBody): Map<string, Q> {
+export function roomToCarry(pose: Map<string, Q>, body: FitBody, idle: THREE.AnimationClip | null): Map<string, Q> {
   const g = body.girth;
   if (!g) return pose;
   const out = new Map(pose);
@@ -945,18 +952,13 @@ export function roomToCarry(pose: Map<string, Q>, body: FitBody): Map<string, Q>
     const upper = p.id(`upperarm_${side}`);
     const names = [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
     if (upper < 0 || !names.every((n) => pose.has(n))) continue;
+    if (idle) reader(idle, body)(idle.duration / 2, p);
     names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
     p.solve();
-    const solids = (['pelvis', 'spine', 'chest'] as const).flatMap((n) => (body.solid[n] ? [{ i: p.id(n), solid: body.solid[n]! }] : []));
     const slack = (): number => {
       const [elbow, wrist] = [p.at[upper + 1], p.at[upper + 2]];
       const thing = V5.set(0, CARRIED, 0).applyQuaternion(p.turn[upper + 2]).add(wrist);
-      let least = Infinity;
-      for (const [at, need] of [[V6.copy(elbow).lerp(wrist, 0.5), 0.7 * g.elbow], [wrist.clone(), 0.05], [thing.clone(), WIDE]] as const) for (const { i, solid } of solids) {
-        const q = V1.copy(at).sub(p.at[i]).applyQuaternion(INV.copy(p.turn[i]).invert());
-        least = Math.min(least, -solid.depth(q.x, q.y, q.z) - need);
-      }
-      return least;
+      return Math.min(...([[V6.copy(elbow).lerp(wrist, 0.5), 0.8 * g.elbow], [wrist, 0.05], [thing, WIDE]] as const).map(([at, need]) => besideTrunk(p, at) - need));
     };
     if (slack() >= 0) continue;
     const [q0, level] = [p.q[upper].clone(), p.turn[upper + 2].clone()];
@@ -969,7 +971,7 @@ export function roomToCarry(pose: Map<string, Q>, body: FitBody): Map<string, Q>
       turn.setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
       p.bend(upper, turn.clone(), 0);
       p.solve(upper, upper + 3);
-      const cost = yaw + 1.2 * lift + 60 * Math.max(0, -slack());
+      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -slack());
       if (cost < best.cost) best = { cost, turn: turn.clone() };
     }
     p.q[upper].copy(q0);

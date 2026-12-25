@@ -557,9 +557,13 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   }
   const mirrored = new Map<string, THREE.AnimationClip>();
   const fit = measureFitBody(scene);
-  if (fit) carryPose = roomToCarry(carryPose, fit);
+  /** The arm that carries has room beside this body as it stands; worked out when the first of them is made. */
+  let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, carryPose, anchors, boneNames, headTopRest, tint, heldProps,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps,
+    get carryPose(): Map<string, THREE.Quaternion> {
+      return (carrying ??= fit ? roomToCarry(carryPose, fit, tpl.clip('idle')) : carryPose);
+    },
     has: (name: AnyAnimState): boolean => clips.has(name) || classic?.clips.has(name) === true,
     clip(name: AnyAnimState): THREE.AnimationClip | null {
       const have = clips.get(name);

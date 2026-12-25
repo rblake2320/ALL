@@ -7,12 +7,14 @@
 import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { assetPath, loadGlb, parseGlb } from '../../../tools/clip-audit/assets';
+import { assetPath, loadGlb, parseGlb, readJson } from '../../../tools/clip-audit/assets';
 import { boneOf } from '../../../tools/clip-audit/audit';
 import { makeSolid, penetration } from '../../../tools/clip-audit/detect';
 import { filterTriangles } from '../../../tools/clip-audit/geometry';
 import { playingDuration, poseRig, rigFor, sampleRig, type LiveRig } from '../../../tools/clip-audit/rigs';
+import { parseCarryAnchors } from '../../../src/render/characters/anchors';
 import { belonging, BELONGINGS, HAND_IS_FREE } from '../../../src/render/characters/belongings';
+import { parseCastManifest } from '../../../src/render/characters/cast';
 import { FINGERS, FINGER_BONE, HAND_POSES, HandRig, fistFrame, gripOf, growFingers, poseHand, type Hand, type HandSide } from '../../../src/render/characters/fingers';
 import { handCarrying, handWork } from '../../../src/render/characters/handPoses';
 import { ANIM_STATES, CARRY_ITEMS, EXTRA_ANIM_STATES, intactLimbs } from '../../../src/shared/appearance';
@@ -305,6 +307,58 @@ describe("a player's own character", () => {
   it('keeps mittens when it has mittens', async () => {
     const g = await parseGlb((await convert(makeCharacter({ picture: false }))).glb);
     expect(growFingers(bodyMesh(g.scene))).toEqual([]);
+  });
+});
+
+describe('something on the open hand', () => {
+  /** How far the underside of what lies on a hand is above the highest skin of that hand under its middle (mm; below 0: in it), and how far it leans (degrees). */
+  const rests = (live: LiveRig, frame: THREE.Matrix4, side: HandSide): { gap: number; lean: number } => {
+    const hand = live.rig.root.getObjectByName(`hand_${side}`)!;
+    const inv = frame.clone().invert();
+    let top = -Infinity;
+    for (const { at } of drawn(live.rig.root, bodyMesh(live.rig.root), side)) {
+      const q = hand.localToWorld(at.clone()).applyMatrix4(inv);
+      if (Math.hypot(q.x, q.z) < 0.085) top = Math.max(top, q.y);
+    }
+    return { gap: -top * 1000, lean: THREE.MathUtils.radToDeg(new V(0, 1, 0).transformDirection(frame).angleTo(new V(0, 1, 0))) };
+  };
+  const carried = (live: LiveRig): { frame: THREE.Matrix4; side: HandSide } => {
+    live.rig.root.updateMatrixWorld(true);
+    let found: THREE.Object3D | null = null;
+    live.rig.root.traverse((o) => {
+      if (/^carry_(plate|dish|book|pizza|ingredients)$/.test(o.name)) found = o;
+    });
+    const [thing] = (found as unknown as THREE.Object3D).children;
+    return { frame: thing.matrixWorld, side: (found as unknown as THREE.Object3D).parent!.name.slice(-1) as HandSide };
+  };
+  const LOOKS = [['walker', 'high'], ['walker', 'low'], ['boss', 'high'], ['nurse', 'low'], ['civilian', 'low']] as const;
+
+  it('lies on the palm, eating and carrying', async () => {
+    for (const [body, detail] of LOOKS) {
+      const live = await rigFor({ body, height: 0.5, detail });
+      for (const [anim, carry] of [['sitEat', 'plate'], ['standEat', 'plate'], ['idle', 'plate'], ['walk', 'dish'], ['talk', 'book'], ['idle', 'pizza'], ['listen', 'ingredients']] as const) {
+        poseRig(live, { anim, carry }, ORIGIN, 1.1);
+        const { frame, side } = carried(live);
+        expect(Math.abs(rests(live, frame, side).gap), `${body}/${detail} ${anim}+${carry}`).toBeLessThan(6);
+      }
+    }
+    // without: the king's plate as his model says it, on his raised thumb
+    const king = await rigFor({ body: 'boss', height: 0.5, detail: 'high' });
+    poseRig(king, { anim: 'standEat', carry: 'plate' }, ORIGIN, 1.1);
+    const listed = parseCastManifest(readJson('manifest.cast.json')).get('boss')!.high!;
+    const raw = parseCarryAnchors(listed.carryAnchors).get('standEat')!.matrix;
+    expect(rests(king, king.rig.root.getObjectByName('hand_L')!.matrixWorld.clone().multiply(raw), 'L').gap).toBeGreaterThan(30);
+  });
+
+  it('a plate stays level through every bite, whatever its arm has to go round', async () => {
+    for (const [body, detail] of [...LOOKS, ['fortune', 'low'], ['strongman', 'low'], ['fisherman', 'high']] as const) {
+      const live = await rigFor({ body, height: 0.5, detail });
+      for (const anim of ['sitEat', 'standEat'] as const) for (const t of [0.1, 0.8, 1.5, 2.2]) {
+        poseRig(live, { anim, carry: 'plate' }, ORIGIN, t);
+        const { frame, side } = carried(live);
+        expect(rests(live, frame, side).lean, `${body}/${detail} ${anim} at ${t} s`).toBeLessThan(6);
+      }
+    }
   });
 });
 

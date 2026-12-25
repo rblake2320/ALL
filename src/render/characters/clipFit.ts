@@ -313,8 +313,8 @@ function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<F
   return { arms, long, box };
 }
 
-/** The same body with its fingers as they stand now: only the hands are measured again. */
-export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
+/** The skin of the hands with fingers, as these stand now, each in the space of its hand bone; by `hand_L` and `hand_R`. */
+export function handSkin(root: THREE.Object3D): Map<string, V[]> {
   root.updateMatrixWorld(true);
   const points = new Map<string, V[]>();
   root.traverse((o) => {
@@ -333,6 +333,12 @@ export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
       list.push(inHand(root, mesh, i, name));
     }
   });
+  return points;
+}
+
+/** The same body with its fingers as they stand now: only the hands are measured again. */
+export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
+  const points = handSkin(root);
   const hull = { ...fit.hull };
   for (const [name, list] of points) if (list.length >= 4) hull[name as PartName] = hullOf(list);
   const { arms, long, box } = shapes(points, hull);
@@ -1214,8 +1220,20 @@ function moveHand(p: Posed, upper: number, by: V, turn: V): void {
   p.solve(upper + 2, upper + 3);
 }
 
-/** Move an arm out of the body over a whole clip. A slow movement is looked at every second or fourth key only, and what it needs is drawn between them. */
-function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean): void {
+/** Movements in which a plate lies on this palm. */
+const PLATE: Readonly<Record<string, 'L' | 'R'>> = { sitEat: 'L', standEat: 'L' };
+
+/** A hand that holds a plate stays as level as the animator had it (`held`), whichever way its arm has turned meanwhile. */
+function level(poses: readonly Posed[], held: readonly Q[], hand: number): void {
+  poses.forEach((p, k) => {
+    T1.copy(p.turn[hand]).multiply(INV.copy(held[k]).invert());
+    p.face(hand, T2.setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(T1.y, T1.w)).multiply(held[k]));
+    p.solve(hand, hand + 1);
+  });
+}
+
+/** Move an arm out of the body over a whole clip. A slow movement is looked at every second or fourth key only, and what it needs is drawn between them. `flat`: the hand may turn flat to what it touches. */
+function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, flat: boolean): void {
   const upper = poses[0].id(`upperarm_${side}`);
   if (upper < 0) return;
   const last = poses.length - 1;
@@ -1223,7 +1241,7 @@ function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R
   for (let k = 1; k <= last; k++) for (const i of [upper, upper + 1, poses[0].id('head')]) fastest = Math.max(fastest, poses[k].turn[i].angleTo(poses[k - 1].turn[i]));
   const stride = fastest < 0.02 ? 4 : fastest < 0.05 ? 2 : 1;
   const keys = poses.flatMap((_, k) => (k % stride === 0 || k === last ? [k] : []));
-  const found = pushOut(keys.map((k) => poses[k]), keys.map((k) => theirs[k]), side, loops);
+  const found = pushOut(keys.map((k) => poses[k]), keys.map((k) => theirs[k]), side, loops, flat);
   if (!found || stride === 1) return;
   const [by, turn] = [new Vector3(), new Vector3()];
   for (let n = 1; n < keys.length; n++) for (let k = keys[n - 1] + 1; k < keys[n]; k++) {
@@ -1238,7 +1256,7 @@ function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R
  * never jumps.
  * `loops`: the last key is the first one again. Gives back what was done at every key, or null when nothing touched.
  */
-function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean): { off: V[]; tilt: V[] } | null {
+function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, flat: boolean): { off: V[]; tilt: V[] } | null {
   const upper = poses[0].id(`upperarm_${side}`);
   const parts = [`hand_${side}`, `forearm_${side}`] as const;
   const [upperQ, midQ, endQ] = [0, 1, 2].map((n) => poses.map((p) => p.q[upper + n].clone()));
@@ -1277,7 +1295,7 @@ function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 
         if (f.into) wayOut(theirs[k], poses[k], parts[f.hand ? 0 : 1], f.into, out);
         else out.set(0, 1, 0); // the floor
         let move = (f.hand ? 1 : 1.5) * f.deep + CLEAR;
-        if (f.hand) {
+        if (f.hand && flat) {
           // turning about the wrist takes the deepest place out by as much of its distance as lies across the way out
           const lever = V1.crossVectors(f.at, out);
           const long = lever.length();
@@ -1426,6 +1444,9 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   const was = my.map((p) => ({ q: p.q.map((q) => q.clone()), y: p.pelvis.y, z: p.pelvis.z }));
   const loops = steps > 2 && my[0].q.every((q, i) => Math.abs(q.dot(my[steps].q[i])) > 1 - 1e-5);
   learnBends(my, loops);
+  const plate = PLATE[clip.name];
+  const palm = my[0].id(`hand_${plate}`);
+  const held = plate && palm >= 0 ? my.map((p) => p.turn[palm].clone()) : [];
   const ways = new Map<PartName, number>();
   for (const f of ['foot_L', 'foot_R'] as const) ways.set(f, waysOut(steps, (k) => my[k], f));
   if (seated) sit(my, seat);
@@ -1496,7 +1517,8 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
       const up = free + (Math.max(0, y) - free) * (seated ? 0 : 1 - smooth(0.02, 0.25, y)) - now;
       if (Math.abs(up) > 0.0005) mine.reach(hand - 2, GOAL.copy(mine.at[hand]).setY(mine.at[hand].y + up).clone(), SOFT);
     }
-    clear(my, their, side, loops);
+    if (plate === side && held.length) level(my, held, palm);
+    clear(my, their, side, loops, plate !== side);
   }
   const turns = s.names.map(() => new Float32Array((steps + 1) * 4));
   const hips = new Float32Array((steps + 1) * 3);

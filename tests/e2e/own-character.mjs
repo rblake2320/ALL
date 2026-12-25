@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureBuild, startPreview } from './lib/server.mjs';
+import { tap } from './lib/tap.mjs';
 import { makeCharacter } from '../lib/makeCharacter.mjs';
 
 const require = createRequire(import.meta.url);
@@ -167,7 +168,7 @@ try {
   await page.locator('.sh-editor__tabs [role="tab"]', { hasText: 'Identity' }).click();
   await shot('identity');
   await ctx.setOffline(true);
-  await page.locator('.sh-editor__start').click();
+  await tap(page.locator('.sh-editor__start'));
   await until(() => !!window.__afterlife.game.sim?.state && !window.__afterlife.game.caz, undefined, 90_000);
   const worn = await page.evaluate(() => Object.values(window.__afterlife.game.sim.state.agents).map((a) => a.appearance.body ?? 'classic'));
   check('the household moves in wearing it, offline', worn.includes(c.id), worn.join(' '));

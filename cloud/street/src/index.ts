@@ -7,9 +7,9 @@
 import { buildCsp } from '../../../electron/csp';
 import { addressKey } from '../../../src/shared/townNet/address';
 import { TOWN_PROTOCOL_VERSION, TOWN_SUBPROTOCOL, type ByeReason } from '../../../src/shared/townNet/protocol';
-import { createSealer, hashText, INVITE, INVITE_SUBPROTOCOL_PREFIX, newCodeId, OWNER_KEY, type Sealer } from '../../../src/shared/townNet/seal';
+import { createSealer, hashText, INVITE, INVITE_SUBPROTOCOL_PREFIX, isWindowWord, newCodeId, OWNER_KEY, WINDOW_SUBPROTOCOL_PREFIX, type Sealer } from '../../../src/shared/townNet/seal';
 import { setupCodeWorks } from './setup';
-import { BYE_HEADER, INVITE_HEADER, type Answer } from './street';
+import { BYE_HEADER, INVITE_HEADER, WINDOW_HEADER, type Answer } from './street';
 
 export { Street } from './street';
 
@@ -72,8 +72,9 @@ async function join(req: Request, url: URL, env: Env, ctx: ExecutionContext): Pr
   const code = offered.find((p) => p.startsWith(INVITE_SUBPROTOCOL_PREFIX))?.slice(INVITE_SUBPROTOCOL_PREFIX.length);
   const invite = await (await sealers(env)).invite.open(code);
   if (!invite) return goodbye('invite', speaks);
-  // a request of our own: nothing the visitor sent reaches the room except the invite's id
-  const answer = await room(ctx).fetch('https://street/join', { headers: { upgrade: 'websocket', [INVITE_HEADER]: invite } });
+  const window = offered.find((p) => p.startsWith(WINDOW_SUBPROTOCOL_PREFIX))?.slice(WINDOW_SUBPROTOCOL_PREFIX.length);
+  // a request of our own: nothing the visitor sent reaches the room except the invite's id and the window's random word
+  const answer = await room(ctx).fetch('https://street/join', { headers: { upgrade: 'websocket', [INVITE_HEADER]: invite, [WINDOW_HEADER]: isWindowWord(window) ? window : '' } });
   const why = answer.headers.get(BYE_HEADER);
   return why ? goodbye(why as ByeReason, speaks) : answer;
 }
@@ -132,18 +133,27 @@ async function ownerCall(name: string, req: Request, url: URL, env: Env, ctx: Ex
   if (name === 'rekey') {
     const next = await newKey();
     const done: Answer = await room(ctx).owner(mine, name, { hash: next.hash }, url.origin);
-    return done.status === 200 ? json(200, JSON.stringify({ key: next.key }), keepCookie(next.key)) : json(done.status, done.json, dropCookie);
+    return done.status === 200 ? json(200, JSON.stringify({ key: next.key }), keepCookie(next.key)) : json(done.status, done.json);
   }
   const answer: Answer = await room(ctx).owner(mine, name, body, url.origin);
-  return json(answer.status, answer.json, answer.status === 401 ? dropCookie : {});
+  // no refusal takes the sign-in away: this browser may have got a new key while an older question was still on its way
+  return json(answer.status, answer.json);
 }
 
 /** The owner page runs its own two files and talks to this address, nothing else. */
 const ownerCsp = (url: URL): string =>
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${ownSocket(url)}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
+/** The machine a test runs on, which has no certificate. Everywhere else the street speaks https only. */
+const THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
+  if (url.protocol === 'http:' && !THIS_MACHINE.test(url.hostname)) {
+    // workers.dev answers plain http too, and a page loaded that way would send its invite where others can read it
+    url.protocol = 'https:';
+    return text(308, 'This street speaks https only.', { location: url.href });
+  }
   switch (url.pathname) {
     case '/':
       return page('/street.html', buildCsp({ connect: [ownSocket(url)] }), 'no-cache', req, env);

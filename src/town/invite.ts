@@ -35,13 +35,14 @@ const write = (s: Store | null, v: string | null): void => {
   }
 };
 
-/** The invite in the address, else the one remembered; null when there is none. A broken one in the address is ignored. */
+/** The invite in the address, else the one remembered; null when there is none, '' when the address holds a broken one. */
 export function takeInvite(p: InvitePlace): string | null {
   let code: string | null = null;
   if (p.hash.length > 1) {
     const v = new URLSearchParams(p.hash.slice(1)).get('i');
     if (isCode(INVITE, v)) code = v;
     p.clearHash();
+    if (v !== null && code === null) return '';
   }
   code ??= read(p.session) ?? read(p.device);
   if (code) {

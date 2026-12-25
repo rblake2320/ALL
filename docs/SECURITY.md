@@ -176,6 +176,10 @@ exception):
    Before this (security review 2026-12-16), a file with the victim's seed, once imported and played, autosaved
    over the victim's world and its backup and purged its crash journal. Validation keeps a well-formed lineage
    (`[a-z0-9]{8,20}`) of a stored world and drops anything else (the world then falls back to its seed slots).
+   **Rollback guard** (D-091): a world with a lineage is stored at schema + 100 (v103 today), in the header and the
+   payload. A build that predates lineage would drop the field and autosave the world to its seed slot again; every
+   such build refuses a save above its own schema as a newer game's ("update the game") and never overwrites it, so
+   it cannot open these saves at all. Worlds without a lineage stay at the plain schema, so a rollback keeps them.
 10. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 

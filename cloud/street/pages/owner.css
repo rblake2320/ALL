@@ -60,6 +60,10 @@ section {
 #message:empty {
   display: none;
 }
+/* what has the keyboard's focus is never scrolled behind the message */
+html {
+  scroll-padding-top: 8.5rem;
+}
 /* stays in sight: the button that caused it can be far down the page */
 #message {
   position: sticky;

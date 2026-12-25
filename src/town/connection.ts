@@ -29,7 +29,7 @@ export interface TownConnection {
   setHidden(hidden: boolean): void;
   /** Leave the street because nobody is playing. */
   leave(): void;
-  /** Join again after `away`, or after another window took this visit over. */
+  /** Join again after `away`, after another window took this visit over, or with an invite that may work again. */
   comeBack(): void;
   close(): void;
 }
@@ -57,7 +57,7 @@ export function isTownServerUrl(v: unknown): v is string {
 }
 
 /** Reasons after which trying again by itself cannot help. */
-const FINAL: readonly ByeReason[] = ['version', 'badMessage', 'tooFast', 'invite', 'replaced'];
+const FINAL: readonly ByeReason[] = ['version', 'badMessage', 'invite', 'replaced'];
 /** Seconds between a page's keep-alives, and while a test run measures the delay. */
 const PING_S = 4;
 const PING_RUN_S = 1;
@@ -211,7 +211,7 @@ export function connectToTown(url: string, area: WalkArea, me: { name: number; l
     set({ kind: 'away', why });
   };
   const comeBack = (): void => {
-    if (status.kind !== 'away' && !(status.kind === 'stopped' && status.reason === 'replaced')) return;
+    if (status.kind !== 'away' && !(status.kind === 'stopped' && (status.reason === 'replaced' || status.reason === 'invite'))) return;
     tries = 0;
     open();
   };

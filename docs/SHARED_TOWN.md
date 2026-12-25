@@ -23,8 +23,8 @@ There are two ways to run it. Both use the same rules, page and renderer:
 - Up to 24 players share a street. The home server opens another room when one is full (4 by default); the online
   street is one place for everybody, and says when it is full.
 - The town has one clock for everyone, worked out from real time (one town day lasts two real hours for now).
-- A page that loses the street comes back by itself, and always says why it is not in: full, closed, out of date,
-  invite switched off, too slow, or no answer.
+- A page that is not in always says why: full, closed, out of date, invite switched off, too slow, or no answer. It
+  comes back by itself, except where only a person can help (an old page, an invite that was switched off).
 - The owner can record how well the street holds up ([test runs](ONLINE_STREET.md#test-runs-which-data-and-why)).
 
 ## What is not built
@@ -55,7 +55,7 @@ keys, or press and drag. Q and E turn the view.
 | A look made only of the game's listed options and colours | Each player's number on the street, look and preset-name number |
 | The **number** of a preset name (32 names, `TOWN_NAMES`) | Positions, 15 times a second |
 | Directions to walk in, 30 steps a second in 10 messages, and which position report it has received | The town clock |
-| Online street only: its invite, a random code | Why somebody cannot come in |
+| Online street only: its invite, a random code, and a random word the page makes up when it opens, so that a window that lost its line gets its own place back | Why somebody cannot come in |
 | Only while the owner has a test run on, and the page says so: the 20 whole numbers of `PAGE_FIELDS` in `src/shared/townNet/report.ts` every 10 seconds (speed, size and quality of the picture, delay, dropped connections, memory, whether a graphics chip is used) | That a run is on, and the number of this screen in it |
 
 - **There is no free text anywhere.** A player cannot type a name or a message, so nothing typed can reach another
@@ -83,7 +83,7 @@ Every limit lives in the server. The page is never trusted. Both servers share t
 | Walking pace | 2.4 tiles a second; one step per tick, at most 6 saved up | `src/shared/townNet/room.ts` |
 | Where you can walk | The street, verge to verge | `src/shared/townNet/street.ts` |
 | Message size | 640 characters, at most 8 steps | `src/shared/townNet/protocol.ts` |
-| Messages per connection | 45 a second | `src/shared/townNet/host.ts` |
+| Messages per connection | 45 a second, and 4 seconds' worth at once after a line that stalled | `src/shared/townNet/host.ts` |
 | Silent connection | Dropped after 30 seconds (5 seconds before saying hello) | `src/shared/townNet/host.ts` |
 | Connection that falls behind | Gets no more positions when it is 10 seconds behind, dropped 15 seconds later | `src/shared/townNet/host.ts` |
 | Players per room | 24 | `src/shared/townNet/room.ts` |
@@ -104,7 +104,7 @@ connect to nobody, as before.
 | `cloud/street/` | The online street ([its own table](ONLINE_STREET.md#for-developers)) |
 | `src/town/` | The page: `scene.ts` (hands the renderer one zombie per player), `connection.ts` (the WebSocket), `status.ts` (what it tells the player), `meter.ts` (what it measures during a test run), `main.ts` (keys, camera, name tags) |
 | `town.html` | The page for the home server. The online street has its own, `cloud/street/street.html` |
-| `tests/unit/town/` | 253 tests: the rules, invites and measurements, the page's states, the home server over real connections, and which page may connect to what |
+| `tests/unit/town/` | 261 tests: the rules, invites and measurements, the page's states, the home server over real connections, and which page may connect to what |
 | `tests/e2e/town.mjs` | 23 checks with two real browsers on the built page and the home server |
 | `cloud/street/test/` | The online street's own tests |
 

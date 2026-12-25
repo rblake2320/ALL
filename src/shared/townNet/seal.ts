@@ -22,6 +22,11 @@ export const OWNER_KEY: CodeKind = { purpose: 'street-owner:v1:', idBytes: 18 };
 
 /** The browser offers its invite as a WebSocket subprotocol: page code cannot set any other header. */
 export const INVITE_SUBPROTOCOL_PREFIX = 'invite.';
+/** ...and beside it a random word the page makes up when it opens, so that a window that lost its line gets its own place back. */
+export const WINDOW_SUBPROTOCOL_PREFIX = 'window.';
+/** Random bytes in that word, and what it looks like. */
+export const WINDOW_BYTES = 9;
+export const isWindowWord = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{12}$/.test(v);
 
 const idChars = (kind: CodeKind): number => (kind.idBytes / 3) * 4;
 const B64URL = /^[A-Za-z0-9_-]+$/;

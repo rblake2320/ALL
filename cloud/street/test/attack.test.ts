@@ -3,6 +3,7 @@
  * time: they must not lose their connection, get anything their page cannot read, or wait long for news.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BURST_SECONDS, DEFAULT_MESSAGES_PER_SECOND } from '../../../src/shared/townNet/host';
 import { PAGE_FIELDS } from '../../../src/shared/townNet/report';
 import { INPUT_BURST, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
 import { LOOK, newAddress, PagePlayer, sleep, TestStreet, type Player } from './street';
@@ -80,7 +81,8 @@ describe('too much, too fast', () => {
     for (let i = 0; i < 3000; i++) p.send({ t: 'ping', c: i, k: 0 });
     expect(await p.bye()).toBe('tooFast');
     expect(p.got.filter((m) => m.t === 'bye')).toEqual([]);
-    expect(p.got.filter((m) => m.t === 'pong').length).toBeLessThanOrEqual(60);
+    // what a stalled line may deliver at once, and what the seconds since have added
+    expect(p.got.filter((m) => m.t === 'pong').length).toBeLessThanOrEqual(DEFAULT_MESSAGES_PER_SECOND * (BURST_SECONDS + 2));
     const ok = await s.join(code);
     const until = performance.now() + 3000;
     let n = 0;
@@ -136,6 +138,51 @@ describe('too much, too fast', () => {
     expect(all.filter((p) => p.ws.readyState === p.ws.OPEN)).toHaveLength(2);
     expect((await s.state()).players).toBe(3);
     for (const p of all) p.leave();
+  });
+});
+
+describe('a program that takes no notice when it is shown out', () => {
+  let own: TestStreet;
+  beforeAll(async () => {
+    own = await (await TestStreet.start()).own();
+  });
+  afterAll(() => own.close());
+  const inviteOn = async (id: string): Promise<boolean | undefined> => (await own.state()).invites.find((i) => i.id === id)?.on;
+
+  it('goes on sending past every limit: its line is cut, its invite is off, and everybody else gets back in', async () => {
+    const [good, bad] = [await own.invite('Good'), await own.invite('Bad')];
+    const other = await own.join(good.code);
+    const p = (await own.join(bad.code)).ignoreGoodbyes();
+    const t = performance.now();
+    for (let n = 0; performance.now() - t < 20_000 && p.ws.readyState === p.ws.OPEN; ) {
+      for (let i = 0; i < 10; i++) p.send({ t: 'ping', c: (n += 1), k: 0 });
+      await sleep(20);
+    }
+    await p.until('its line to be cut', () => p.closed);
+    expect(p.closed!.code, 'cut, not closed by the program').toBe(1006);
+    expect(performance.now() - t, 'ms it could go on').toBeLessThan(14_000);
+    expect(own.logged().filter((l) => l.event === 'unwanted')).toEqual([{ event: 'unwanted', messages: 200 }]);
+    expect(await inviteOn(bad.id)).toBe(false);
+    expect(await (await own.open(bad.code)).bye()).toBe('invite');
+    await other.until('the restart', () => other.closed);
+    const back = await own.join(good.code);
+    expect(back.id).toBeGreaterThan(0);
+    back.leave();
+  });
+  it('control: a flood that was on its way when its sender was shown out, however big, sends nobody else away', async () => {
+    const [good, late] = [await own.invite('Good'), await own.invite('Late')];
+    const other = await own.join(good.code);
+    const p = (await own.join(late.code)).ignoreGoodbyes();
+    for (let n = 0; n < 20_000; n++) p.send({ t: 'ping', c: n, k: 0 });
+    expect((await p.next('bye')).reason).toBe('tooFast');
+    // the street has taken all of it in once somebody who asks after it gets an answer
+    other.send({ t: 'ping', c: 77, k: other.k });
+    await other.until('an answer', () => other.got.some((m) => m.t === 'pong' && m.c === 77));
+    await sleep(500);
+    expect(other.closed).toBeNull();
+    expect(await inviteOn(late.id)).toBe(true);
+    p.ws.terminate();
+    other.leave();
   });
 });
 

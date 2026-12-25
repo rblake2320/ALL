@@ -12,6 +12,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import { defaultAppearance } from '../../../src/shared/appearance';
 import { lookOf, MAX_CLIENT_MESSAGE_BYTES, parseServerMessage, TOWN_PROTOCOL_VERSION, type ServerMsg, type SnapMsg, type StepDir, type WelcomeMsg } from '../../../src/shared/townNet/protocol';
+import { BURST_SECONDS } from '../../../src/shared/townNet/host';
 import { PLAYOUT_WAIT_TICKS, ROOM_CAPACITY, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
 import { addressKey } from '../../../src/shared/townNet/address';
 import { PAGE_FIELDS } from '../../../src/shared/townNet/report';
@@ -294,7 +295,7 @@ describe('limits the server enforces itself', () => {
     const s = await boot({ maxMessagesPerSecond: 50 });
     const flood = await join(s);
     const calm = await join(s);
-    for (let i = 1; i <= 200; i++) flood.c.ws.send(JSON.stringify({ t: 'ping', c: i, k: 0 })); // no time passes on the server clock
+    for (let i = 1; i <= 50 * BURST_SECONDS + 20; i++) flood.c.ws.send(JSON.stringify({ t: 'ping', c: i, k: 0 })); // no time passes on the server clock
     expect((await flood.c.next('bye')).reason).toBe('tooFast');
     for (let i = 1; i <= 30; i++) {
       calm.c.ws.send(walk(i, 1, [0, 1000]));

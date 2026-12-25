@@ -245,6 +245,95 @@ it('works with the keyboard alone, and a refresh does not take the place on the 
   await message('The invite for Sam is switched off. Nobody can come in with it.');
 });
 
+it('with the keyboard alone, what has the focus is never hidden behind the message', async () => {
+  for (let i = 0; i < 8; i++) await s.post('invite', { label: `Guest ${i}` }, { cookie: `__Host-street-owner=${key}` });
+  await page.reload();
+  await page.locator('#invites li').nth(8).waitFor();
+  /** Go through everything on the page forwards and back. What had the focus and could not be seen at all? */
+  const hidden = async (): Promise<string[]> => {
+    const out = new Set<string>();
+    for (const press of ['Tab', 'Shift+Tab']) {
+      for (let n = 0; n < 45; n++) {
+        await page.keyboard.press(press);
+        const name: string | null = await page.evaluate(() => {
+          const e = document.activeElement as HTMLElement;
+          if (!e || e === document.body) return null;
+          const b = e.getBoundingClientRect();
+          const seen = ([[b.left + 3, b.top + 3], [b.right - 3, b.bottom - 3], [b.left + b.width / 2, b.top + b.height / 2]] as const).some(([x, y]) => {
+            const at = document.elementFromPoint(x, y);
+            return at !== null && (at === e || e.contains(at) || at.contains(e));
+          });
+          return seen ? null : `${e.tagName.toLowerCase()} ${e.getAttribute('aria-label') ?? e.textContent ?? ''}`.trim().slice(0, 40);
+        });
+        if (name) out.add(name);
+      }
+    }
+    return [...out];
+  };
+  for (const [width, height] of [[360, 740], [640, 400]] as const) {
+    await page.setViewportSize({ width, height });
+    await press('Show the link: Sam'); // its answer is the message
+    await message(/Sam/);
+    expect(await hidden(), `${width}x${height}`).toEqual([]);
+  }
+  // control: without the room it is given, the message does cover something
+  await page.evaluate(() => (document.documentElement.style.scrollPaddingTop = '0'));
+  expect((await hidden()).length).toBeGreaterThan(0);
+  await page.reload();
+  await page.locator('#view-main').waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+it('a new key, after thinking about the question for a while: the owner stays the owner, with the new key', async () => {
+  // the page looks for news every ten seconds. The question holds that back, so it comes right after the answer, while
+  // the street has the new key already and this browser does not
+  let late: (() => Promise<void>) | null = null;
+  await page.evaluate(() => {
+    // the sign-in form must not even flash up in between
+    const form = document.getElementById('view-signin')!;
+    const w = window as unknown as { askedToSignIn: number };
+    w.askedToSignIn = 0;
+    new MutationObserver(() => (w.askedToSignIn += form.hidden ? 0 : 1)).observe(form, { attributes: true });
+  });
+  await page.route('**/api/owner/rekey', async (route: any) => {
+    const answer = await route.fetch();
+    await sleep(1500);
+    await route.fulfill({ response: answer });
+  });
+  const renew = async (thinking: number): Promise<string> => {
+    page.once('dialog', async (d: { accept(): Promise<void> }) => {
+      await sleep(thinking);
+      await d.accept();
+    });
+    await press('Make a new owner key');
+    await page.locator('#view-key').waitFor({ timeout: 15_000 });
+    const next: string = await page.inputValue('#key-text');
+    expect((await ctx.cookies()).find((c: { name: string }) => c.name === '__Host-street-owner').value).toBe(next);
+    return next;
+  };
+  const first = await renew(10_500);
+  expect(first).not.toBe(key);
+  await sleep(500);
+  expect(await page.locator('#view-key').isVisible(), 'still there to be copied').toBe(true);
+  await press('I have saved it');
+  await page.locator('#view-main').waitFor();
+
+  // and the other way round: the page has asked for news before the question, and the answer, about the old key, comes last
+  await page.route('**/api/owner/state', (route: any) => {
+    late = () => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"signin"}' });
+  }, { times: 1 });
+  await page.waitForRequest((r: { url(): string }) => r.url().endsWith('/api/owner/state'), { timeout: 15_000 });
+  key = await renew(0);
+  await late!();
+  await sleep(500);
+  expect(await page.locator('#view-key').isVisible()).toBe(true);
+  await press('I have saved it');
+  await page.locator('#view-main').waitFor();
+  await page.unrouteAll();
+  expect(await page.evaluate(() => (window as unknown as { askedToSignIn: number }).askedToSignIn), 'asked to sign in').toBe(0);
+  expect((await s.post('state', {}, { cookie: `__Host-street-owner=${first}` })).status, 'the key before it is over').toBe(401);
+});
+
 it('a new key signs every other browser out; signing out and in again; the end leaves no errors', async () => {
   const other = await browser.newContext();
   const p = await other.newPage();

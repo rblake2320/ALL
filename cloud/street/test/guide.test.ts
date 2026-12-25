@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GIVE_UP_TICKS, HOLD_TICKS, DEFAULT_MESSAGES_PER_SECOND } from '../../../src/shared/townNet/host';
+import { BURST_SECONDS, GIVE_UP_TICKS, HOLD_TICKS, DEFAULT_MESSAGES_PER_SECOND } from '../../../src/shared/townNet/host';
 import { MAX_CLIENT_MESSAGE_BYTES, MAX_STEPS_PER_MESSAGE, TOWN_NAMES, TOWN_PROTOCOL_VERSION } from '../../../src/shared/townNet/protocol';
 import { PAGE_FIELDS, REPORT_EVERY_MS, SERVER_FIELDS, TARGETS } from '../../../src/shared/townNet/report';
 import { ROOM_CAPACITY, SNAP_EVERY_TICKS, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
@@ -20,18 +20,20 @@ const guide = read('docs/ONLINE_STREET.md');
 const town = read('docs/SHARED_TOWN.md');
 const config = readFileSync(path.join(import.meta.dirname, '..', 'cloudflare.config.ts'), 'utf8');
 const perMinute = (name: string): number => Number(new RegExp(`${name}: bindings\\.rateLimit\\(\\{[^}]*limit: (\\d+), period: 60`).exec(config)?.[1]);
-/** street.ts needs Cloudflare to be imported, so its one number is read from the text. */
-const windows = Number(/WINDOWS_PER_INVITE = (\d+)/.exec(readFileSync(path.join(import.meta.dirname, '..', 'src', 'street.ts'), 'utf8'))?.[1]);
+/** street.ts needs Cloudflare to be imported, so its numbers are read from the text. */
+const street = readFileSync(path.join(import.meta.dirname, '..', 'src', 'street.ts'), 'utf8');
+const inStreet = (name: string): number => Number(new RegExp(`const ${name} = ([\\d_]+);`).exec(street)?.[1].replaceAll('_', ''));
 const thousand = (n: number): string => n.toLocaleString('en-US');
 
 describe('the guide says what the code does', () => {
   it.each([
     ['players', `| Players at once | ${ROOM_CAPACITY} |`],
     ['invites', `| Invites; nickname | ${MAX_INVITES}; ${MAX_LABEL} characters |`],
-    ['windows', `| Windows for one invite | ${windows} |`],
+    ['windows', `| Windows for one invite | ${inStreet('WINDOWS_PER_INVITE')} |`],
     ['tries to enter', `| Tries to enter from one address | ${perMinute('JOIN_LIMIT')} a minute`],
     ['tries to sign in', `| Tries to sign in as the owner | ${perMinute('OWNER_LIMIT')} a minute`],
-    ['messages', `| ${MAX_CLIENT_MESSAGE_BYTES} characters; ${DEFAULT_MESSAGES_PER_SECOND} a second |`],
+    ['messages', `| ${MAX_CLIENT_MESSAGE_BYTES} characters; ${DEFAULT_MESSAGES_PER_SECOND} a second, and ${BURST_SECONDS} seconds' worth at once`],
+    ['going on after the goodbye', `| Somebody who goes on sending after being shown out | After ${inStreet('LATE_MS') / 1000} seconds their invite is switched off`],
     ['falling behind', `Gets no more positions after ${HOLD_TICKS / TOWN_TICK_HZ} seconds, ended ${GIVE_UP_TICKS / TOWN_TICK_HZ} seconds later`],
     ['owner link', `it works once, for ${SETUP_LASTS_MS / 3_600_000} hours`],
     ['runs kept', `The street keeps the last ${RUNS_KEPT} runs and switches a forgotten one off after two hours`],
@@ -51,6 +53,13 @@ describe('the guide says what the code does', () => {
     expect(guide.split('cf auth login').length - 1).toBe(1);
     expect(guide).toContain(SIGN_IN);
   });
+  it('the log cannot say who came in when: Cloudflare blanks headers named like these, and writes no line per request', () => {
+    const headers = ['INVITE', 'WINDOW'].map((n) => new RegExp(`const ${n}_HEADER = '([^']+)'`).exec(street)?.[1]);
+    for (const h of headers) expect(h).toMatch(/^x-street-.*(auth|jwt|key|secret|token)/);
+    expect(config).toContain('logs: { enabled: true, invocationLogs: false }');
+    expect(config).toContain('traces: { enabled: false }');
+    expect(guide).toContain('and no invite.');
+  });
   it('a forgotten run ends after two hours', () => {
     expect(RUN_LIMIT_MS).toBe(2 * 3_600_000);
   });
@@ -63,7 +72,8 @@ describe('docs/SHARED_TOWN.md says what is sent', () => {
     ['run numbers', `the ${PAGE_FIELDS.length} whole numbers of \`PAGE_FIELDS\``],
     ['pace', `| Walking pace | ${WALK_SPEED} tiles a second`],
     ['message', `| Message size | ${MAX_CLIENT_MESSAGE_BYTES} characters, at most ${MAX_STEPS_PER_MESSAGE} steps |`],
-    ['rate', `| Messages per connection | ${DEFAULT_MESSAGES_PER_SECOND} a second |`],
+    ['rate', `| Messages per connection | ${DEFAULT_MESSAGES_PER_SECOND} a second, and ${BURST_SECONDS} seconds' worth at once`],
+    ['the window\'s word', 'a random word the page makes up when it opens'],
     ['players', `| Players per room | ${ROOM_CAPACITY} |`],
   ])('%s', (_what, line) => {
     expect(town).toContain(line);

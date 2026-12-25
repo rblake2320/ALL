@@ -98,7 +98,7 @@ describe('connecting again, and knowing when not to', () => {
     expect(c.status()).toEqual({ kind: 'inTown' });
   });
 
-  for (const reason of ['version', 'badMessage', 'tooFast', 'invite', 'replaced'] as const) {
+  for (const reason of ['version', 'badMessage', 'invite', 'replaced'] as const) {
     it(`"${reason}" ends it: no second connection, however long the page stays open`, () => {
       const c = connect();
       last().accept();
@@ -108,6 +108,43 @@ describe('connecting again, and knowing when not to', () => {
       expect(FakeSocket.all).toHaveLength(1);
     });
   }
+
+  it('"tooFast" is not the end: a line that stalled sends everything at once, and the player did nothing wrong', () => {
+    const c = connect();
+    join();
+    vi.advanceTimersByTime(20_000);
+    last().bye('tooFast');
+    expect(c.status()).toMatchObject({ kind: 'retrying', tries: 1, reason: 'tooFast' });
+    vi.advanceTimersByTime(1500);
+    expect(FakeSocket.all).toHaveLength(2);
+    join();
+    expect(c.status()).toEqual({ kind: 'inTown' });
+  });
+
+  it('an invite that was switched off can be tried again by the person, and works once it is on again', () => {
+    const c = connect();
+    join();
+    last().bye('invite');
+    expect(c.status()).toEqual({ kind: 'stopped', reason: 'invite' });
+    c.comeBack();
+    last().accept();
+    last().bye('invite'); // still off
+    vi.advanceTimersByTime(3_600_000);
+    expect([c.status(), FakeSocket.all.length]).toEqual([{ kind: 'stopped', reason: 'invite' }, 2]);
+    c.comeBack();
+    join();
+    expect(c.status()).toEqual({ kind: 'inTown' });
+  });
+  it('control: where trying again cannot help, asking to come back does nothing', () => {
+    for (const reason of ['version', 'badMessage'] as const) {
+      FakeSocket.all = [];
+      const c = connect();
+      last().accept();
+      last().bye(reason);
+      c.comeBack();
+      expect([c.status(), FakeSocket.all.length]).toEqual([{ kind: 'stopped', reason }, 1]);
+    }
+  });
 
   it('a street that does not answer is asked again after 1, 2, 4, 8, 16, then every 30 seconds', () => {
     connect();
@@ -230,13 +267,11 @@ describe('connecting again, and knowing when not to', () => {
     expect(c.status().kind).toBe('inTown');
   });
 
-  it('asking to come back does nothing for a dead invite or while in town', () => {
+  it('asking to come back does nothing while in town', () => {
     const c = connect();
     join();
     c.comeBack();
-    last().bye('invite');
-    c.comeBack();
-    expect(FakeSocket.all).toHaveLength(1);
+    expect([c.status().kind, FakeSocket.all.length]).toEqual(['inTown', 1]);
   });
 
   it('late events of an old connection never disturb the new one', () => {
@@ -385,11 +420,12 @@ describe('the player is always told what happened', () => {
   const at = 10_000;
   it('every ending has its own words, and a button when there is something to do', () => {
     const texts = BYE_REASONS.map((reason) => statusView({ kind: 'stopped', reason }, 0, 0));
-    for (const v of texts) expect(v.action).not.toBeNull();
-    expect(statusView({ kind: 'stopped', reason: 'invite' }, 0, 0)).toMatchObject({ action: { id: 'forget' } });
-    expect(statusView({ kind: 'stopped', reason: 'replaced' }, 0, 0)).toMatchObject({ action: { id: 'back' } });
-    expect(statusView({ kind: 'stopped', reason: 'version' }, 0, 0)).toMatchObject({ action: { id: 'reload' } });
-    expect(statusView({ kind: 'stopped', reason: 'badServer' }, 0, 0)).toMatchObject({ action: { id: 'reload' } });
+    for (const v of texts) expect(v.actions.length).toBeGreaterThan(0);
+    const buttons = (reason: ByeReason | 'badServer'): string[] => statusView({ kind: 'stopped', reason }, 0, 0).actions.map((a) => a.id);
+    expect(buttons('invite')).toEqual(['back', 'forget']);
+    expect(buttons('replaced')).toEqual(['back']);
+    expect(buttons('version')).toEqual(['reload']);
+    expect(buttons('badServer')).toEqual(['reload']);
   });
   it('counts down to the next try, and never below nothing', () => {
     const s: TownStatus = { kind: 'retrying', at, tries: 1, reason: null };
@@ -413,7 +449,7 @@ describe('the player is always told what happened', () => {
 });
 
 describe('the meter', () => {
-  const facts = (over: Partial<PageFacts> = {}): PageFacts => ({ pullsTotal: 0, stepsTotal: 0, biggestPullTiles: 0, memMb: 100, kpx: 900, noGpu: false, level: 3, zombies: 4, ...over });
+  const facts = (over: Partial<PageFacts> = {}): PageFacts => ({ pullsTotal: 0, stepsTotal: 0, biggestPullTiles: 0, memMb: 100, kpx: 900, chip: 'used', level: 3, zombies: 4, ...over });
   const get = (d: number[], id: PageField): number => pageValue(d, id);
 
   it('ten seconds at 60 pictures a second with one stall', () => {
@@ -431,6 +467,10 @@ describe('the meter', () => {
     expect(get(d, 'slowFrames')).toBe(1);
     expect(get(d, 'frameMax')).toBeGreaterThanOrEqual(400);
     expect(SLOW_FRAME_MS).toBe(50);
+  });
+  it('says whether a graphics chip draws the pictures, and when the browser does not say, that', () => {
+    const m = new RunMeter();
+    expect((['used', 'none', 'unknown'] as const).map((chip) => get(m.take(10_000, facts({ chip })), 'noGpu'))).toEqual([0, 1, 2]);
   });
   it('delay, updates, data and pulls, each for its own window only', () => {
     const m = new RunMeter();
@@ -572,15 +612,23 @@ describe('the invite the page was opened with', () => {
     expect(takeInvite(place('', w1.session, device).p)).toBe(one);
     expect(takeInvite(place('', w2.session, device).p)).toBe(two);
   });
-  it('a broken invite in the address is cleared and never replaces the good one', () => {
+  it('a broken invite in the address is cleared and said to be broken: no older one is used in its place, or lost', () => {
     const good = code();
     const a = place(`#i=${good}`);
     takeInvite(a.p);
-    for (const hash of ['#i=', '#i=short', `#i=${good}x`, '#i=<script>', '#setup=1', '#', `#x=${good}`]) {
+    for (const hash of ['#i=', '#i=short', `#i=${good}x`, `#i=${good.slice(0, -1)}`, '#i=<script>']) {
       const b = place(hash, a.session, a.device);
-      expect(takeInvite(b.p), hash).toBe(good);
+      expect([takeInvite(b.p), b.cleared.n], hash).toEqual(['', 1]);
+      expect(takeInvite(place('', a.session, a.device).p), `${hash}, then the plain address`).toBe(good);
     }
-    expect(takeInvite(place('#i=nonsense').p)).toBeNull();
+    expect(takeInvite(place('#i=nonsense').p)).toBe('');
+  });
+  it('control: an address without an invite in it still uses the one that is remembered', () => {
+    const good = code();
+    const a = place(`#i=${good}`);
+    takeInvite(a.p);
+    for (const hash of ['#setup=1', '#', `#x=${good}`]) expect(takeInvite(place(hash, a.session, a.device).p), hash).toBe(good);
+    expect(takeInvite(place('#setup=1').p)).toBeNull();
   });
   it('something else in the store is not taken for an invite', () => {
     const device = store();

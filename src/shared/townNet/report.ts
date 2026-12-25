@@ -40,7 +40,7 @@ export const PAGE_FIELDS = [
   { id: 'kb', max: 10_000_000, what: 'Data received (kB)' },
   { id: 'memMb', max: 10_000_000, what: 'Page memory (MB, 0 = the browser does not say)' },
   { id: 'kpx', max: 10_000_000, what: 'Picture size (thousand pixels)' },
-  { id: 'noGpu', max: 1, what: 'Drawn without a graphics chip (1 = yes)' },
+  { id: 'noGpu', max: 2, what: 'Drawn without a graphics chip (1 = yes, 2 = the browser does not say)' },
   { id: 'zombies', max: 1000, what: 'Zombies on the street' },
   { id: 'level', max: 4, what: 'Picture quality the game chose (1 low, 2 medium, 3 high, 4 ultra, 0 unknown)' },
 ] as const satisfies readonly FieldDef[];
@@ -108,6 +108,8 @@ export function p95(list: readonly number[]): number {
 export interface SpotSummary {
   spot: number;
   minutes: number;
+  /** Seconds into the run of this screen's last report. */
+  lastAt: number;
   /** Pictures a second while the page was visible. */
   fps: number;
   frameP95: number;
@@ -122,7 +124,8 @@ export interface SpotSummary {
   memStartMb: number;
   memEndMb: number;
   kpx: number;
-  noGpu: boolean;
+  /** 'none' when any report said that the processor draws the pictures. */
+  chip: 'used' | 'none' | 'unknown';
   zombies: number;
   /** Lowest and highest picture quality the game chose (1 low to 4 ultra, 0 unknown). */
   levelMin: number;
@@ -157,16 +160,16 @@ export function summarizePages(rows: readonly PageRow[]): SpotSummary[] {
     const mem = col('memMb').filter((n) => n > 0);
     const connects = col('connects');
     out.push({
-      spot, minutes,
+      spot, minutes, lastAt: list[list.length - 1].at,
       fps: seen > 0 ? sum('frames') / (seen / 1000) : 0,
-      frameP95: median(col('frameP95')),
+      frameP95: p95(col('frameP95')), // the middle one would hide a screen that was jerky for the last third of a run
       delay: median(col('delay').filter((n) => n > 0)), delayMax: top('delayMax'),
       gapMax: top('gapMax'),
       pullsPerMinute: minutes > 0 ? sum('pulls') / minutes : 0, pullCm: top('pullCm'),
       reconnects: connects.reduce((n, c, i) => n + (i > 0 ? Math.max(0, c - connects[i - 1]) : 0), 0),
       kbPerMinute: minutes > 0 ? sum('kb') / minutes : 0,
       memStartMb: mem[0] ?? 0, memEndMb: mem[mem.length - 1] ?? 0,
-      kpx: top('kpx'), noGpu: top('noGpu') === 1, zombies: top('zombies'),
+      kpx: top('kpx'), chip: col('noGpu').includes(1) ? 'none' : col('noGpu').includes(2) ? 'unknown' : 'used', zombies: top('zombies'),
       levelMin: Math.min(...col('level')), levelMax: top('level'),
       hidden: ms > 0 ? (ms - seen) / ms : 0,
     });

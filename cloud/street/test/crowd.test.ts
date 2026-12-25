@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { summarizeServer } from '../../../src/shared/townNet/report';
 import { ROOM_CAPACITY, WALK_SPEED } from '../../../src/shared/townNet/room';
 import type { OwnerState, RunDetail } from '../src/api';
-import { PagePlayer, sleep, TestStreet } from './street';
+import { newWindow, PagePlayer, sleep, TestStreet } from './street';
 
 let s: TestStreet;
 beforeAll(async () => {
@@ -19,7 +19,8 @@ it('24 walk for ten seconds: nobody is pulled back, everybody sees everybody whe
   for (let i = 0; i <= ROOM_CAPACITY; i++) codes.push((await s.invite(`Screen ${i + 1}`)).code);
   const { run } = (await s.ask('run', { on: true })) as OwnerState;
   const crowd: PagePlayer[] = [];
-  for (const code of codes.slice(0, ROOM_CAPACITY)) crowd.push(await PagePlayer.join(s, code));
+  const windows = codes.map(newWindow);
+  for (let i = 0; i < ROOM_CAPACITY; i++) crowd.push(await PagePlayer.join(s, codes[i], { window: windows[i] }));
   expect(new Set(crowd.map((p) => p.link.id)).size).toBe(ROOM_CAPACITY);
 
   // each on a course of its own, changing direction every second
@@ -56,6 +57,13 @@ it('24 walk for ten seconds: nobody is pulled back, everybody sees everybody whe
   expect(await late.bye()).toBe('full');
   const check = (await s.ask('check', {})) as { name: string; ok: boolean }[];
   expect(check).toEqual([expect.objectContaining({ name: 'There is room for two test zombies', ok: false })]);
+  // somebody's line dies on the full street, which has not noticed yet: their window still gets back in
+  const lost = crowd.pop()!;
+  lost.link.line.pause();
+  const back = await s.join(codes[ROOM_CAPACITY - 1], { window: windows[ROOM_CAPACITY - 1] });
+  expect(back.id).toBeGreaterThan(0);
+  lost.link.line.resume();
+  expect(await lost.link.bye()).toBe('replaced');
   // one leaves: the place is free at once
   crowd[0].link.leave();
   await crowd[1].link.next('leave');
@@ -70,5 +78,6 @@ it('24 walk for ten seconds: nobody is pulled back, everybody sees everybody whe
   expect(sum.tickRate).toBeLessThan(31);
   console.info(`[data] 24 players walking on Cloudflare's local server software: ${JSON.stringify({ ...sum, longestWaitMs: Math.round(Math.max(...waits)), walkSpeed: WALK_SPEED })}`);
   next.leave();
+  back.leave();
   for (const p of crowd) p.link.leave();
 }, 60_000);

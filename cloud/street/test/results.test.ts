@@ -15,8 +15,8 @@ const run = (page: (spot: number, n: number) => Partial<Record<PageField, number
     at: (n + 1) * 10, street: packServerRow({ ...STREET, ...street(n) }),
     pages: spots.map((s) => [s, ...packReport({ ...GOOD, ...page(s, n) })]),
   }));
-const judge = (rows: RunRow[], restarts = 0): { ok: boolean | null; text: string; cards: ResultCard[] } => {
-  const cards = resultCards({ restarts }, rows);
+const judge = (rows: RunRow[], restarts = 0, screens = 0): { ok: boolean | null; text: string; cards: ResultCard[] } => {
+  const cards = resultCards({ restarts, screens }, rows);
   return { ...verdict(cards), cards };
 };
 
@@ -56,6 +56,27 @@ describe('the verdict', () => {
     expect(judge(run(), 1).text).toBe('Outside the targets: The street: restarts while people were there.');
     expect(judge(run(undefined, (n) => (n === 5 ? { faults: 1 } : {}))).text).toBe('Outside the targets: The street: errors caught.');
   });
+  it('a screen that was gone before the end is not called good, however good it was while it was there', () => {
+    const leaves = (at: number): RunRow[] => run().map((r) => ({ ...r, pages: r.pages.filter(([spot]) => spot !== 2 || r.at <= at) }));
+    const v = judge(leaves(300), 0, 4);
+    expect(v.text).toBe('Outside the targets: Screen 2: gone before the end.');
+    expect(v.cards[2].lines[0].value).toBe('last heard of after 5.0 of 10.0 minutes');
+    // control: two reports missed at the very end is a page that was closed with the run
+    expect(judge(leaves(580), 0, 4).ok).toBe(true);
+  });
+  it('a screen that died before its first report is in the results: nobody has to count the windows', () => {
+    const v = judge(run(undefined, undefined, [1, 3]), 0, 4);
+    expect(v.cards.map((c) => c.title)).toEqual(['The street', 'Screen 1', 'Screen 2', 'Screen 3', 'Screen 4']);
+    expect(v.text).toBe('Outside the targets: Screen 2: never reported; Screen 4: never reported.');
+    expect(v.cards[2].lines).toHaveLength(1);
+    // a run stopped before anybody's first report says nothing about anybody
+    expect(judge([], 0, 4)).toMatchObject({ ok: null, text: 'No screen reported during this run, so there is nothing to judge.' });
+  });
+  it('a browser that does not say which graphics chip it has: not judged, and not called used', () => {
+    const v = judge(run((s) => (s === 2 ? { noGpu: 2 } : {})));
+    expect(v.ok).toBe(true);
+    expect(v.cards[2].lines.find((l) => l.label === 'Graphics chip')).toMatchObject({ value: 'the browser does not say', ok: null });
+  });
   it('a screen that was never visible is not judged on its pictures, but on being hidden', () => {
     const v = judge(run((s) => (s === 4 ? { hiddenMs: 10_000, frames: 0, frameP95: 0 } : {})));
     expect(v.text).toBe('Outside the targets: Screen 4: in the background.');
@@ -68,7 +89,7 @@ describe('the verdict', () => {
 });
 
 describe('the words', () => {
-  const value = (rows: RunRow[], card: number, label: string): string => resultCards({ restarts: 0 }, rows)[card].lines.find((l) => l.label === label)!.value;
+  const value = (rows: RunRow[], card: number, label: string): string => resultCards({ restarts: 0, screens: 0 }, rows)[card].lines.find((l) => l.label === label)!.value;
   it('connections that ended', () => {
     expect(value(run(), 0, 'Connections that ended')).toBe('none');
     expect(value(run(undefined, (n) => (n < 3 ? { ended: 1 } : {})), 0, 'Connections that ended')).toBe('3, none of them ended by the street');

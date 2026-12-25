@@ -31,6 +31,22 @@ it('without an invite: told so, and nothing is loaded or connected', async () =>
   await v.ctx.close();
 });
 
+it('a link that was cut short when it was copied: told so, nothing is tried, and an older good invite is not lost', async () => {
+  const good = (await s.invite('Copied')).code;
+  const v = await visit(browser, s, `/#i=${good}`);
+  await is(v, 'gate');
+  await v.page.goto(`${s.url.origin}/#i=${good.slice(0, -1)}`); // only the part after "#" changes
+  await is(v, 'noInvite');
+  expect(await status(v)).toBe('This invite link is not complete. Copy the whole link again, or ask the person who sent it for a new one.');
+  expect(v.page.url()).toBe(`${s.url.origin}/`);
+  expect(v.sockets).toEqual([]);
+  await fitsEverywhere(v.page, 'street-cut-link', '#town-panel');
+  await v.page.reload();
+  await is(v, 'gate');
+  expect(v.errors).toEqual([]);
+  await v.ctx.close();
+});
+
 it('a made-up invite: told so after agreeing, with a way to forget it; it is not tried again and again', async () => {
   const v = await visit(browser, s, `/#i=${'A'.repeat(34)}`);
   await is(v, 'gate');
@@ -39,8 +55,14 @@ it('a made-up invite: told so after agreeing, with a way to forget it; it is not
   expect(await status(v)).toMatch(/invite/i);
   await sleep(3000);
   expect(v.sockets).toHaveLength(1);
+  expect(await v.page.locator('#town-actions button').allInnerTexts()).toEqual(['Try again', 'Forget this invite']);
   await fitsEverywhere(v.page, 'street-bad-invite', '#town-panel');
-  await v.page.locator('#town-action').click();
+  expect(await axeProblems(v.page)).toEqual([]);
+  await v.page.getByRole('button', { name: 'Try again' }).click();
+  await sleep(3000);
+  expect(v.sockets, 'once for each press').toHaveLength(2);
+  await is(v, 'stopped');
+  await v.page.getByRole('button', { name: 'Forget this invite' }).click();
   await is(v, 'noInvite');
   expect(v.errors).toEqual([]);
   await v.ctx.close();

@@ -13,7 +13,7 @@ import { boneOf, SEL } from '../../../tools/clip-audit/audit';
 import { prepareTemplate } from '../../../src/render/characters';
 import { CarryLibrary } from '../../../src/render/characters/carry';
 import { fitAhead, parseCastManifest, parsePremiumManifest, prepareCastTemplate, type CastTemplate } from '../../../src/render/characters/cast';
-import { fitClip, measureFitBody, roomToCarry, WORK_CLIPS } from '../../../src/render/characters/clipFit';
+import { fitClip, measureFitBody, Posed, reader, roomToCarry, WORK_CLIPS } from '../../../src/render/characters/clipFit';
 import { mirrorClip } from '../../../src/render/characters/clips';
 import { BODY_NODES } from '../../../src/render/characters/names';
 import { ONE_SHOT_ANIMS, seatContactHeight } from '../../../src/render/characters/plan';
@@ -296,7 +296,7 @@ describe('a wide body', () => {
 
 describe('a head bigger than the animator\'s', () => {
   it('lies on the same floor as the back: the neck lifts it, and the back stays down', async () => {
-    for (const name of ['jogger', 'tourist', 'nurse', 'own: big head, short arms']) {
+    for (const name of ['runner', 'clown', 'nurse']) {
       const b = await body(name);
       for (const n of ['sleep', 'beEmbalmed'] as AnyAnimState[]) {
         const [now, before] = [b.fitted(n), b.plain(n)].map((c) => lows(skin(b.scene, c, c.duration / 2)));
@@ -306,6 +306,23 @@ describe('a head bigger than the animator\'s', () => {
         expect(now.head, `${name} ${n}: head ${before.head.toFixed(0)} -> ${now.head.toFixed(0)}`).toBeGreaterThan(-15);
         expect(now.head).toBeLessThan(15);
         expect(before.head, `${name} ${n}, without`).toBeLessThan(-40);
+      }
+    }
+  });
+  it('is lifted no further than a pillow lifts one, about 30 degrees: a veil or a ponytail sinks in, it does not make its owner sit up', async () => {
+    for (const name of ['bride', 'jogger', 'own: big head, short arms']) {
+      const b = await body(name);
+      const fit = measureFitBody(b.scene)!;
+      for (const n of ['sleep', 'beEmbalmed'] as AnyAnimState[]) {
+        const [now, before] = [b.fitted(n), b.plain(n)].map((c) => {
+          const p = new Posed(fit);
+          reader(c, fit)(c.duration / 2, p);
+          return { turn: p.turn[p.id('head')].clone(), low: lows(skin(b.scene, c, c.duration / 2)) };
+        });
+        const lifted = THREE.MathUtils.radToDeg(now.turn.angleTo(before.turn));
+        expect(lifted, `${name} ${n}: degrees`).toBeGreaterThan(20);
+        expect(lifted, `${name} ${n}: degrees`).toBeLessThan(32);
+        expect(now.low.head, `${name} ${n}: how deep`).toBeGreaterThan(before.low.head + 80);
       }
     }
   });

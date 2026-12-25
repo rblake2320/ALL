@@ -21,11 +21,13 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
+import { fitClip, measureFitBody, roomToCarry } from './clipFit';
 import { stripClip } from './clips';
 import { HELD_PROP_RULES, prepareHeldProps } from './heldProps';
 import type { HeldPropBinding } from './heldProps';
 import { BONE_NAMES } from './names';
-import { SEATED_ANIMS, SEAT_CONTACT_HEIGHT } from './plan';
+import { SEATED_ANIMS, SEAT_CONTACT_HEIGHT, seatContactHeight } from './plan';
+import { animatorsBody } from './rig';
 import type { RigTemplate } from './rig';
 
 export const CAST_MANIFEST = 'manifest.cast.json';
@@ -69,6 +71,8 @@ export interface CastManifestEntry {
   carryAnchors: unknown;
   /** Manifest-level constants of the rule (shared by every body). */
   rule: PelvisRule;
+  /** The detailed file of a rebuilt cast body, for High and Ultra graphics; null = this entry's file is the only one. */
+  high: CastManifestEntry | null;
 }
 
 export interface PelvisRule {
@@ -116,7 +120,7 @@ function entryFrom(id: CastBodyId, raw: Record<string, unknown> | null, rule: Pe
   const skin = r.skinColor ?? r.skin_color ?? r.stumpColor;
   const skinColor = typeof skin === 'string' && HEX_RE.test(skin) ? skin.toLowerCase() : null;
   const p = pelvisFields(r);
-  return { id, file, height: h, eyeMaterial, skinColor, ...p, carryAnchors: r.carryAnchors ?? null, rule };
+  return { id, file, height: h, eyeMaterial, skinColor, ...p, carryAnchors: r.carryAnchors ?? null, rule, high: null };
 }
 
 /** Largest thigh lift the builder may ask for (tools/blender/cast/lib/measure.py stops at 45). */
@@ -163,6 +167,8 @@ function pelvisFields(r: Record<string, unknown>): Pick<CastManifestEntry, 'pelv
  * Parse manifest.cast.json defensively. Accepted shapes: `{bodies: [{id, ...}]}`, `{bodies: {id: {...}}}`, a bare
  * array, or `{<id>: {...}}`. Unknown ids / malformed entries are ignored; bodies the manifest does not list still
  * get an entry with conventional defaults (the GLB path is tried anyway, a 404 just keeps the classic body).
+ * An entry is the light file, which every machine can draw; its `high` part, when it names the body's own detailed file,
+ * is that file.
  */
 export function parseCastManifest(raw: unknown): Map<CastBodyId, CastManifestEntry> {
   const listed = new Map<CastBodyId, Record<string, unknown>>();
@@ -178,7 +184,13 @@ export function parseCastManifest(raw: unknown): Map<CastBodyId, CastManifestEnt
   }
   const rule = parsePelvisRule(raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { pelvisRule?: unknown }).pelvisRule : null);
   const out = new Map<CastBodyId, CastManifestEntry>();
-  for (const id of CAST_BODY_IDS) out.set(id, entryFrom(id, listed.get(id) ?? null, rule));
+  for (const id of CAST_BODY_IDS) {
+    const b = listed.get(id) ?? null;
+    const e = entryFrom(id, b, rule);
+    const h = b?.high as Record<string, unknown> | null | undefined;
+    if (h && typeof h === 'object' && h.file === `models/characters/cast/${id}_high.glb`) e.high = entryFrom(id, { ...h, height: b!.height }, rule);
+    out.set(id, e);
+  }
   return out;
 }
 
@@ -203,7 +215,9 @@ export interface CastTemplate {
   readonly tint: THREE.Color;
   /** Sculpted held props re-skinned to their own stowable bone (heldProps.ts, W-120); empty for most bodies. */
   readonly heldProps: readonly HeldPropBinding[];
-  /** Resolve a clip (baked, else retargeted from zombie.glb), or null. */
+  /** Whether there is such a clip, without preparing it. */
+  has(name: AnyAnimState): boolean;
+  /** Resolve a clip (baked, else retargeted from zombie.glb and fitted to this body when it is first asked for), or null. */
   clip(name: AnyAnimState): THREE.AnimationClip | null;
 }
 
@@ -542,14 +556,25 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
     }
   }
   const mirrored = new Map<string, THREE.AnimationClip>();
+  const fit = measureFitBody(scene);
+  /** The arm that carries has room beside this body as it stands; worked out when the first of them is made. */
+  let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, carryPose, anchors, boneNames, headTopRest, tint, heldProps,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps,
+    get carryPose(): Map<string, THREE.Quaternion> {
+      return (carrying ??= fit ? roomToCarry(carryPose, fit, tpl.clip('idle')) : carryPose);
+    },
+    has: (name: AnyAnimState): boolean => clips.has(name) || classic?.clips.has(name) === true,
     clip(name: AnyAnimState): THREE.AnimationClip | null {
       const have = clips.get(name);
       if (have) return have;
       const src = classic?.clips.get(name);
       if (!src) return null;
-      const c = retargetClip(src, info, boneNames);
+      const made = fit && classic ? animatorsBody(classic) : null;
+      // the fitter puts the thighs on the seat itself
+      const c = fit && made
+        ? fitClip(retargetClip(src, { ...info, sitThighLift: 0, sitThighLiftByClip: null }, boneNames), fit, { clip: src, body: made }, seatContactHeight(name))
+        : retargetClip(src, info, boneNames);
       clips.set(name, c);
       return c;
     },
@@ -586,6 +611,34 @@ export function parsePremiumManifest(raw: unknown, detail: PremiumDetail): Map<C
   return out;
 }
 
+/** What a body does most, first. */
+const FIRST: readonly AnyAnimState[] = ['idle', 'walk', 'talk', 'listen', 'sit', 'sitTV', 'sitEat', 'sleep', 'cook', 'standEat', 'shower', 'washHands', 'pickup'];
+
+/**
+ * Fit a body's movements before they are needed, one at a time, whenever the page has nothing better to do: fitting one
+ * takes 5 to 50 ms, which would be seen as a stutter if it happened when a zombie sits down. One that is needed sooner is
+ * fitted on the spot. Outside a browser nothing is done ahead.
+ */
+export function fitAhead(tpl: { clip(name: AnyAnimState): unknown }, names: Iterable<string>, wanted: () => boolean): void {
+  if (typeof window === 'undefined') return;
+  const rest = new Set<AnyAnimState>([...FIRST, ...(names as Iterable<AnyAnimState>)]);
+  const soon = (work: (left: () => number) => void): void => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback((d) => work(() => d.timeRemaining()), { timeout: 4000 });
+    else window.setTimeout(() => work(() => 0), 120);
+  };
+  const next = (left: () => number): void => {
+    if (!wanted()) return;
+    do {
+      const name = rest.values().next().value;
+      if (name === undefined) return;
+      rest.delete(name);
+      tpl.clip(name);
+    } while (left() > 12);
+    soon(next);
+  };
+  soon(next);
+}
+
 type EntryState = 'loading' | 'ready' | 'failed';
 
 interface Entry {
@@ -607,8 +660,8 @@ export interface CastLibraryOptions {
   /** Network reachability; a load that fails while offline is forgotten (retried later), not marked failed. */
   online?: () => boolean;
   /**
-   * Which file a premium body loads (default 'high'). Read once per body when its load starts; a `high` file that
-   * fails to load falls back to `low` before the body is marked failed.
+   * Which file a body with two files loads (default 'high'). Read once per body when its load starts; a `high` file
+   * that fails to load falls back to `low` before the body is marked failed.
    */
   premiumDetail?: () => PremiumDetail;
   /** A player's own character from this device's storage; null = it is not on this device. Never a network load. */
@@ -671,6 +724,13 @@ export class CastLibrary {
     return parsePremiumManifest(await this.premium, detail).get(id)!;
   }
 
+  /** What to load for a body: its detailed file or its light one. A cast body that was not rebuilt has only the one. */
+  private async entryOf(id: CastBodyId, detail: PremiumDetail): Promise<CastManifestEntry> {
+    if (isPremiumBodyId(id)) return this.premiumEntry(id, detail);
+    const e = (await this.loadManifest()).get(id)!;
+    return (detail === 'high' && e.high) || e;
+  }
+
   get isDisposed(): boolean {
     return this.disposed;
   }
@@ -708,16 +768,15 @@ export class CastLibrary {
           }
           return this.ready(id, entry, prepareCastTemplate(id, gltf, entryFrom(id, null), this.opts.classic()));
         }
-        const premium = isPremiumBodyId(id);
-        const detail: PremiumDetail = premium ? (this.opts.premiumDetail?.() ?? 'high') : 'high';
-        let me = premium ? await this.premiumEntry(id, detail) : (await this.loadManifest()).get(id)!;
+        let me = await this.entryOf(id, this.opts.premiumDetail?.() ?? 'high');
         if (this.disposed) return this.drop(id, entry);
         try {
           gltf = await this.opts.loadGlb(this.url(me.file));
         } catch (e) {
-          if (!premium || detail === 'low' || (this.opts.online && !this.opts.online())) throw e;
+          const light = await this.entryOf(id, 'low');
+          if (light.file === me.file || (this.opts.online && !this.opts.online())) throw e;
           this.opts.warn(`could not load the high-detail file of '${id}'; trying the low-detail file`, e);
-          me = await this.premiumEntry(id, 'low');
+          me = light;
           gltf = await this.opts.loadGlb(this.url(me.file));
         }
         if (this.disposed || this.entries.get(id) !== entry) {
@@ -740,6 +799,7 @@ export class CastLibrary {
   private ready(id: CastBodyId, entry: Entry, tpl: CastTemplate): CastTemplate {
     entry.tpl = tpl;
     entry.state = 'ready';
+    fitAhead(tpl, this.opts.classic()?.clips.keys() ?? [], () => !this.disposed && this.entries.get(id)?.tpl === tpl);
     // rigs waiting on this body acquire it in their .then callbacks; only a template nobody picked up by the
     // next macrotask (its zombie was disposed / switched mid-load) joins the idle LRU. Parking it right away
     // could evict bodies that a batch load (a household arriving together) is about to use.

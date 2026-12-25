@@ -68,10 +68,16 @@ def seat_region(ob, arm, weights: dict, thigh_len: float) -> np.ndarray:
     return region
 
 
-def seat_probe(zref, ob, arm, body: dict, weights: dict, n: int = 24) -> list:
-    """Rest positions (glTF coords) of the n hip-mass vertices lowest in the seated pose (for the TS tests)."""
+def seat_probe(zref, ob, arm, body: dict, weights: dict, n: int = 24, near: list | None = None) -> list:
+    """Rest positions (glTF coords) of the n hip-mass vertices lowest in the seated pose (for the TS tests). `near`: the
+    probe of the detailed file of the same body; its light file takes the vertices within 3 cm of those places, because
+    on a coarse mesh the bone that owns a vertex between the legs is a coin toss."""
     thigh_len = (arm.data.bones['thigh_L'].length + arm.data.bones['thigh_R'].length) / 2
     region = seat_region(ob, arm, weights, thigh_len)
+    if near:
+        at = np.empty(len(ob.data.vertices) * 3)
+        ob.data.vertices.foreach_get('co', at)
+        region = (np.linalg.norm(gl(at.reshape(-1, 3))[:, None] - np.array(near)[None], axis=2) < 0.03).any(1)
     f0, f1 = zref.clip_frames('sit')
     RT.apply_pose(zref, arm, 'sit', (f0 + f1) // 2, body)
     c = gl(evaluated_coords(ob))

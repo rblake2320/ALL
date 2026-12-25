@@ -56,11 +56,15 @@ def build_body(bdef: dict, src_path: str, profile: dict, zref, ztargets: dict, l
         reskinned = B.auto_weights(src)
         log(f'  [{bid}] source skin unusable (head owns {hd:.0%} of the lower body): re-skinned {reskinned}')
     targets = B.limb_targets(zref, profile)
-    rp = B.repose(src, targets, set(profile.get('keep_pose', ())))
+    rp = B.repose(src, targets, set(profile.get('keep_pose', ())), bool(profile.get('flat_feet')))
     log(f'  [{bid}] re-posed limbs (deg): {rp["angles"]}')
     nm = B.normalize(src, rp['joints'], bdef['height'])
     J = nm['joints']
     ob = src['ob']
+    if profile.get('flat_feet'):
+        log(f'  [{bid}] legs evened out, soles on the floor (m added): {B.level_feet(ob, J)}')
+    if profile.get('palm_turn'):
+        log(f'  [{bid}] palms turned {profile["palm_turn"]} deg round the forearm: {B.turn_palms(ob, J, profile["palm_turn"])} verts')
     # source maps before the source armature / material go away
     maps = TX.source_maps(ob)
     base = TX.pixels(maps['base'])
@@ -119,24 +123,31 @@ def build_body(bdef: dict, src_path: str, profile: dict, zref, ztargets: dict, l
     s = hip_z / zref.hip_height
     body = {'pelvisRest': list(RT.to_gl(arm.data.bones['pelvis'].head_local)), 'pelvisScale': round(s, 5),
             'seatPelvisOffset': [0.0, 0.0, 0.0], 'lyingOffset': [0.0, 0.0, 0.0], 'sitThighLift': 0.0}
-    seat = MS.fit_seat(zref, ob, arm, body, weights, ztargets, log)
+    fixed = profile.get('fit_fixed')
+    if fixed:            # the light file of a body sits and lies exactly as its detailed file does
+        B.set_pelvis_head(arm, zref, fixed['pelvisRest'][1])
+        body.update(fixed)
+        seat = lie = {'fixed': True}
+    else:
+        seat = MS.fit_seat(zref, ob, arm, body, weights, ztargets, log)
     # per-body art direction on top of the fit (profiles): a deep-backed body sits further forward on the seat so its
     # back meets the backrest inside the renderer's slide range; a low-hanging belly / hip mass sits a little higher
-    if profile.get('seat_forward') or profile.get('seat_lift'):
+    if not fixed and (profile.get('seat_forward') or profile.get('seat_lift')):
         so = body['seatPelvisOffset']
         body['seatPelvisOffset'] = [so[0], round(so[1] + profile.get('seat_lift', 0.0), 4),
                                     round(so[2] + profile.get('seat_forward', 0.0), 4)]
-    if profile.get('lift_per_clip'):
+    if not fixed and profile.get('lift_per_clip'):
         per_clip = MS.fit_thigh_lift_by_clip(zref, ob, arm, body, weights)
         log(f'  [{bid}] thigh lift per sit clip: {per_clip}')
-    lie = MS.fit_lying(zref, ob, arm, body, ztargets, weights)
+    if not fixed:
+        lie = MS.fit_lying(zref, ob, arm, body, ztargets, weights)
     # realistic shoulder blades and necks sit behind the torso plane the fit rests on the mattress: lift them out
-    if profile.get('lie_lift'):
+    if not fixed and profile.get('lie_lift'):
         lo = body['lyingOffset']
         body['lyingOffset'] = [lo[0], round(lo[1] + profile['lie_lift'], 4), lo[2]]
     log(f'  [{bid}] pelvis {body["pelvisRest"]} scale {body["pelvisScale"]} seatOffset {body["seatPelvisOffset"]} '
         f'lyingOffset {body["lyingOffset"]} sitThighLift {body["sitThighLift"]}')
-    probe = MS.seat_probe(zref, ob, arm, body, weights)
+    probe = MS.seat_probe(zref, ob, arm, body, weights, near=profile.get('probe_near'))
     clips = MS.clip_report(zref, ob, arm, body, weights)
     limbs = MS.limb_collapse(ob, arm, weights)
     log(f'  [{bid}] limb collapse: ' + ', '.join(f'{k} {v["quality"]} ({v["torn_verts"]} torn, {v["torn_max_mm"]} mm)'

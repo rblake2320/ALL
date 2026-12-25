@@ -2,10 +2,11 @@
  * W-073 clipping gate allow-list: known penetrations the gate accepts, each with its root cause, owner and request.
  * Same pattern as tests/unit/seating (BIG_BACKED / RIGID_CAPE ...): an entry is a documented exception, not a fix.
  *
- * Entries are narrow on purpose: one row per (check, clip, gate body) that measured over the threshold, capped at the
- * measured worst + 10 % + 3 mm (`maxMm`). So a clip / body that is clean today fails the gate the day it starts
- * clipping, and a documented exception that gets worse fails too. Remove the rows of a cause when its owner lands the
- * fix (the measured rows are regenerated with CLIP_GATE_DUMP=1, see docs/audits/clipping-W073.md §Gate).
+ * Every accepted penetration of a gate look is ONE row of premiumBaseline.json: this check, in this scenario, on this
+ * look, capped at what was measured + 10 % + 3 mm (`maxMm`). So a scenario / body that is clean today fails the gate the
+ * day it starts clipping, and a documented exception that gets worse fails too. The rows are measured together on one
+ * commit (recordBaseline.ts, admitBaseline.ts; docs/audits/clipping-W073.md §Gate). Below are only the static models
+ * and the doorway widths, which have no look.
  * Used by the CI gate (tests/unit/clip-audit/gate*.test.ts) and the CLI exit code (run.ts).
  * Root causes and requests: docs/audits/clipping-W073.md, docs/contract-requests/clipping.md.
  */
@@ -78,132 +79,9 @@ export const CAUSES: Record<string, Cause> = {
   },
 };
 
-/** [cause, check, scenario-key regex source, look regex source ('' = any), maxMm] — generated from the gate dump. */
+/** [cause, check, scenario-key regex source, look regex source ('' = any), maxMm]: models and doorways. */
 type Row = [keyof typeof CAUSES, string, string, string, number];
 const ROWS: Row[] = [
-  // W-111: standing clean beside a raised rest object now stands on the floor (was floating 307–336 mm); the mascot
-  // (bear suit) head then reaches 24.5 / 28.8 mm into the lid at the 0.28 m stand-off cap. Measured worst × 1.1 + 3 mm.
-  ['work', 'pen:object', '^slot:(coffin_chillrest|sarcophagus_cryo)#lie:clean$', '^mascot@', 35],
-  // gate (classic / mascot × every scenario), measured worst × 1.1 + 3 mm
-  ['carry', 'pen:item-body', "^floor:phone(\\+|$)", '^mascot@', 41],
-  ['carry', 'pen:item-body', "^floor:pickup(\\+|$)", '^mascot@', 46],
-  ['carry', 'pen:item-body', "^slot:[^:]+:phone(\\+|\\||$)", '^classic@', 27],
-  ['carry', 'pen:item-body', "^slot:[^:]+:phone(\\+|\\||$)", '^mascot@', 41],
-  ['carry', 'pen:item-body', "^slot:[^:]+:pickup(\\+|\\||$)", '^mascot@', 78], // W-120 resample (was 37)
-  ['carry', 'pen:item-body', "^slot:[^:]+:sitEat(\\+|\\||$)", '^mascot@', 60],
-  ['carry', 'pen:item-body', "^slot:[^:]+:sitRead(\\+|\\||$)", '^mascot@', 264],
-  ['floor', 'pen:floor', "^floor:bath(\\+|$)", '^classic@', 41],
-  ['floor', 'pen:floor', "^floor:beEmbalmed(\\+|$)", '^classic@', 31],
-  ['floor', 'pen:floor', "^floor:cheer(\\+|$)", '^mascot@', 57],
-  ['floor', 'pen:floor', "^floor:clean(\\+|$)", '^mascot@', 26],
-  ['floor', 'pen:floor', "^floor:collapse(\\+|$)", '^classic@', 31],
-  ['floor', 'pen:floor', "^floor:crawl(\\+|$)", '^classic@', 235],
-  ['floor', 'pen:floor', "^floor:dance(\\+|$)", '^mascot@', 31],
-  ['floor', 'pen:floor', "^floor:feral(\\+|$)", '^mascot@', 35],
-  ['floor', 'pen:floor', "^floor:flirt(\\+|$)", '^classic@', 42],
-  ['floor', 'pen:floor', "^floor:flirt(\\+|$)", '^mascot@', 101],
-  ['floor', 'pen:floor', "^floor:hug(\\+|$)", '^mascot@', 49],
-  ['floor', 'pen:floor', "^floor:limp(\\+|$)", '^mascot@', 52], // W-120 resample (was 40)
-  ['floor', 'pen:floor', "^floor:mourn(\\+|$)", '^classic@', 123],
-  ['floor', 'pen:floor', "^floor:mourn(\\+|$)", '^mascot@', 164],
-  ['floor', 'pen:floor', "^floor:pickup(\\+|$)", '^classic@', 22],
-  ['floor', 'pen:floor', "^floor:pickup(\\+|$)", '^mascot@', 51],
-  ['floor', 'pen:floor', "^floor:sleep(\\+|$)", '^classic@', 31],
-  ['floor', 'pen:floor', "^floor:stretch(\\+|$)", '^mascot@', 37],
-  ['floor', 'pen:floor', "^floor:walk(\\+|$)", '^mascot@', 52], // W-120 resample (was 40)
-  ['floor', 'pen:floor', "^floor:yawn(\\+|$)", '^mascot@', 38],
-  ['floor', 'pen:floor', "^pair:cheer~", '^mascot@', 57],
-  ['floor', 'pen:floor', "^pair:dance~", '^mascot@', 31],
-  ['floor', 'pen:floor', "^pair:feral~", '^mascot@', 35],
-  ['floor', 'pen:floor', "^pair:flirt~", '^classic@', 42],
-  ['floor', 'pen:floor', "^pair:flirt~", '^mascot@', 101],
-  ['floor', 'pen:floor', "^pair:hug~", '^mascot@', 49],
-  ['floor', 'pen:floor', "^slot:[^:]+:clean(\\+|\\||$)", '^mascot@', 26],
-  ['floor', 'pen:floor', "^slot:[^:]+:mourn(\\+|\\||$)", '^classic@', 123],
-  ['floor', 'pen:floor', "^slot:[^:]+:mourn(\\+|\\||$)", '^mascot@', 164],
-  ['floor', 'pen:floor', "^slot:[^:]+:pickup(\\+|\\||$)", '^classic@', 22],
-  ['floor', 'pen:floor', "^slot:[^:]+:pickup(\\+|\\||$)", '^mascot@', 51],
-  ['lying', 'pen:object', "^slot:[^:]+:bath(\\+|\\||$)", '^classic@', 32],
-  ['lying', 'pen:object', "^slot:[^:]+:bath(\\+|\\||$)", '^mascot@', 25],
-  ['lying', 'pen:object', "^slot:[^:]+:beEmbalmed(\\+|\\||$)", '^classic@', 61],
-  ['lying', 'pen:object', "^slot:[^:]+:beEmbalmed(\\+|\\||$)", '^mascot@', 92],
-  ['lying', 'pen:object', "^slot:[^:]+:sleep(\\+|\\||$)", '^classic@', 77],
-  ['lying', 'pen:object', "^slot:[^:]+:sleep(\\+|\\||$)", '^mascot@', 64],
-  ['seat', 'pen:object', "^slot:[^:]+:sit(\\+|\\||$)", '^classic@', 57],
-  ['seat', 'pen:object', "^slot:[^:]+:sit(\\+|\\||$)", '^mascot@', 122],
-  ['seat', 'pen:object', "^slot:[^:]+:sitChess(\\+|\\||$)", '^classic@', 53],
-  ['seat', 'pen:object', "^slot:[^:]+:sitChess(\\+|\\||$)", '^mascot@', 48],
-  ['seat', 'pen:object', "^slot:[^:]+:sitComputer(\\+|\\||$)", '^classic@', 44],
-  ['seat', 'pen:object', "^slot:[^:]+:sitComputer(\\+|\\||$)", '^mascot@', 45],
-  ['seat', 'pen:object', "^slot:[^:]+:sitEat(\\+|\\||$)", '^classic@', 91],
-  ['seat', 'pen:object', "^slot:[^:]+:sitEat(\\+|\\||$)", '^mascot@', 104],
-  ['seat', 'pen:object', "^slot:[^:]+:sitRead(\\+|\\||$)", '^classic@', 53],
-  ['seat', 'pen:object', "^slot:[^:]+:sitRead(\\+|\\||$)", '^mascot@', 106],
-  ['seat', 'pen:object', "^slot:[^:]+:sitTV(\\+|\\||$)", '^classic@', 109],
-  ['seat', 'pen:object', "^slot:[^:]+:sitTV(\\+|\\||$)", '^mascot@', 171],
-  ['self', 'pen:self-arm', "^floor:admire(\\+|$)", '^classic@', 66],
-  ['self', 'pen:self-arm', "^floor:collapse(\\+|$)", '^classic@', 76],
-  ['self', 'pen:self-arm', "^floor:cook(\\+|$)", '^classic@', 61],
-  ['self', 'pen:self-arm', "^floor:cry(\\+|$)", '^classic@', 48], // W-120 resample (was 32)
-  ['self', 'pen:self-arm', "^floor:flirt(\\+|$)", '^classic@', 23],
-  ['self', 'pen:self-arm', "^floor:groan(\\+|$)", '^classic@', 82],
-  ['self', 'pen:self-arm', "^floor:idle(\\+|$)", '^classic@', 89],
-  ['self', 'pen:self-arm', "^floor:laugh(\\+|$)", '^classic@', 31],
-  ['self', 'pen:self-arm', "^floor:pickup(\\+|$)", '^classic@', 36],
-  ['self', 'pen:self-arm', "^floor:sit(\\+|$)", '^classic@', 46],
-  ['self', 'pen:self-arm', "^floor:sitTV(\\+|$)", '^classic@', 26],
-  ['self', 'pen:self-arm', "^floor:sleep(\\+|$)", '^classic@', 48],
-  ['self', 'pen:self-arm', "^floor:wave(\\+|$)", '^classic@', 22],
-  ['self', 'pen:self-arm', "^floor:yawn(\\+|$)", '^classic@', 30],
-  ['self', 'pen:self-leg', "^floor:pickup(\\+|$)", '^classic@', 28],
-  ['social', 'pen:partner', "^pair:angry~", '^mascot@', 316],
-  ['social', 'pen:partner', "^pair:dance~", '^mascot@', 128], // W-120 resample (was 79)
-  ['social', 'pen:partner', "^pair:feral~", '^mascot@', 313],
-  ['social', 'pen:partner', "^pair:flirt~", '^mascot@', 39],
-  ['social', 'pen:partner', "^pair:hug~", '^classic@', 44],
-  ['social', 'pen:partner', "^pair:hug~", '^mascot@', 270],
-  ['social', 'pen:partner', "^pair:kiss~", '^classic@', 31],
-  ['social', 'pen:partner', "^pair:kiss~", '^mascot@', 203],
-  ['wall', 'pen:wall-back', "^slot:[^:]+:admire(\\+|\\||$)", '^mascot@', 217],
-  ['wall', 'pen:wall-back', "^slot:[^:]+:mourn(\\+|\\||$)", '^classic@', 42],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:admire(\\+|\\||$)", '^mascot@', 341],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:clean(\\+|\\||$)", '^mascot@', 400],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:cook(\\+|\\||$)", '^mascot@', 325],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:embalm(\\+|\\||$)", '^mascot@', 282],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:exercise(\\+|\\||$)", '^mascot@', 279],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:idle(\\+|\\||$)", '^mascot@', 289],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:mourn(\\+|\\||$)", '^mascot@', 268],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:paint(\\+|\\||$)", '^mascot@', 311],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:phone(\\+|\\||$)", '^mascot@', 305],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:pickup(\\+|\\||$)", '^mascot@', 320],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:read(\\+|\\||$)", '^mascot@', 294],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:shower(\\+|\\||$)", '^mascot@', 339], // W-120 resample (was 256)
-  ['wall', 'pen:wall-side', "^slot:[^:]+:standEat(\\+|\\||$)", '^mascot@', 308],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:stitch(\\+|\\||$)", '^mascot@', 278],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:talk(\\+|\\||$)", '^mascot@', 325],
-  ['wall', 'pen:wall-side', "^slot:[^:]+:washHands(\\+|\\||$)", '^mascot@', 274],
-  ['work', 'pen:object', "^slot:[^:]+:admire(\\+|\\||$)", '^mascot@', 33],
-  ['work', 'pen:object', "^slot:[^:]+:clean(\\+|\\||$)", '^classic@', 44],
-  ['work', 'pen:object', "^slot:[^:]+:clean(\\+|\\||$)", '^mascot@', 349],
-  ['work', 'pen:object', "^slot:[^:]+:exercise(\\+|\\||$)", '^classic@', 21],
-  ['work', 'pen:object', "^slot:[^:]+:exercise(\\+|\\||$)", '^mascot@', 22],
-  ['work', 'pen:object', "^slot:[^:]+:pickup(\\+|\\||$)", '^mascot@', 135],
-  ['work', 'pen:object', "^slot:[^:]+:read(\\+|\\||$)", '^mascot@', 27],
-  ['work', 'pen:object', "^slot:[^:]+:shower(\\+|\\||$)", '^mascot@', 36],
-  ['work', 'pen:object', "^slot:[^:]+:standEat(\\+|\\||$)", '^mascot@', 59],
-  // W-120: the audit used to read a STOPPED clip's duration (idle, 4 s) and clamp every time past a clip's end, so the
-  // gate's late sample showed the loop's first frame on shorter clips. Sampling the clip on screen at the renderer's
-  // wrapped time exposed these pre-existing penetrations (same causes; measured worst x 1.1 + 3 mm):
-  ['self', 'pen:self-arm', "^floor:shower(\\+|$)", '^classic@', 117],
-  ['floor', 'pen:floor', "^floor:collapse(\\+|$)", '^mascot@', 33],
-  ['social', 'pen:partner', "^pair:talk~", '^mascot@', 210],
-  ['carry', 'pen:item-body', "^slot:[^:]+:pickup(\\+|\\||$)", '^classic@', 75],
-  ['carry', 'pen:item-body', "^slot:[^:]+:paint(\\+|\\||$)", '^mascot@', 53],
-  // The sculpted Classic (bigger head and hands; measured worst x 1.1 + 3 mm):
-  ['wall', 'pen:wall-side', "^slot:[^:]+:clean(\\+|\\||$)", '^classic@', 31], // leaning head beside a corner wall
-  ['wall', 'pen:wall-side', "^slot:shower_drizzle#inside:shower(\\+|\\||$)", '^classic@', 28], // elbow; behind curtain, steam and blur
-  ['work', 'pen:object', "^slot:shower_drizzle#inside:shower(\\+|\\||$)", '^classic@', 35], // same elbow, stall wall
-  ['work', 'pen:object', "^slot:painting_greatgrand#admire:admire(\\+|\\||$)", '^classic@', 24], // was 24.5 at finer sampling before
   // static (tests/unit/clip-audit/gate-static.test.ts): key = object id / body
   ['static', 'static:footprint', '^armchair_tattered$', '', 26],
   ['static', 'static:level-footprint', '^tree_willow$', '', 247],
@@ -222,7 +100,7 @@ const ROWS: Row[] = [
 
 const exact = (value: string): RegExp => new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 
-/** Frozen 12-look gate sweep. Every row is one measured check/scenario/look, with the legacy 10% + 3 mm margin.
+/** Frozen gate sweep over every gate look. Every row is one measured check/scenario/look, with a margin of 10% + 3 mm.
  * The two newly covered premium contact checks have NO exception. See premiumBaseline.json and
  * docs/desktop-reports/sol-premium-clip-coverage.md for source, asset hashes, measurements and existing defects.
  */
@@ -238,7 +116,6 @@ export const RECORDED_ALLOW: AllowEntry[] = BASELINE.rows.map((row) => {
 export const LEGACY_ALLOW: AllowEntry[] = ROWS.map(([c, check, key, look, maxMm]) => ({
   ...CAUSES[c], check, key: new RegExp(key), ...(look ? { look: new RegExp(look) } : {}), maxMm,
 }));
-// Exact measured cases take precedence over the older clip-level patterns (e.g. bare pickup versus pickup+limb).
 export const ALLOW: AllowEntry[] = [...RECORDED_ALLOW, ...LEGACY_ALLOW];
 
 /** The allow-list entry covering `check` on scenario `key` for `look` (depth not considered), or null. */

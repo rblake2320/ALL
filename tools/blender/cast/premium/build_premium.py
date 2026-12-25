@@ -2,14 +2,21 @@
 """Build the premium bodies (tools/blender/cast/premium/bodies.json) with the cast pipeline (../lib).
 
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/cast/premium/build_premium.py -- --src <dir of *_rigged.glb>
-        [--only a,b] [--out-dir DIR] [--preview] [--no-thumbs]
+        [--set premium|beasts|creator] [--only a,b] [--out-dir DIR] [--preview] [--no-thumbs]
 
 Sources come from prep_source.py (one `<sourceId>_rigged.glb` per body). Every body is published twice, the same
 design on the same 22-bone cast rig:
     public/assets/models/characters/premium/<id>.glb       `high`  (budget declared in bodies.json)
     public/assets/models/characters/premium/<id>_low.glb   `low`   (the unchanged cast budget)
-plus public/assets/ui/premium/<id>.webp and public/assets/manifest.premium.json. The 25-body cast kit, its
-manifest and its budget are not touched.
+plus public/assets/ui/premium/<id>.webp and public/assets/manifest.premium.json. The cast kit, its manifest and its
+budget are not touched.
+
+`--set beasts` builds the Arcade Fight beasts (beasts.json) the same way into models/characters/beasts, ui/beasts and
+manifest.beasts.json.
+
+`--set creator --only a,b` rebuilds bodies of the cast kit (src/shared/cast.ts) from new sources. The light file takes the
+old one's place (models/characters/cast/<id>.glb, the unchanged cast budget), the detailed one goes beside it
+(<id>_high.glb), and the body's entry in manifest.cast.json gets a `high` part. Every other body keeps its entry.
 
 Publishing is staged: everything is built and verified in a staging folder, then the files are renamed into place
 one by one, the manifest last. A failed check publishes nothing and exits non-zero (also after an uncaught exception).
@@ -43,7 +50,7 @@ from lib import measure as MS  # noqa: E402
 from lib import preview as PV  # noqa: E402
 from lib import profiles  # noqa: E402
 from lib.build import build_body  # noqa: E402
-from lib.config import ASSETS_DIR, CAST_BONES, CAST_RIG_VERSION, PROJECT_ROOT, ZOMBIE_GLB  # noqa: E402
+from lib.config import ASSETS_DIR, CAST_BONES, CAST_RIG_VERSION, PROJECT_ROOT, ZOMBIE_GLB, parse_cast_bodies  # noqa: E402
 from lib.zref import ZombieRef  # noqa: E402
 
 import build_cast as BC  # noqa: E402  (pelvis_rule, publish)
@@ -53,6 +60,35 @@ GLB_DIR_REL = 'models/characters/premium'
 THUMB_DIR_REL = 'ui/premium'
 MANIFEST_NAME = 'manifest.premium.json'
 OUT_DIR = os.path.join(PROJECT_ROOT, 'tools', 'blender', 'out', 'premium')
+
+
+def use_set(name: str) -> None:
+    global BODIES_JSON, GLB_DIR_REL, THUMB_DIR_REL, MANIFEST_NAME, OUT_DIR
+    if name == 'premium':
+        return
+    folder = 'cast' if name == 'creator' else name
+    BODIES_JSON = os.path.join(HERE, f'{name}.json')
+    GLB_DIR_REL = f'models/characters/{folder}'
+    THUMB_DIR_REL = f'ui/{folder}'
+    MANIFEST_NAME = f'manifest.{folder}.json'
+    OUT_DIR = os.path.join(PROJECT_ROOT, 'tools', 'blender', 'out', name)
+
+
+def kit_entry(e: dict) -> dict:
+    """One body of the cast kit in manifest.cast.json: the light file's numbers as ever, the detailed file's under `high`."""
+    low, high = e['representations']['low'], e['representations']['high']
+    first = ('file', 'bytes', 'sha256')
+    return {'id': e['id'], **{k: low[k] for k in first}, 'sourceSha256': e.get('lowSourceSha256', e['sourceSha256']),
+            'triangles': low['triangles'], 'height': e['height'], **{k: v for k, v in low.items() if k not in (*first, 'triangles')},
+            'thumbFace': e['thumbFace'], 'high': {**{k: high[k] for k in first}, 'sourceSha256': e['sourceSha256'],
+                                                  **{k: v for k, v in high.items() if k not in first}}}
+
+
+def files_of(e: dict) -> list:
+    """The published files of a manifest entry, two-file or cast-kit form."""
+    return list(e['representations'].values()) if 'representations' in e else [e, *([e['high']] if 'high' in e else [])]
+
+
 REP_KEYS = {'suffix', 'triTarget', 'triBudget', 'texBase', 'texNormal', 'texOrm', 'bytesBudget'}
 #: per-body pose tuning (same keys as lib/profiles.py)
 #: seat_forward / seat_lift / lie_lift (m) are measured, not guessed: seat_forward brings the lumbar back of the sit
@@ -68,6 +104,9 @@ PROFILES = {
     'waitress': {'plate_shift': {'standEat': (0.01, 0.0)}},
     'patient': {'seat_forward': 0.03, 'lie_lift': 0.02, 'plate_shift': {'standEat': (0.01, 0.01)}},
     'fisherman': {'arm_abduction': 12.0, 'seat_forward': 0.12, 'lie_lift': 0.025},
+    'slab': {'arm_abduction': 14.0},
+    'maw': {'arm_abduction': 10.0},
+    'walker': {'palm_turn': 74.0, 'flat_feet': True},
 }
 
 
@@ -75,9 +114,11 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-def load_spec() -> dict:
+def load_spec(bodies: list | None = None) -> dict:
     with open(BODIES_JSON, 'r', encoding='utf-8') as fh:
         spec = json.load(fh)
+    if bodies is not None:           # the cast kit: src/shared/cast.ts holds the list, creator.json only the limits
+        spec['bodies'] = [{**b, 'sourceId': b['id'], 'blurb': ''} for b in bodies]
     reps = spec['representations']
     if set(reps) != {'high', 'low'}:
         raise SystemExit(f'bodies.json: representations must be exactly high and low, got {sorted(reps)}')
@@ -109,21 +150,27 @@ def export_rep(res: dict, bdef: dict, rep: dict, path: str, zrot: dict, jpeg: in
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--src', required=True)
+    ap.add_argument('--set', default='premium', choices=('premium', 'beasts', 'creator'))
     ap.add_argument('--only', default='')
     ap.add_argument('--out-dir', default=None)
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--no-thumbs', action='store_true')
     args = ap.parse_args(argv)
-    toolchain.require('characters/premium', scratch=bool(args.out_dir))
+    use_set(args.set)
+    toolchain.require('characters/cast' if args.set == 'creator' else 'characters/premium', scratch=bool(args.out_dir))
 
-    spec = load_spec()
+    creator = args.set == 'creator'
+    spec = load_spec(parse_cast_bodies() if creator else None)
     reps = spec['representations']
     bodies = spec['bodies']
     ids = [b['id'] for b in bodies]
     only = [s for s in args.only.split(',') if s]
     bad = [s for s in only if s not in ids]
     if bad:
-        log(f'unknown premium ids: {bad}')
+        log(f'unknown {args.set} ids: {bad}')
+        return 2
+    if creator and not only:
+        log('[creator] name the bodies to rebuild with --only: the others keep the files they have')
         return 2
     todo = [b for b in bodies if not only or b['id'] in only]
     for b in todo:
@@ -179,14 +226,22 @@ def main(argv: list[str]) -> int:
                 rep = reps[rname]
                 prof = dict(profiles.DEFAULT)
                 prof.update(PROFILES.get(bid, {}))
-                prof.update({'no_props': True, 'lift_per_clip': True, 'fit_book': True, 'settle_props': True,'tri_target': rep['triTarget'], 'base_size': rep['texBase'],
+                prof.update({'no_props': True, 'lift_per_clip': True, 'fit_book': True, 'settle_props': True, 'tri_target': rep['triTarget'], 'base_size': rep['texBase'],
                              'normal_size': rep['texNormal'], 'orm_size': rep['texOrm']})
                 if rname != 'high' and book_fixed:
                     prof['book_fixed'] = book_fixed
-                log(f'[premium] {bid}/{rname} <- {src_path}')
-                res = build_body(bdef, src_path, prof, zref, ztargets, log)
+                if rname != 'high' and creator:
+                    prof.update({'fit_fixed': fit_fixed, 'probe_near': probe})
+                # a light version with its own baked maps, when the source has one (prep_source.py --low-tris)
+                own = os.path.join(args.src, f'{b["sourceId"]}_low_rigged.glb')
+                rep_src = own if rname == 'low' and os.path.isfile(own) else src_path
+                if rep_src != src_path:
+                    entry['lowSourceSha256'] = G.sha256(rep_src)
+                log(f'[premium] {bid}/{rname} <- {rep_src}')
+                res = build_body(bdef, rep_src, prof, zref, ztargets, log)
                 if rname == 'high':
                     book_fixed = {k: res['carry'][k] for k in ('read', 'sitRead') if k in res['carry']}
+                    fit_fixed, probe = dict(res['body']), res['seatProbe']
                 fname = f'{bid}{rep["suffix"]}.glb'
                 gpath = os.path.join(stage, fname)
                 ex = export_rep(res, bdef, rep, gpath, zrot, prof['jpeg'])
@@ -227,7 +282,7 @@ def main(argv: list[str]) -> int:
                     if args.preview:
                         PV.clip_sheet(res, zref, os.path.join(OUT_DIR, f'sheet_{bid}.png'), stage, bdef['height'])
             if len(entry['representations']) == 2:
-                entries[bid] = entry
+                entries[bid] = kit_entry(entry) if creator else entry
         if failures:
             log(f'[premium] {len(failures)} builds failed verification ({failures}); nothing published')
             return 3
@@ -240,20 +295,25 @@ def main(argv: list[str]) -> int:
             e = old.get(bid)
             ok = bool(e) and all(
                 os.path.exists(os.path.join(root, r['file'])) and G.sha256(os.path.join(root, r['file'])) == r['sha256']
-                for r in e['representations'].values())
+                for r in files_of(e))
             if not ok:
-                log(f'[premium] {bid} is not rebuilt and has no valid published entry; run without --only')
+                log(f'[premium] {bid} is not rebuilt and has no valid published entry; '
+                    + ('build into a copy of public/assets' if creator else 'run without --only'))
                 return 4
             out_bodies.append(e)
-        total = sum(r['bytes'] for e in out_bodies for r in e['representations'].values())
-        if total > spec['totalBytesBudget']:
-            log(f'[premium] total {total} bytes > {spec["totalBytesBudget"]}; nothing published')
+        # the cast kit counts its light files as ever, and the detailed ones on their own
+        total = sum(e['bytes'] if creator else sum(r['bytes'] for r in files_of(e)) for e in out_bodies)
+        detailed = sum(e['high']['bytes'] for e in out_bodies if creator and 'high' in e)
+        if total > spec['totalBytesBudget'] or detailed > spec.get('highBytesBudget', 0):
+            log(f'[premium] total {total} bytes (detailed files {detailed}) > {spec["totalBytesBudget"]} '
+                f'({spec.get("highBytesBudget", 0)}); nothing published')
             return 5
+        budgets = {k: {kk: vv for kk, vv in v.items() if kk != 'suffix'} for k, v in reps.items()}
         manifest = {'version': 1, 'rigVersion': CAST_RIG_VERSION, 'animationsShared': True,
                     'clipSource': 'models/characters/zombie.glb', 'clipSourceSha256': zsha,
                     'bones': CAST_BONES, 'pelvisRule': BC.pelvis_rule(zref, ztargets),
-                    'budgets': {k: {kk: vv for kk, vv in v.items() if kk != 'suffix'} for k, v in reps.items()},
-                    'totalBytes': total, 'bodies': out_bodies}
+                    **({'totalBytes': total, 'highBytes': detailed} if creator else {'budgets': budgets, 'totalBytes': total}),
+                    'bodies': out_bodies}
         mpath = os.path.join(stage, MANIFEST_NAME)
         with open(mpath, 'w', encoding='utf-8', newline='\n') as fh:
             json.dump(manifest, fh, indent=2, sort_keys=False)

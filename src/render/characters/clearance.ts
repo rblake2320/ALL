@@ -2,10 +2,9 @@
  * Clearance layer: keeps a body's own hands and forearms out of its head, and its hands and soles out of the floor,
  * whatever that body's proportions are.
  *
- * The 45 clips are shared by every body and authored on one set of proportions, so a body with a bigger head, longer
- * hands or longer shoes reaches into itself (the sculpted Classic: 67 mm into the face over chess, 62 mm of shoe under
- * the floor while flirting). Editing the clips would move every other body, so the clips stay byte-identical and this
- * layer corrects the finished pose instead.
+ * The 45 clips are shared by every body and authored on one set of proportions. Each is fitted to the body that plays it
+ * before it is first played (clipFit.ts); this layer works on the finished pose of every frame and takes care of what is
+ * known only then: an item in the hand, a partner to hug, the posture and style on top of the clip.
  *
  * Nothing here is tuned to one body: `measureClearance` reads the head surface, the hands and the soles from the skinned
  * meshes by bone (any body on the game skeleton, imported ones included), and `ClearanceLayer` turns the shoulder and

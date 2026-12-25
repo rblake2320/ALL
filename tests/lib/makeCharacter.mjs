@@ -48,6 +48,14 @@ const BONES = [
   }),
 ];
 
+/** The same person with a head `head` times as big and arms `arms` times as long: comic and toy-like characters. */
+const shaped = (head, arms) => BONES.map(([key, parent, p, h, c]) => {
+  if (key === 'head') return [key, parent, p, h.map((v) => v * head), c.map((v) => v * head)];
+  if (!/^(arm|fore|hand)[LR]$/.test(key)) return [key, parent, p, h, c];
+  const root = Math.sign(p[0]) * 0.18;
+  return [key, parent, [root + (p[0] - root) * arms, p[1], p[2]], [h[0] * arms, h[1], h[2]], [c[0] * arms, c[1], c[2]]];
+});
+
 const camel = { hips: 'Hips', spine: 'Spine', chest: 'Spine1', neck: 'Neck', head: 'Head', shoulder: 'Shoulder', arm: 'Arm', fore: 'ForeArm', hand: 'Hand', thigh: 'UpLeg', shin: 'Leg', foot: 'Foot' };
 const snake = { hips: 'pelvis', spine: 'spine_01', chest: 'spine_02', neck: 'neck_01', head: 'head', shoulder: 'clavicle', arm: 'upperarm', fore: 'lowerarm', hand: 'hand', thigh: 'thigh', shin: 'calf', foot: 'foot' };
 const split = (key) => (/[LR]$/.test(key) ? [key.slice(0, -1), key.slice(-1)] : [key, '']);
@@ -60,17 +68,19 @@ export const NAMING = {
 /**
  * opts: naming ('camel' | 'snake' | fn), scale (1 = metres), yaw (turns the whole model), drop (bone keys left out: their
  * part follows the parent), noSkin, detail (squares per box side), text (PNG comment), faceted (every
- * triangle has its own corners and direction: hard edges everywhere), picture (false = a plain colour), edit(json).
+ * triangle has its own corners and direction: hard edges everywhere), picture (false = a plain colour), head and arms
+ * (1 = a person's; how many times as big or long), edit(json).
  */
 export function makeCharacter(opts = {}) {
-  const { naming = 'camel', scale = 1, yaw = 0, drop = [], noSkin = false, detail = 2, text = '', faceted = false, edit, picture = true } = opts;
+  const { naming = 'camel', scale = 1, yaw = 0, drop = [], noSkin = false, detail = 2, text = '', faceted = false, edit, picture = true, head = 1, arms = 1 } = opts;
   const nameOf = typeof naming === 'function' ? naming : NAMING[naming];
   const parentOf = (k) => BONES.find((b) => b[0] === k)?.[1] ?? null;
   const live = (k) => { while (k && drop.includes(k)) k = parentOf(k); return k; };
-  const bones = BONES.filter((b) => !drop.includes(b[0]));
+  const shape = shaped(head, arms);
+  const bones = shape.filter((b) => !drop.includes(b[0]));
   const at = new Map(bones.map((b, i) => [b[0], i]));
   const P = [], N = [], U = [], J = [], W = [], I = [];
-  for (const [key, , p, h, c] of BONES) {
+  for (const [key, , p, h, c] of shape) {
     const joint = at.get(live(key) ?? 'hips') ?? 0;
     for (let axis = 0; axis < 3; axis++) for (const dir of [1, -1]) {
       const a = (axis + 1) % 3, b = (axis + 2) % 3, base = P.length / 3;

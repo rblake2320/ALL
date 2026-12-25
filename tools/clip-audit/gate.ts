@@ -6,10 +6,13 @@ import { allowFor, type AllowEntry, ALLOW } from './allowlist';
 import type { Evaluation } from './audit';
 import { THRESHOLDS } from './thresholds';
 
+/** Bodies of Create-a-Zombie that have been rebuilt (W-190): both of their files go through the whole gate from then on. */
+export const REBUILT_BODY_IDS = ['walker'] as const;
+
 export const GATE_LOOKS: Look[] = [
   { body: 'classic', height: 0.5 },
   { body: 'mascot', height: 0.5 },
-  ...PREMIUM_BODY_IDS.flatMap((body): Look[] => [
+  ...[...PREMIUM_BODY_IDS, ...REBUILT_BODY_IDS].flatMap((body): Look[] => [
     { body, height: 0.5, detail: 'high' }, { body, height: 0.5, detail: 'low' },
   ]),
 ];

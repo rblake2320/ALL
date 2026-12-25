@@ -4,19 +4,21 @@ import { PREMIUM_BODY_IDS, premiumGlbPath } from '../../../src/shared/premiumBod
 import { evaluate, lookName } from '../../../tools/clip-audit/audit';
 import { buildMatrix } from '../../../tools/clip-audit/scenarios';
 import { factoryLoadedPaths, factoryWarnings, internals, poseRig, rigFor, sampleRig } from '../../../tools/clip-audit/rigs';
-import { GATE_LOOKS, GATE_OPTIONS, judgeEvaluation } from '../../../tools/clip-audit/gate';
+import { GATE_LOOKS, GATE_OPTIONS, REBUILT_BODY_IDS, judgeEvaluation } from '../../../tools/clip-audit/gate';
 
 describe('premium gate coverage on the shipped runtime', () => {
-  it('loads all five premium bodies at high and low through the real quality selector, never a fallback', async () => {
-    expect(GATE_LOOKS).toHaveLength(12);
-    for (const body of PREMIUM_BODY_IDS) {
+  it('loads all five premium bodies and every rebuilt one at high and low through the real quality selector, never a fallback', async () => {
+    expect(GATE_LOOKS).toHaveLength(2 + 2 * (PREMIUM_BODY_IDS.length + REBUILT_BODY_IDS.length));
+    const file = (body: string, detail: 'high' | 'low'): string =>
+      (REBUILT_BODY_IDS as readonly string[]).includes(body) ? `models/characters/cast/${body}${detail === 'high' ? '_high' : ''}.glb` : premiumGlbPath(body as (typeof PREMIUM_BODY_IDS)[number], detail);
+    for (const body of [...PREMIUM_BODY_IDS, ...REBUILT_BODY_IDS]) {
       const sizes: number[] = [];
       for (const detail of ['high', 'low'] as const) {
         const look = { body, height: 0.5, detail };
         const lr = await rigFor(look);
         expect(lr.rig.kind, lookName(look)).toBe('cast');
         expect(lr.rig.body).toBe(body);
-        expect(factoryLoadedPaths(detail).some((p) => p.endsWith(premiumGlbPath(body, detail)))).toBe(true);
+        expect(factoryLoadedPaths(detail).some((p) => p.endsWith(file(body, detail)))).toBe(true);
         poseRig(lr, { anim: 'idle' }, { x: 0, y: 0, z: 0, facing: 0 }, 0.5);
         sizes.push(sampleRig(lr).body.tri.length);
       }

@@ -259,7 +259,7 @@ export class ObjectManager {
     e.holder.visible = vis;
     // visual state → library (per frame: flames flicker, screens animate)
     computeVisualState(o, e.spec, ctx.env, e.visual);
-    if (e.isDoor && !e.visual.inUse && ctx.doorTraffic && ctx.doorTraffic(e.holder.position.x, e.holder.position.z)) e.visual.inUse = true;
+    if (e.isDoor && ctx.doorTraffic && ctx.doorTraffic(e.holder.position.x, e.holder.position.z)) e.visual.inUse = true;
     if (vis) {
       // hidden objects (held, moved in buy mode, on lowered walls) skip their per-frame animation
       try {

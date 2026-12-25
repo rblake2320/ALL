@@ -12,10 +12,8 @@ DEFAULT = {'arm_abduction': 4.0, 'arm_forward': 0.0, 'leg_abduction': 0.0, 'jpeg
            'normal_size': 512, 'orm_size': 512}
 
 PROFILES: dict[str, dict] = {
-    # W-120 step 2b (decided): the staff is cut off above the fist (the part below stays with the hand and cape)
-    'boss': {'arm_abduction': 14.0, 'fused_prop': 'L'},
     'strongman': {'arm_abduction': 16.0},
-    'ringmaster': {'arm_abduction': 6.0, 'fused_prop': 'L'},      # the cane, above the fist
+    'ringmaster': {'arm_abduction': 6.0, 'fused_prop': 'L'},      # the cane, cut off above the fist (W-120 step 2b)
     'fortune': {'arm_abduction': 12.0},
     'mascot': {'arm_abduction': 16.0},
     # realistic proportions (long legs): one knee lift for every sit clip over-lifts the feet in the clips that need

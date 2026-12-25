@@ -65,8 +65,9 @@ export function frontProfile(body: string | undefined, clip: string): Float32Arr
 }
 
 /**
- * Root-to-root distance at which two bodies facing each other do not overlap in any height band (m), or null when a
- * profile is unknown. Scales are the rigs' height scales (profiles are measured at 1).
+ * Root-to-root distance at which two bodies facing each other do not overlap at any height (m), or null when a profile is
+ * unknown. Scales are the rigs' height scales (profiles are measured at 1): of two bodies of different size, bands that are
+ * at the same height in the room are compared, a tall one's belly with a small one's face.
  */
 export function socialSpacing(bodyA: string | undefined, clipA: string, sA: number, bodyB: string | undefined, clipB: string, sB: number): number | null {
   const a = frontProfile(bodyA, clipA);
@@ -77,10 +78,13 @@ export function socialSpacing(bodyA: string | undefined, clipA: string, sA: numb
   let need = -Infinity;
   for (let i = 0; i < REACH_BANDS; i++) {
     const va = a[i];
-    const vb = b[i];
-    if (Number.isNaN(va) || Number.isNaN(vb)) continue;
-    const d = va * ka + vb * kb;
-    if (d > need) need = d;
+    if (Number.isNaN(va)) continue;
+    // the bands of the other that this one meets; of the same size: the same band
+    const [from, to] = ka === kb ? [i, i] : [Math.floor((i * ka) / kb), Math.ceil(((i + 1) * ka) / kb) - 1];
+    for (let j = from; j <= to && j < REACH_BANDS; j++) {
+      const vb = b[j];
+      if (!Number.isNaN(vb)) need = Math.max(need, va * ka + vb * kb);
+    }
   }
   return Number.isFinite(need) ? need + SOCIAL_GAP : null;
 }

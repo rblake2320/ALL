@@ -28,11 +28,10 @@ export const PROP_PIECES: Record<string, string[]> = {
   shield: ['prop_L'],        // the coffin lid
   streamer: ['prop_L'],      // the phone
   business: ['prop_L', 'prop_R'],
-  boss: ['prop_L'],          // the staff above the fist, cut out of the sculpt (W-120 step 2b)
   ringmaster: ['prop_L'],    // the cane above the fist, cut out of the sculpt
 };
 /** W-120: bodies whose skirt or cape carries the `_HEMMASK` vertex attribute (from their `skirt_*` / `cape_*` source bones). */
-export const HEM_BODIES = ['boss', 'bride', 'business', 'fortune', 'granny'];
+export const HEM_BODIES = ['bride', 'business', 'fortune', 'granny'];
 export const TRI_BUDGET = 9000;
 export const GLB_BYTES_BUDGET = 900 * 1024;
 export const TOTAL_BYTES_BUDGET = 20 * 1024 * 1024;

@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ANIM_STATES, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
+import { ANIM_STATES, CARRY_ITEMS, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
 import type { AnyAnimState } from '../../shared/appearance';
 import { CAST_BODY_IDS, castBody, isCastBodyId } from '../../shared/cast';
 import type { CastBodyDef, CastBodyId } from '../../shared/cast';
@@ -21,11 +21,15 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
-import { fitClip, measureFitBody, roomToCarry, withHands, type FitBody } from './clipFit';
+import { fitClip, handSkin, measureFitBody, roomToCarry, withHands, type FitBody, type HandSkin } from './clipFit';
 import { stripClip } from './clips';
+import { fitAhead, SizedMoves } from './moves';
+export { fitAhead };
 import { bindBelonging, type BelongingBinding } from './belongings';
 import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
-import { handWork, type HandWork } from './handPoses';
+import { handCarrying, handWork, type HandWork } from './handPoses';
+import { PALM_OFFSET } from './carry';
+import { palmUnder, standsOn } from './palms';
 import { HELD_PROP_RULES, prepareHeldProps } from './heldProps';
 import type { HeldPropBinding } from './heldProps';
 import { BONE_NAMES } from './names';
@@ -222,10 +226,16 @@ export interface CastTemplate {
   readonly heldProps: readonly HeldPropBinding[];
   /** The hands in which fingers were found (fingers.ts): none, one or both. */
   readonly hands: readonly Hand[];
+  /** Where something lies on the hand, in the space of the palm bone, by `item side`. */
+  readonly onPalm: ReadonlyMap<string, THREE.Matrix4>;
+  /** What is up on each hand that carries something, in the space of the hand bone. */
+  readonly palmUp: ReadonlyMap<HandSide, THREE.Vector3>;
   /** How the fingers of a hand close round a bar. */
   readonly bar: ReadonlyMap<HandSide, Grip>;
   /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
   readonly belonging: BelongingBinding | null;
+  /** The body's movements at any size (moves.ts). */
+  readonly moves: SizedMoves;
   /** Whether there is such a clip, without preparing it. */
   has(name: AnyAnimState): boolean;
   /** Resolve a clip (baked, else retargeted from zombie.glb and fitted to this body when it is first asked for), or null. */
@@ -576,9 +586,45 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       poseHand(h, at, HAND_POSES[work === 'bar' ? 'fist' : work], work === 'bar' ? bar.get(h.side)! : null);
     }
   };
+  // things lie on the palm, and the palm turns up under them (palms.ts)
+  const onPalm = new Map<string, THREE.Matrix4>();
+  const palmUp = new Map<HandSide, THREE.Vector3>();
+  const plates: Record<string, THREE.Quaternion> = {};
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (const side of ['L', 'R'] as const) {
+    const prop = scene.getObjectByName(`prop_${side}`);
+    if (prop?.parent?.name === `hand_${side}`) palmUp.set(side, UP.clone().applyQuaternion(prop.quaternion));
+  }
+  if (hands.length) {
+    const held = (how: HandWork): Map<string, HandSkin> => {
+      setHands(how, how);
+      return handSkin(scene);
+    };
+    const [open, cup] = [held('open'), held('cup')];
+    for (const h of hands) {
+      const name = `hand_${h.side}`;
+      const [prop, skin] = [scene.getObjectByName(`prop_${h.side}`), open.get(name)];
+      if (!skin) continue;
+      for (const [clip, a] of anchors) {
+        if (a.bone !== name || !a.items.has('plate')) continue;
+        const palm = palmUnder(h, UP.clone().transformDirection(a.matrix), skin.palm);
+        const far = PALM_OFFSET.plate[2];
+        plates[clip] = palm.turn;
+        anchors.set(clip, { ...a, matrix: standsOn(palm, skin.firm, far).multiply(new THREE.Matrix4().makeTranslation(0, 0, far)) });
+      }
+      if (prop?.parent?.name !== name) continue;
+      prop.updateMatrix();
+      const palm = palmUnder(h, UP.clone().applyQuaternion(prop.quaternion), skin.palm);
+      carryPose.get(name)?.multiply(palm.turn);
+      palmUp.set(h.side, palm.up);
+      const toProp = prop.matrix.clone().invert();
+      for (const item of CARRY_ITEMS) onPalm.set(`${item} ${h.side}`, toProp.clone().multiply(handCarrying(item) === 'open' ? standsOn(palm, skin.firm, PALM_OFFSET[item][2]) : standsOn(palm, cup.get(name)!.firm, PALM_OFFSET[item][2], true)));
+    }
+  }
   setHands('relaxed', 'relaxed');
   const mirrored = new Map<string, THREE.AnimationClip>();
-  const fit = measureFitBody(scene);
+  const measured = measureFitBody(scene);
+  const fit = measured && { ...measured, plates };
   /** The body as it is during a clip: a flat hand reaches further than a fist. */
   const fits = new Map<string, FitBody>();
   const fitDuring = (body: FitBody, name: AnyAnimState): FitBody => {
@@ -595,12 +641,12 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   };
   const belonging = bindBelonging(id, scene, bodyMesh, hands, fit);
   if (belonging) heldProps = [...heldProps, belonging.binding];
-  /** The arm that carries has room beside this body as it stands; worked out when the first of them is made. */
+  /** The arm that carries has room beside this body as it stands and walks; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp, moves: null as unknown as SizedMoves,
     get carryPose(): Map<string, THREE.Quaternion> {
-      return (carrying ??= fit ? roomToCarry(carryPose, fit, tpl.clip('idle')) : carryPose);
+      return (carrying ??= fit ? roomToCarry(carryPose, fit, [tpl.clip('idle'), tpl.clip('walk')]) : carryPose);
     },
     has: (name: AnyAnimState): boolean => clips.has(name) || classic?.clips.has(name) === true,
     clip(name: AnyAnimState): THREE.AnimationClip | null {
@@ -617,7 +663,21 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       return c;
     },
   };
-  return tpl;
+  const made = fit && classic ? animatorsBody(classic) : null;
+  const moves = new SizedMoves({
+    clip: (name) => tpl.clip(name),
+    mirrored,
+    get carryPose() {
+      return tpl.carryPose;
+    },
+    fit: (name) => fit && fitDuring(fit, name),
+    made,
+    refit: (name, body, seat, size) => {
+      const src = classic?.clips.get(name);
+      return src && made ? fitClip(retargetClip(src, { ...info, sitThighLift: 0, sitThighLiftByClip: null }, boneNames), body, { clip: src, body: made }, seat, size) : null;
+    },
+  });
+  return Object.assign(tpl, { moves });
 }
 
 /**
@@ -647,34 +707,6 @@ export function parsePremiumManifest(raw: unknown, detail: PremiumDetail): Map<C
   const out = new Map<CastBodyId, CastManifestEntry>();
   for (const id of PREMIUM_BODY_IDS) out.set(id, entryFrom(id, listed.get(id) ?? null, rule, detail));
   return out;
-}
-
-/** What a body does most, first. */
-const FIRST: readonly AnyAnimState[] = ['idle', 'walk', 'talk', 'listen', 'sit', 'sitTV', 'sitEat', 'sleep', 'cook', 'standEat', 'shower', 'washHands', 'pickup'];
-
-/**
- * Fit a body's movements before they are needed, one at a time, whenever the page has nothing better to do: fitting one
- * takes 5 to 50 ms, which would be seen as a stutter if it happened when a zombie sits down. One that is needed sooner is
- * fitted on the spot. Outside a browser nothing is done ahead.
- */
-export function fitAhead(tpl: { clip(name: AnyAnimState): unknown }, names: Iterable<string>, wanted: () => boolean): void {
-  if (typeof window === 'undefined') return;
-  const rest = new Set<AnyAnimState>([...FIRST, ...(names as Iterable<AnyAnimState>)]);
-  const soon = (work: (left: () => number) => void): void => {
-    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback((d) => work(() => d.timeRemaining()), { timeout: 4000 });
-    else window.setTimeout(() => work(() => 0), 120);
-  };
-  const next = (left: () => number): void => {
-    if (!wanted()) return;
-    do {
-      const name = rest.values().next().value;
-      if (name === undefined) return;
-      rest.delete(name);
-      tpl.clip(name);
-    } while (left() > 12);
-    soon(next);
-  };
-  soon(next);
 }
 
 type EntryState = 'loading' | 'ready' | 'failed';

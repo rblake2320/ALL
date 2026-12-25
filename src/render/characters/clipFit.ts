@@ -33,8 +33,15 @@ interface Skeleton {
 /** Points of the skin furthest out in every direction, in the space of the bone that carries them: enough to find how low a part reaches. */
 type Hull = V[];
 
-/** How deep every place in and round a part is in it (m, less than 0 outside), on a grid in the bone's space. */
-class Solid {
+/** What an arm can be inside of: how deep a place is in it (m, less than 0 outside), in the bone's space. */
+interface Room {
+  readonly middle: V;
+  readonly reach: number;
+  depth(x: number, y: number, z: number): number;
+}
+
+/** How deep every place in and round a part is in it, on a grid in the bone's space. */
+class Solid implements Room {
   readonly min = new Vector3(Infinity, Infinity, Infinity);
   readonly middle = new Vector3();
   readonly reach: number;
@@ -133,11 +140,13 @@ export interface FitBody {
    * A belly stretches between the bones, by up to 3 cm on a round body, so these places are moved as the skin is.
    */
   soft: Partial<Record<PartName, Soft[]>>;
-  solid: Partial<Record<PartName, Solid>>;
+  solid: Partial<Record<PartName, Room>>;
   /** The foot's sideways axis (the rig's x at rest) in the foot bone's space: toes go down turning about it. */
   ankle: Partial<Record<PartName, V>>;
   /** How far the trunk reaches round its own axis; null when it cannot be told. */
   girth: Girth | null;
+  /** How the hand under a plate turns so that its palm faces up, by clip (palms.ts). */
+  plates?: Readonly<Record<string, Q>>;
 }
 
 /** How far the trunk reaches from its own axis at even steps from the hips to the neck (m). */
@@ -313,10 +322,19 @@ function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<F
   return { arms, long, box };
 }
 
-/** The same body with its fingers as they stand now: only the hands are measured again. */
-export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
+/** The skin of a hand, its fingers as they stand now, in the space of the hand bone. */
+export interface HandSkin {
+  all: V[];
+  /** What something can lie on: palm and fingers, without the thumb. */
+  palm: V[];
+  /** What of it moves with the hand alone; nearer the wrist it follows the forearm, too, when the hand bends. */
+  firm: V[];
+}
+
+/** The skin of the hands that have fingers, by `hand_L` and `hand_R`. */
+export function handSkin(root: THREE.Object3D): Map<string, HandSkin> {
   root.updateMatrixWorld(true);
-  const points = new Map<string, V[]>();
+  const skins = new Map<string, HandSkin>();
   root.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || !mesh.skeleton?.bones.some((b) => b && FINGER_BONE.test(b.name))) return;
@@ -328,15 +346,59 @@ export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
       const side = part[si.getComponent(i, k)];
       if (!side) continue;
       const name = `hand_${side}`;
-      const list = points.get(name) ?? [];
-      if (!list.length) points.set(name, list);
-      list.push(inHand(root, mesh, i, name));
+      let skin = skins.get(name);
+      if (!skin) skins.set(name, (skin = { all: [], palm: [], firm: [] }));
+      const at = inHand(root, mesh, i, name);
+      skin.all.push(at);
+      if (/^thumb[23]_/.test(mesh.skeleton.bones[si.getComponent(i, k)].name)) continue;
+      skin.palm.push(at);
+      let own = 0;
+      for (let j = 0; j < 4; j++) if (part[si.getComponent(i, j)] === side) own += sw.getComponent(i, j);
+      if (own > 0.95) skin.firm.push(at);
     }
   });
+  return skins;
+}
+
+/** The same body with its fingers as they stand now: only the hands are measured again. */
+export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
+  const points = new Map([...handSkin(root)].map(([name, skin]) => [name, skin.all] as const));
   const hull = { ...fit.hull };
   for (const [name, list] of points) if (list.length >= 4) hull[name as PartName] = hullOf(list);
   const { arms, long, box } = shapes(points, hull);
   return { ...fit, hull, arms: { ...fit.arms, ...arms }, long: { ...fit.long, ...long }, box: { ...fit.box, ...box } };
+}
+
+/** The same body, `by` times as tall. */
+export function atSize(body: FitBody, by: number): FitBody {
+  const v = (p: V): V => p.clone().multiplyScalar(by);
+  const row = (r: readonly number[]): number[] => r.map((x) => x * by);
+  const each = <T, U>(parts: Partial<Record<PartName, T>>, f: (part: T) => U): Partial<Record<PartName, U>> =>
+    Object.fromEntries(Object.entries(parts).map(([n, part]) => [n, f(part as T)])) as Partial<Record<PartName, U>>;
+  const soft = (list: Soft[]): Soft[] => list.map((s) => ({ ...s, at: s.at.map(v) }));
+  const g = body.girth;
+  return {
+    skeleton: { ...body.skeleton, offset: body.skeleton.offset.map(v) },
+    hull: each(body.hull, (h) => h.map(v)),
+    arms: each(body.arms, (a) => a.map(v)),
+    long: each(body.long, (l) => l * by),
+    box: each(body.box, (b) => ({ middle: v(b.middle), half: v(b.half) })),
+    under: each(body.under, soft),
+    soft: each(body.soft, soft),
+    solid: each(body.solid, (r): Room => ({ middle: v(r.middle), reach: r.reach * by, depth: (x, y, z) => by * r.depth(x / by, y / by, z / by) })),
+    ankle: body.ankle,
+    girth: g && { ...g, side: row(g.side), front: row(g.front), back: row(g.back), elbow: g.elbow * by },
+    plates: body.plates,
+  };
+}
+
+/** How high a body's shoulders are above the floor when it stands, and above its hip joints (m). */
+export function shoulderHeight(body: FitBody): { standing: number; seated: number } {
+  const p = new Posed(body);
+  p.solve();
+  const at = (n: string): number => (p.id(n) < 0 ? 0 : p.at[p.id(n)].y);
+  const y = Math.max(at('upperarm_L'), at('upperarm_R'), at('chest'));
+  return { standing: y, seated: y - at('thigh_L') };
 }
 
 /** Parts whose skin stretches enough to matter for what a body sits or lies on. */
@@ -613,8 +675,8 @@ const [LIFT, TILT] = [0.06, 0.6];
 
 /** What a body lies on; its neck carries the head. */
 const BACK = ['pelvis', 'spine', 'chest'] as const;
-/** Furthest a neck bends to lift the head (rad); what is still too low then sinks into the pillow. */
-const NOD = 1;
+/** Furthest a neck bends to lift the head (rad): as far as a pillow does. What is still too low then, a veil or a ponytail, sinks into it. */
+const NOD = 0.52;
 
 /** A head bigger than the animator's would lie in the floor or the mattress: the neck lifts it until it lies on it, as on a pillow, while the back stays where it is. */
 function pillow(p: Posed): void {
@@ -780,8 +842,8 @@ const THICK = 0.45;
 /** The knees go no higher than this above the hips (slope). */
 const LEVEL = 0.1;
 
-/** Put a body on a seat of this height for a whole clip: the hips at one height, for a sitting body does not bob, and each thigh raised until it lies on the seat. */
-function sit(poses: readonly Posed[], height: number): void {
+/** Put a body on a seat of this height for a whole clip: the hips at one height, for a sitting body does not bob, and each thigh raised until it lies on the seat. `down`: the hips may also be too high. */
+function sit(poses: readonly Posed[], height: number, down: boolean): void {
   const p0 = poses[0];
   const most = height + THICK * p0.body.skeleton.offset[p0.id('shin_L')].length();
   const thighs = ['thigh_L', 'thigh_R'] as const;
@@ -812,13 +874,13 @@ function sit(poses: readonly Posed[], height: number): void {
     }
   };
   for (let n = 0; n < 2; n++) {
-    let up = 0;
+    let up = down ? -Infinity : 0;
     for (const p of poses) {
       const rest = Math.min(onSeat(p, 'pelvis'), ...thighs.map((t) => onSeat(p, t, undefined, 0.1)));
       up = Math.max(up, Math.min(height - SINK - rest, most - p.at[p.id('thigh_L')].y));
     }
     for (const p of poses) {
-      if (up > 0.001) {
+      if (Math.abs(up) > 0.001) {
         p.pelvis.y += up;
         p.solve();
       }
@@ -925,18 +987,18 @@ const CLOSE = [0.05, 0.24] as const;
  * An arm goes round a belly, not through it: a wrist the animator had close to the trunk stays as far from this body's
  * trunk (`hands`), and the elbow turns out about the line from shoulder to wrist until the arm has room.
  */
-function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, hands: boolean): void {
+function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, hands: boolean, by: number): void {
   const g = poses[0].body.girth;
   const [upper, their] = [poses[0], theirs[0]].map((p) => p.id(`upperarm_${side}`));
   if (!g || !theirs[0].body.girth || upper < 0 || their < 0) return;
   if (hands) {
-    const by = poses.map((p, k) => {
+    const off = poses.map((p, k) => {
       const [t, m] = [roundTrunk(theirs[k], theirs[k].at[their + 2]), roundTrunk(p, p.at[upper + 2])];
-      const room = t.far - t.skin;
+      const room = (t.far - t.skin) * by;
       const sure = (1 - smooth(CLOSE[0], CLOSE[1], room)) * (1 - smooth(0.6, 0.85, m.h)) * smooth(-0.4, -0.1, m.h);
       return m.out.multiplyScalar(sure * Math.max(0, m.skin + room - m.far));
     });
-    const [x, y, z] = (['x', 'y', 'z'] as const).map((c) => blur(by.map((v) => v[c]), 6, loops));
+    const [x, y, z] = (['x', 'y', 'z'] as const).map((c) => blur(off.map((v) => v[c]), 6, loops));
     if (Math.max(...x.map((_, k) => Math.hypot(x[k], y[k], z[k]))) > 0.003) poses.forEach((p, k) => p.reach(upper, GOAL.set(x[k], y[k], z[k]).add(p.at[upper + 2]).clone(), SOFT));
   }
   // the elbow: out to one side for the whole clip, so that it never crosses the arm's own line
@@ -969,49 +1031,68 @@ function roundBelly(poses: readonly Posed[], theirs: readonly Posed[], side: 'L'
 }
 const [V5, V6] = [new Vector3(), new Vector3()];
 
+/** Moments of a movement at which a carrying arm must have room. */
+const MOMENTS = [0, 0.25, 0.5, 0.75] as const;
+
 /** What is carried on a palm: its middle is this far from the wrist, and it is this wide to every side (m). */
 const [CARRIED, WIDE] = [0.13, 0.13];
 
 /**
  * The pose in which an arm carries something before the body, with room for this body: the arm turns outward from the
- * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands in `idle`. The palm
- * stays as level as it was. A pose that has room comes back as it was.
+ * shoulder until the forearm and what lies on the palm are clear of the trunk, as the body stands and moves in `during`.
+ * The palm stays as level as it was. A pose that has room comes back as it was.
  */
-export function roomToCarry(pose: Map<string, Q>, body: FitBody, idle: THREE.AnimationClip | null): Map<string, Q> {
+export function roomToCarry(pose: Map<string, Q>, body: FitBody, during: readonly (THREE.AnimationClip | null)[]): Map<string, Q> {
   const g = body.girth;
   if (!g) return pose;
   const out = new Map(pose);
   for (const side of ['L', 'R'] as const) {
-    const p = new Posed(body);
-    const upper = p.id(`upperarm_${side}`);
     const names = [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
-    if (upper < 0 || !names.every((n) => pose.has(n))) continue;
-    if (idle) reader(idle, body)(idle.duration / 2, p);
-    names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
-    p.solve();
-    const slack = (): number => {
+    if (!names.every((n) => pose.has(n))) continue;
+    const moments = during.flatMap((clip) => (clip ? MOMENTS.map((t) => [clip, t] as const) : []));
+    const stands = moments.map(([clip, t]) => {
+      const p = new Posed(body);
+      reader(clip, body)(clip.duration * t, p);
+      return p;
+    });
+    if (!stands.length) stands.push(new Posed(body));
+    const upper = stands[0].id(`upperarm_${side}`);
+    if (upper < 0) continue;
+    for (const p of stands) {
+      names.forEach((n, k) => p.q[upper + k].copy(pose.get(n)!));
+      p.solve();
+    }
+    const slack = (p: Posed): number => {
       const [elbow, wrist] = [p.at[upper + 1], p.at[upper + 2]];
       const thing = V5.set(0, CARRIED, 0).applyQuaternion(p.turn[upper + 2]).add(wrist);
       return Math.min(...([[V6.copy(elbow).lerp(wrist, 0.5), 0.8 * g.elbow], [wrist, 0.05], [thing, WIDE]] as const).map(([at, need]) => besideTrunk(p, at) - need));
     };
-    if (slack() >= 0) continue;
+    if (stands.every((p) => slack(p) >= 0)) continue;
+    const p = stands[0];
     const [q0, level] = [p.q[upper].clone(), p.turn[upper + 2].clone()];
     const way = side === 'L' ? 1 : -1;
-    const turn = new Quaternion();
+    /** The arm turned outward by this much, against the body as it stands at each moment. */
+    const swing = (at: Posed, turn: Q): void => {
+      at.q[upper].copy(q0);
+      at.solve(upper, upper + 3);
+      at.bend(upper, turn, 0);
+      at.solve(upper, upper + 3);
+    };
     let best = { cost: Infinity, turn: new Quaternion() };
     for (let yaw = 0; yaw <= 1.25; yaw += 0.1) for (let lift = 0; lift <= 0.7; lift += 0.1) {
-      p.q[upper].copy(q0);
-      p.solve(upper, upper + 3);
-      turn.setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
-      p.bend(upper, turn.clone(), 0);
-      p.solve(upper, upper + 3);
-      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -slack());
-      if (cost < best.cost) best = { cost, turn: turn.clone() };
+      const turn = new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), way * yaw).multiply(BY.setFromAxisAngle(V3.set(0, 0, 1), way * lift));
+      swing(p, turn);
+      const kept = p.q[upper].clone();
+      let least = slack(p);
+      for (const at of stands.slice(1)) {
+        at.q[upper].copy(kept);
+        at.solve(upper, upper + 3);
+        least = Math.min(least, slack(at));
+      }
+      const cost = yaw + 1.2 * lift + 40 * Math.max(0, -least);
+      if (cost < best.cost) best = { cost, turn };
     }
-    p.q[upper].copy(q0);
-    p.solve(upper, upper + 3);
-    p.bend(upper, best.turn, 0);
-    p.solve(upper, upper + 3);
+    swing(p, best.turn);
     // level as before, and turned with the arm, so that the wrist does not have to make up for it
     p.face(upper + 2, new Quaternion().setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(best.turn.y, best.turn.w)).multiply(level));
     names.forEach((n, k) => out.set(n, p.q[upper + k].clone()));
@@ -1069,8 +1150,11 @@ function blur(row: readonly number[], times: number, loops: boolean): number[] {
 /** Clips whose hands work on something that stands in the world, a counter, a desk or an easel: its height does not change with the body's. */
 export const WORK_CLIPS: ReadonlySet<string> = new Set(['cook', 'washHands', 'stitch', 'embalm', 'paint', 'sitComputer', 'sitChess', 'sitEat']);
 
-/** Put the working hands where the animator's were. A hand at the head is not at work: it stays with the body's own head. */
-function work(poses: readonly Posed[], theirs: readonly Posed[], loops: boolean): void {
+/**
+ * Put the working hands where the animator's were. A hand at the head is not at work: it stays with the body's own head.
+ * `up`: the body stands this much higher than the animator did; `ahead`: it may come this much closer to its work (m).
+ */
+function work(poses: readonly Posed[], theirs: readonly Posed[], loops: boolean, up: number, ahead: number): void {
   const p0 = poses[0];
   const face = theirs[0].body.box.head;
   if (!face) return;
@@ -1078,9 +1162,10 @@ function work(poses: readonly Posed[], theirs: readonly Posed[], loops: boolean)
   const seen = hands.map((part) => {
     const middle = theirs.map((t) => new Vector3().copy(t.body.box[part]!.middle).applyQuaternion(t.turn[t.id(part)]).add(t.at[t.id(part)]));
     const near = theirs.map((t, k) => V2.copy(face.middle).applyQuaternion(t.turn[t.id('head')]).add(t.at[t.id('head')]).distanceTo(middle[k]) - face.half.y);
+    for (const m of middle) m.y -= up;
     return { middle, sure: blur(near.map((d) => smooth(0.02, 0.14, d)), 12, loops) };
   });
-  const jobs = poses.map((p, k) => hands.map((part, h) => ({ part, i: p.id(part), middle: seen[h].middle[k], sure: seen[h].sure[k], low: theirs[k].low(part) })).filter((j) => j.sure > 0.001));
+  const jobs = poses.map((p, k) => hands.map((part, h) => ({ part, i: p.id(part), middle: seen[h].middle[k], sure: seen[h].sure[k], low: theirs[k].low(part) - up })).filter((j) => j.sure > 0.001));
   type Job = (typeof jobs)[number][number];
   /** Where a wrist has to be: the hand's middle where the animator's was, its lowest skin at the same height (a bigger hand lies on the counter too, not in it). */
   const goal = (p: Posed, { part, i, middle, sure, low }: Job): V => {
@@ -1093,7 +1178,12 @@ function work(poses: readonly Posed[], theirs: readonly Posed[], loops: boolean)
     const to = goal(p, h);
     return to.y < p.at[u].y && to.distanceTo(p.at[u]) > 0.97 * (p.at[u + 1].distanceTo(p.at[u]) + p.at[h.i].distanceTo(p.at[u + 1]));
   };
-  // out of the arms' reach: bend forward from the hips, as far as the furthest place needs, for the whole clip
+  // out of the arms' reach: first closer to it, where there is room
+  for (let d = 0; d < ahead - 1e-6 && poses.some((p, k) => jobs[k].some((h) => short(p, h))); d += STEP) for (const p of poses) {
+    p.pelvis.z += STEP;
+    p.solve();
+  }
+  // then bend forward from the hips, as far as the furthest place needs, for the whole clip
   const [spine, neck] = [poses[0].id('spine'), poses[0].id('neck')];
   let lean = 0;
   for (; lean < LEAN && spine >= 0 && poses.some((p, k) => jobs[k].some((h) => short(p, h))); lean += 0.05) {
@@ -1111,6 +1201,8 @@ function work(poses: readonly Posed[], theirs: readonly Posed[], loops: boolean)
   });
 }
 
+/** A body comes closer to its work in steps of this (m). */
+const STEP = 0.02;
 /** A body with short arms leans this far over its work at most (rad); what is still out of reach then is worked at a little nearer. */
 const LEAN = 0.3;
 /** This part of the lean the neck takes back: a body looks at its work, it does not put its face into it. */
@@ -1195,8 +1287,20 @@ function moveHand(p: Posed, upper: number, by: V, turn: V): void {
   p.solve(upper + 2, upper + 3);
 }
 
-/** Move an arm out of the body over a whole clip. A slow movement is looked at every second or fourth key only, and what it needs is drawn between them. */
-function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean): void {
+/** Movements in which a plate lies on this palm. */
+const PLATE: Readonly<Record<string, 'L' | 'R'>> = { sitEat: 'L', standEat: 'L' };
+
+/** A hand that holds a plate stays as level as the animator had it (`held`), whichever way its arm has turned meanwhile. */
+function level(poses: readonly Posed[], held: readonly Q[], hand: number): void {
+  poses.forEach((p, k) => {
+    T1.copy(p.turn[hand]).multiply(INV.copy(held[k]).invert());
+    p.face(hand, T2.setFromAxisAngle(AXIS.set(0, 1, 0), 2 * Math.atan2(T1.y, T1.w)).multiply(held[k]));
+    p.solve(hand, hand + 1);
+  });
+}
+
+/** Move an arm out of the body over a whole clip. A slow movement is looked at every second or fourth key only, and what it needs is drawn between them. `flat`: the hand may turn flat to what it touches. */
+function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, flat: boolean): void {
   const upper = poses[0].id(`upperarm_${side}`);
   if (upper < 0) return;
   const last = poses.length - 1;
@@ -1204,7 +1308,7 @@ function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R
   for (let k = 1; k <= last; k++) for (const i of [upper, upper + 1, poses[0].id('head')]) fastest = Math.max(fastest, poses[k].turn[i].angleTo(poses[k - 1].turn[i]));
   const stride = fastest < 0.02 ? 4 : fastest < 0.05 ? 2 : 1;
   const keys = poses.flatMap((_, k) => (k % stride === 0 || k === last ? [k] : []));
-  const found = pushOut(keys.map((k) => poses[k]), keys.map((k) => theirs[k]), side, loops);
+  const found = pushOut(keys.map((k) => poses[k]), keys.map((k) => theirs[k]), side, loops, flat);
   if (!found || stride === 1) return;
   const [by, turn] = [new Vector3(), new Vector3()];
   for (let n = 1; n < keys.length; n++) for (let k = keys[n - 1] + 1; k < keys[n]; k++) {
@@ -1219,7 +1323,7 @@ function clear(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R
  * never jumps.
  * `loops`: the last key is the first one again. Gives back what was done at every key, or null when nothing touched.
  */
-function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean): { off: V[]; tilt: V[] } | null {
+function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 'R', loops: boolean, flat: boolean): { off: V[]; tilt: V[] } | null {
   const upper = poses[0].id(`upperarm_${side}`);
   const parts = [`hand_${side}`, `forearm_${side}`] as const;
   const [upperQ, midQ, endQ] = [0, 1, 2].map((n) => poses.map((p) => p.q[upper + n].clone()));
@@ -1258,7 +1362,7 @@ function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 
         if (f.into) wayOut(theirs[k], poses[k], parts[f.hand ? 0 : 1], f.into, out);
         else out.set(0, 1, 0); // the floor
         let move = (f.hand ? 1 : 1.5) * f.deep + CLEAR;
-        if (f.hand) {
+        if (f.hand && flat) {
           // turning about the wrist takes the deepest place out by as much of its distance as lies across the way out
           const lever = V1.crossVectors(f.at, out);
           const long = lever.length();
@@ -1309,6 +1413,116 @@ function pushOut(poses: readonly Posed[], theirs: readonly Posed[], side: 'L' | 
   if (push(ROUNDS) < left) return { off, tilt };
   kept.forEach((o, k) => place(k, off[k].copy(o.off), tilt[k].copy(o.tilt))); // no better: as it was
   return { off, tilt };
+}
+
+// ───────────────────────────── another size ─────────────────────────────
+
+/** A body of another size in a world that stays as it is. */
+export interface Size {
+  /** So many times as tall as the body was measured. */
+  by: number;
+  /** What it stands on at its work, or sits on in a bath, is this high (m); the rig lifts the body by as much. */
+  up: number;
+}
+
+/** Lying on something of a fixed length, or in it. */
+export const IN_BED: ReadonlySet<string> = new Set(['sleep', 'beEmbalmed', 'bath']);
+/** Beds, slabs and tubs leave this much room beyond the animator's feet (m). */
+const FOOT_ROOM = 0.03;
+/** What of a standing body comes up against its work first. */
+const FRONT = ['pelvis', 'spine', 'chest', 'thigh_L', 'thigh_R', 'shin_L', 'shin_R', 'foot_L', 'foot_R'] as const;
+/** A standing worker's root is this far from the edge of what it works at, less a finger's breadth; a sitter may come this much closer (m). */
+const [TO_EDGE, SCOOT] = [0.2, 0.1];
+
+/** The furthest skin of these parts along the rig's z, on `side` 1 the front, -1 the back. */
+function furthest(p: Posed, parts: readonly PartName[], side: 1 | -1): number {
+  let far = -Infinity;
+  for (const part of parts) {
+    const i = p.id(part);
+    if (i >= 0) for (const h of p.body.hull[part] ?? []) far = Math.max(far, side * V1.copy(h).applyQuaternion(p.turn[i]).add(p.at[i]).z);
+  }
+  return side * far;
+}
+
+/** In a bed the head lies where the animator's did, on the pillow; in a tub the back leans where it did. Legs too long for it are drawn up. */
+function settle(poses: readonly Posed[], theirs: readonly Posed[], name: string): void {
+  const [part, feet] = [name === 'bath' ? 'chest' : 'head', ['foot_L', 'foot_R']] as [PartName, PartName[]];
+  const by = furthest(theirs[0], [part], -1) - furthest(poses[0], [part], -1);
+  const end = Math.max(...theirs.map((p) => furthest(p, feet, 1))) + FOOT_ROOM;
+  for (const p of poses) {
+    p.pelvis.z += by;
+    p.solve();
+    for (const foot of feet) for (let n = 0; n < 4; n++) {
+      const [i, over] = [p.id(foot), furthest(p, [foot], 1) - end];
+      if (i < 0 || !(over > 0.002)) break;
+      const shin = p.turn[i - 1].clone();
+      p.hinges[i - 2] = new Vector3(1, 0, 0).applyQuaternion(INV.copy(p.turn[i - 2]).invert()); // a straight leg does not tell which way its knee bends
+      p.reach(i - 2, GOAL.copy(p.at[i]).setZ(p.at[i].z - over).clone());
+      p.hinges[i - 2] = null;
+      // the sole goes down with the shin
+      p.face(i, T1.multiplyQuaternions(BY.copy(p.turn[i - 1]).multiply(shin.invert()), p.turn[i]));
+      p.solve(i, i + 1);
+    }
+  }
+}
+
+// ───────────────────────────── the walk ─────────────────────────────
+
+/** How fast the game moves a zombie that walks, limps or crawls, at normal speed (m/s: src/sim, tests/unit/render/interp.test.ts). */
+export const GAITS: Readonly<Record<string, number>> = { walk: 1.3, limp: 0.78, crawl: 0.39 };
+/** Legs that would have to go this much faster than the animator's take longer steps first: by this power of it, up to so much. */
+const STRIDE = { power: 0.45, most: 1.4 };
+/** A leg is never straighter than this part of its length at the end of a step. */
+const STRAIGHT = 0.985;
+
+/** Walks whose steps are made longer. */
+export const STRIDES: ReadonlySet<string> = new Set(['walk', 'limp']);
+
+/** How fast the ground goes by under a body in these poses, `rate` of them a second (m/s): the speed of the foot, or crawling the hand, that is on it. */
+function ground(poses: Iterable<Posed>, rate: number, gait: string): number {
+  // the left leg of the limp is the one that is missing
+  const parts = (gait === 'crawl' ? ['hand_L', 'hand_R'] : gait === 'limp' ? ['foot_R'] : ['foot_L', 'foot_R']) as PartName[];
+  const speeds: number[] = [];
+  let before: { z: number; y: number }[] | null = null;
+  for (const p of poses) {
+    const now = parts.map((f) => (p.id(f) < 0 ? { z: 0, y: Infinity } : { z: p.at[p.id(f)].z, y: p.low(f) }));
+    const n = now.length > 1 && now[1].y < now[0].y ? 1 : 0;
+    if (before && now[n].y < 0.03 && before[n].y < 0.03) speeds.push((before[n].z - now[n].z) * rate);
+    before = now;
+  }
+  speeds.sort((a, b) => a - b);
+  const pace = speeds[speeds.length >> 1];
+  return pace > 0.05 ? pace : GAITS[gait] ?? GAITS.walk;
+}
+
+/** How fast a body walks when it plays this clip as it is (m/s), at the size it was measured. */
+export function paceOf(clip: THREE.AnimationClip, body: FitBody): number {
+  const [p, read] = [new Posed(body), reader(clip, body)];
+  const steps = Math.max(4, Math.round(clip.duration * RATE * 2));
+  function* poses(): Generator<Posed> {
+    for (let k = 0; k <= steps; k++) {
+      read((clip.duration * k) / steps, p);
+      yield p;
+    }
+  }
+  return ground(poses(), steps / clip.duration, clip.name);
+}
+
+/** Longer steps: every ankle swings `by` times as far from under its hip, and the hips come down as far as the legs need. */
+function stride(poses: readonly Posed[], by: number, loops: boolean, sides: readonly ('L' | 'R')[]): void {
+  const legs = sides.map((s) => poses[0].id(`foot_${s}`)).filter((i) => i >= 0);
+  const goals = poses.map((p) => legs.map((i) => new Vector3().copy(p.at[i]).setZ(p.at[i - 2].z + (p.at[i].z - p.at[i - 2].z) * by)));
+  const down = blur(poses.map((p, k) => Math.max(0, ...legs.map((i, n) => {
+    const [hip, to] = [p.at[i - 2], goals[k][n]];
+    const long = STRAIGHT * (p.at[i - 1].distanceTo(hip) + p.at[i].distanceTo(p.at[i - 1]));
+    const flat = Math.hypot(to.x - hip.x, to.z - hip.z);
+    return hip.y - to.y - Math.sqrt(Math.max(0, long * long - flat * flat));
+  }))), 4, loops);
+  poses.forEach((p, k) => {
+    p.pelvis.y -= down[k];
+    p.solve();
+    legs.forEach((i, n) => p.reach(i - 2, goals[k][n]));
+  });
 }
 
 // ───────────────────────────── a whole clip ─────────────────────────────
@@ -1391,9 +1605,11 @@ function posesOf(body: FitBody, count: number, which: 0 | 1): Posed[] {
 
 /**
  * `clip` as `body` should play it. `from` is the same clip as the animator made it, on the body it was made for.
- * `seat`: how high the seat is that the body sits on, 0 when it does not sit.
+ * `seat`: how high the seat is that the body sits on, 0 when it does not sit. `size`: the body is another size than
+ * `clip` was made for (`body` is measured at that size, atSize); the clip that comes back is for the model as it is, which
+ * the rig scales.
  */
-export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: THREE.AnimationClip; body: FitBody }, seat = 0): THREE.AnimationClip {
+export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: THREE.AnimationClip; body: FitBody }, seat = 0, size: Size | null = null): THREE.AnimationClip {
   const seated = seat > 0;
   const steps = Math.max(1, Math.round(clip.duration * RATE));
   const [readTheirs, readMine] = [reader(from.clip, from.body), reader(clip, body)];
@@ -1404,12 +1620,27 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
     readMine(at(k), my[k]);
   }
   const s = body.skeleton;
-  const was = my.map((p) => ({ q: p.q.map((q) => q.clone()), y: p.pelvis.y, z: p.pelvis.z }));
+  const pose = (p: Posed): { q: Q[]; y: number; z: number } => ({ q: p.q.map((q) => q.clone()), y: p.pelvis.y, z: p.pelvis.z });
+  const given = my.map(pose);
   const loops = steps > 2 && my[0].q.every((q, i) => Math.abs(q.dot(my[steps].q[i])) > 1 - 1e-5);
+  const by = size?.by ?? 1;
+  // a seat is as high for everybody, all else grows with the body
+  if (size && !seated) for (const p of my) {
+    p.pelvis.multiplyScalar(by);
+    p.solve();
+  }
+  if (STRIDES.has(clip.name)) {
+    const longer = Math.min(STRIDE.most, Math.max(1, GAITS[clip.name] / ground(my, steps / clip.duration, clip.name)) ** STRIDE.power);
+    if (longer > 1.01) stride(my, longer, loops, clip.name === 'limp' ? ['R'] : ['L', 'R']); // the left leg of the limp is missing
+  }
+  const was = my.map(pose);
   learnBends(my, loops);
+  const plate = PLATE[clip.name];
+  const palm = my[0].id(`hand_${plate}`);
+  const held = plate && palm >= 0 ? my.map((p) => p.turn[palm].clone().multiply(body.plates?.[clip.name] ?? INV.identity())) : [];
   const ways = new Map<PartName, number>();
   for (const f of ['foot_L', 'foot_R'] as const) ways.set(f, waysOut(steps, (k) => my[k], f));
-  if (seated) sit(my, seat);
+  if (seated) sit(my, seat, size !== null);
   /** How much the body kneels, at every key. */
   const kneeling = my.map(() => 0);
   for (let k = 0; k <= steps; k++) {
@@ -1449,6 +1680,7 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
       plant(mine, f, seated ? free : free + (Math.max(0, y) - free) * sure, ways.get(f)!);
     }
   }
+  if (size && IN_BED.has(clip.name)) settle(my, their, clip.name);
   // even the corrections out; what that puts back into the floor is lifted out again, the last time only a little, so that nothing jumps
   for (let n = 0; n < 3; n++) {
     even(my, was, loops);
@@ -1460,10 +1692,14 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   }
   comeCloser(my, kneeling, loops);
   for (const side of ['L', 'R'] as const) unflip(my, side);
-  if (WORK_CLIPS.has(clip.name)) work(my, their, loops);
+  const works = WORK_CLIPS.has(clip.name) || (size !== null && clip.name === 'bath'); // the hands lie on the rim of the tub
+  if (works) {
+    const room = !(by < 1) || clip.name === 'bath' ? 0 : seated ? SCOOT : TO_EDGE - Math.max(...my.map((p) => furthest(p, FRONT, 1)));
+    work(my, their, loops, size?.up ?? 0, Math.max(0, room));
+  }
   const wide = body.girth ? body.girth.side[Math.round(0.3 * (LEVELS - 1))] + body.girth.elbow > ARMREST.from : false;
   for (const side of ['L', 'R'] as const) {
-    roundBelly(my, their, side, loops, !WORK_CLIPS.has(clip.name));
+    roundBelly(my, their, side, loops, !works, by);
     if (seated && !wide) tuck(my, side); // a body as wide as its seat has its arms where the armrests are
     for (let k = 0; k <= steps; k++) {
       const [theirs, mine] = [their[k], my[k]];
@@ -1477,22 +1713,23 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
       const up = free + (Math.max(0, y) - free) * (seated ? 0 : 1 - smooth(0.02, 0.25, y)) - now;
       if (Math.abs(up) > 0.0005) mine.reach(hand - 2, GOAL.copy(mine.at[hand]).setY(mine.at[hand].y + up).clone(), SOFT);
     }
-    clear(my, their, side, loops);
+    if (plate === side && held.length) level(my, held, palm);
+    clear(my, their, side, loops, plate !== side);
   }
   const turns = s.names.map(() => new Float32Array((steps + 1) * 4));
   const hips = new Float32Array((steps + 1) * 3);
   const moved = s.names.map(() => false);
-  const shifted = my.some((p, k) => p.pelvis.y !== was[k].y || p.pelvis.z !== was[k].z);
+  const shifted = my.some((p, k) => Math.abs(p.pelvis.y / by - given[k].y) > 1e-7 || Math.abs(p.pelvis.z / by - given[k].z) > 1e-7);
   for (let k = 0; k <= steps; k++) {
     const mine = my[k];
-    mine.pelvis.toArray(hips, k * 3);
+    V1.copy(mine.pelvis).divideScalar(by).toArray(hips, k * 3);
     for (let i = 0; i < s.names.length; i++) {
       // two ways to write one turn: stay on the side of the key before
       const q = mine.q[i];
       const t = turns[i];
       if (k > 0 && q.x * t[k * 4 - 4] + q.y * t[k * 4 - 3] + q.z * t[k * 4 - 2] + q.w * t[k * 4 - 1] < 0) q.set(-q.x, -q.y, -q.z, -q.w);
       q.toArray(t, k * 4);
-      if (!moved[i] && Math.abs(q.dot(was[k].q[i])) < 1 - 1e-6) moved[i] = true;
+      if (!moved[i] && Math.abs(q.dot(given[k].q[i])) < 1 - 1e-6) moved[i] = true;
     }
   }
   if (!shifted && !moved.includes(true)) return clip;

@@ -1,5 +1,5 @@
 {
-  "source": "82167c71eb7c986be09d9be7bdd75d5348d83832",
+  "source": "26e05e0a8dae3268a20eea96b424b45f4eba5f41",
   "sampling": "60 Hz, inclusive 0.65–0.85 s",
   "times": [
     0.65,
@@ -16,8 +16,8 @@
     0.833333,
     0.85
   ],
-  "toolSha256": "996bd325edaeb1f2fd4e4f62bb5d509369d9a3d65372e4975471395bf34f8f68",
-  "manifestSha256": "fb411aaabd92cb146dc47c8f33488243b4d2e53825cdcbd7dd4b9219b3020b0d",
+  "toolSha256": "9244a259b8f41da6c994b2b7253af2c1fd1b09cb9dae299d6e1d2087caf15e3f",
+  "manifestSha256": "c05d202719ed24b026041edfa6768e9ef012b430d099b96fcd3eb86a3ce3264d",
   "rows": [
     {
       "look": "classic@h0.5",
@@ -31,8 +31,8 @@
     {
       "look": "classic@h0.5",
       "carry": "ingredients",
-      "mm": 4.4,
-      "at": 0.716667,
+      "mm": 2.8,
+      "at": 0.75,
       "samples": 13,
       "detail": "foot_L",
       "maxMm": 15
@@ -67,47 +67,47 @@
     {
       "look": "mascot@h0.5",
       "carry": "book",
-      "mm": 41.2,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "upperarm_R",
-      "maxMm": 49
-    },
-    {
-      "look": "mascot@h0.5",
-      "carry": "ingredients",
-      "mm": 18.2,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "foot_R",
-      "maxMm": 24
-    },
-    {
-      "look": "mascot@h0.5",
-      "carry": "limb",
-      "mm": 43.1,
+      "mm": 40.3,
       "at": 0.85,
       "samples": 13,
       "detail": "upperarm_R",
-      "maxMm": 51
+      "maxMm": 48
+    },
+    {
+      "look": "mascot@h0.5",
+      "carry": "ingredients",
+      "mm": 44.7,
+      "at": 0.733333,
+      "samples": 13,
+      "detail": "foot_R",
+      "maxMm": 53
+    },
+    {
+      "look": "mascot@h0.5",
+      "carry": "limb",
+      "mm": 57.8,
+      "at": 0.766667,
+      "samples": 13,
+      "detail": "upperarm_R",
+      "maxMm": 67
     },
     {
       "look": "mascot@h0.5",
       "carry": "pizza",
-      "mm": 29.8,
-      "at": 0.65,
+      "mm": 36.4,
+      "at": 0.766667,
       "samples": 13,
       "detail": "upperarm_R",
-      "maxMm": 36
+      "maxMm": 44
     },
     {
       "look": "mascot@h0.5",
       "carry": "plate",
-      "mm": 44,
-      "at": 0.8,
+      "mm": 26,
+      "at": 0.85,
       "samples": 13,
       "detail": "upperarm_R",
-      "maxMm": 52
+      "maxMm": 32
     },
     {
       "look": "sexton@h0.5",
@@ -121,28 +121,28 @@
     {
       "look": "sexton@h0.5",
       "carry": "ingredients",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "sexton@h0.5",
+      "carry": "limb",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "sexton@h0.5",
+      "carry": "pizza",
       "mm": 8.3,
       "at": 0.75,
       "samples": 13,
-      "detail": "shin_R",
-      "maxMm": 15
-    },
-    {
-      "look": "sexton@h0.5",
-      "carry": "limb",
-      "mm": 0,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "-",
-      "maxMm": 15
-    },
-    {
-      "look": "sexton@h0.5",
-      "carry": "pizza",
-      "mm": 0,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "-",
+      "detail": "thigh_R",
       "maxMm": 15
     },
     {
@@ -166,10 +166,10 @@
     {
       "look": "sexton@h0.5,low",
       "carry": "ingredients",
-      "mm": 5.2,
-      "at": 0.733333,
+      "mm": 0,
+      "at": 0.65,
       "samples": 13,
-      "detail": "shin_R",
+      "detail": "-",
       "maxMm": 15
     },
     {
@@ -292,83 +292,83 @@
     {
       "look": "waitress@h0.5",
       "carry": "book",
-      "mm": 0,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "-",
-      "maxMm": 15
-    },
-    {
-      "look": "waitress@h0.5",
-      "carry": "ingredients",
-      "mm": 58.4,
-      "at": 0.75,
-      "samples": 13,
-      "detail": "shin_L",
-      "maxMm": 68
-    },
-    {
-      "look": "waitress@h0.5",
-      "carry": "limb",
-      "mm": 17.1,
-      "at": 0.7,
+      "mm": 1.8,
+      "at": 0.8,
       "samples": 13,
       "detail": "thigh_R",
-      "maxMm": 22
+      "maxMm": 15
+    },
+    {
+      "look": "waitress@h0.5",
+      "carry": "ingredients",
+      "mm": 25.6,
+      "at": 0.8,
+      "samples": 13,
+      "detail": "shin_L",
+      "maxMm": 32
+    },
+    {
+      "look": "waitress@h0.5",
+      "carry": "limb",
+      "mm": 20.6,
+      "at": 0.716667,
+      "samples": 13,
+      "detail": "shin_R",
+      "maxMm": 26
     },
     {
       "look": "waitress@h0.5",
       "carry": "pizza",
-      "mm": 23.8,
+      "mm": 44.1,
       "at": 0.833333,
       "samples": 13,
       "detail": "thigh_R",
-      "maxMm": 30
+      "maxMm": 52
     },
     {
       "look": "waitress@h0.5",
       "carry": "plate",
-      "mm": 0,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "-",
-      "maxMm": 15
-    },
-    {
-      "look": "waitress@h0.5,low",
-      "carry": "book",
-      "mm": 0,
-      "at": 0.65,
-      "samples": 13,
-      "detail": "-",
-      "maxMm": 15
-    },
-    {
-      "look": "waitress@h0.5,low",
-      "carry": "ingredients",
-      "mm": 58.5,
-      "at": 0.75,
-      "samples": 13,
-      "detail": "shin_L",
-      "maxMm": 68
-    },
-    {
-      "look": "waitress@h0.5,low",
-      "carry": "limb",
-      "mm": 17.2,
-      "at": 0.716667,
+      "mm": 2.8,
+      "at": 0.833333,
       "samples": 13,
       "detail": "thigh_R",
-      "maxMm": 22
+      "maxMm": 15
+    },
+    {
+      "look": "waitress@h0.5,low",
+      "carry": "book",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "waitress@h0.5,low",
+      "carry": "ingredients",
+      "mm": 36.5,
+      "at": 0.783333,
+      "samples": 13,
+      "detail": "shin_L",
+      "maxMm": 44
+    },
+    {
+      "look": "waitress@h0.5,low",
+      "carry": "limb",
+      "mm": 13.4,
+      "at": 0.766667,
+      "samples": 13,
+      "detail": "thigh_R",
+      "maxMm": 15
     },
     {
       "look": "waitress@h0.5,low",
       "carry": "pizza",
-      "mm": 22.4,
-      "at": 0.65,
+      "mm": 20.4,
+      "at": 0.816667,
       "samples": 13,
-      "detail": "shin_R",
-      "maxMm": 28
+      "detail": "thigh_R",
+      "maxMm": 26
     },
     {
       "look": "waitress@h0.5,low",
@@ -409,10 +409,10 @@
     {
       "look": "patient@h0.5",
       "carry": "pizza",
-      "mm": 0,
-      "at": 0.65,
+      "mm": 6.6,
+      "at": 0.816667,
       "samples": 13,
-      "detail": "-",
+      "detail": "thigh_R",
       "maxMm": 15
     },
     {
@@ -454,10 +454,10 @@
     {
       "look": "patient@h0.5,low",
       "carry": "pizza",
-      "mm": 0,
-      "at": 0.65,
+      "mm": 6.6,
+      "at": 0.833333,
       "samples": 13,
-      "detail": "-",
+      "detail": "thigh_R",
       "maxMm": 15
     },
     {
@@ -481,11 +481,11 @@
     {
       "look": "fisherman@h0.5",
       "carry": "ingredients",
-      "mm": 18.7,
-      "at": 0.75,
+      "mm": 5.7,
+      "at": 0.766667,
       "samples": 13,
       "detail": "shin_R",
-      "maxMm": 24
+      "maxMm": 15
     },
     {
       "look": "fisherman@h0.5",
@@ -526,11 +526,11 @@
     {
       "look": "fisherman@h0.5,low",
       "carry": "ingredients",
-      "mm": 22.2,
-      "at": 0.716667,
+      "mm": 24.3,
+      "at": 0.783333,
       "samples": 13,
       "detail": "shin_R",
-      "maxMm": 28
+      "maxMm": 30
     },
     {
       "look": "fisherman@h0.5,low",
@@ -552,6 +552,186 @@
     },
     {
       "look": "fisherman@h0.5,low",
+      "carry": "plate",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5",
+      "carry": "book",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5",
+      "carry": "ingredients",
+      "mm": 39.7,
+      "at": 0.733333,
+      "samples": 13,
+      "detail": "foot_R",
+      "maxMm": 47
+    },
+    {
+      "look": "walker@h0.5",
+      "carry": "limb",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5",
+      "carry": "pizza",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5",
+      "carry": "plate",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5,low",
+      "carry": "book",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5,low",
+      "carry": "ingredients",
+      "mm": 38.3,
+      "at": 0.733333,
+      "samples": 13,
+      "detail": "foot_R",
+      "maxMm": 46
+    },
+    {
+      "look": "walker@h0.5,low",
+      "carry": "limb",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5,low",
+      "carry": "pizza",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "walker@h0.5,low",
+      "carry": "plate",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5",
+      "carry": "book",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5",
+      "carry": "ingredients",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5",
+      "carry": "limb",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5",
+      "carry": "pizza",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5",
+      "carry": "plate",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5,low",
+      "carry": "book",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5,low",
+      "carry": "ingredients",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5,low",
+      "carry": "limb",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5,low",
+      "carry": "pizza",
+      "mm": 0,
+      "at": 0.65,
+      "samples": 13,
+      "detail": "-",
+      "maxMm": 15
+    },
+    {
+      "look": "boss@h0.5,low",
       "carry": "plate",
       "mm": 0,
       "at": 0.65,

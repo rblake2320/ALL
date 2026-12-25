@@ -50,7 +50,7 @@ describe.skipIf(!published)('published cast bodies on the runtime', () => {
     await f.castSettled();
     for (const [id, r] of rigs) {
       expect(r.kind, id).toBe('cast');
-      expect(r.stats().drawCalls, id).toBe(1);
+      expect(r.stats().drawCalls, id).toBe(id === 'boss' ? 4 : 1); // his sceptre is an object of three materials
       const sk = new Set<THREE.Skeleton>();
       r.root.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && sk.add((o as THREE.SkinnedMesh).skeleton));
       expect(sk.size, id).toBe(1);

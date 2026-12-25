@@ -30,6 +30,7 @@ import { CazBodyPicker } from './CazBodyPicker';
 import { Button } from '../../../common/Button';
 import { castBodyOf, castName, castThumbUrl, lookOptionApplies } from '../../../common/castArt';
 import { SCULPTED_BODIES, type BodyId, type CastBodyId } from '../../../../shared/cast';
+import { cleanStature, feetAndInches, INCH, STATURE_MAX, STATURE_MIN, statureOf } from '../../../../shared/stature';
 import { isPremiumBodyId, type PremiumBodyId } from '../../../../shared/premiumBodies';
 import { useEconomy } from '../../../store/useEconomy';
 import { useGameController } from '../../../hooks';
@@ -254,6 +255,9 @@ function TryOnNotice({ body, member, onStop }: { body: PremiumBodyId; member: Ne
   );
 }
 
+/** 5'8" (173 cm) */
+const tall = (inches: number): string => `${feetAndInches(inches * INCH)} (${Math.round(inches * INCH * 100)} cm)`;
+
 export function BodyTab({ member, updateLook, issues, showErrors, tryOn = null, setTryOn }: MemberEditorProps) {
   const economy = useEconomy();
   const own = useGameController().ownCharacters ?? null;
@@ -285,8 +289,8 @@ export function BodyTab({ member, updateLook, issues, showErrors, tryOn = null, 
         onChange={pick}
       />
       {body ? <CastLockNotice body={body} id={noteId} onClassic={() => updateLook({ body: 'classic' })} /> : null}
-      <Slider label={t('caz.height')} value={app.height} min={0} max={1} step={0.01} format={pct} minLabel={t('caz.heightMin')} maxLabel={t('caz.heightMax')} onChange={(v) => updateLook({ height: v })} />
-      {body ? <p class="sh-hint sh-hint--tight">{t('caz.castHeightHint')}</p> : null}
+      <Slider label={t('caz.height')} value={Math.round(statureOf(app) / INCH)} min={Math.round(STATURE_MIN / INCH)} max={Math.round(STATURE_MAX / INCH)} step={1} format={tall} minLabel={feetAndInches(STATURE_MIN)} maxLabel={feetAndInches(STATURE_MAX)} onChange={(v) => updateLook({ stature: cleanStature(v * INCH) })} />
+      <p class="sh-hint sh-hint--tight">{t('caz.heightHint')}</p>
       <Slider label={t('caz.build')} value={app.build} min={0} max={1} step={0.01} format={pct} minLabel={t('caz.buildMin')} maxLabel={t('caz.buildMax')} disabled={!ok('build')} onChange={(v) => updateLook({ build: v })} />
       <Applies ok={ok('skinTone')} noteId={noteId}>
         <h3 class="ui-section-title" id="caz-skin">

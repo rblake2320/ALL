@@ -15,21 +15,22 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnyAnimState, CarryItem, Expression, LimbState, ZombieAppearance } from '../../shared/appearance';
-import { EXPRESSIONS } from '../../shared/appearance';
+import { ANIM_STATES, EXPRESSIONS } from '../../shared/appearance';
 import type { CastBodyId } from '../../shared/cast';
 import { DIM } from '../../shared/dimensions';
 import { resolveCarry } from './anchors';
 import type { CarryPlacement } from './anchors';
 import type { CarryLibrary } from './carry';
-import type { CastLibrary, CastTemplate } from './cast';
+import { CAST_HEAD_CLEARANCE, type CastLibrary, type CastTemplate } from './cast';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex } from './colors';
 import { FaceController } from './face';
 import { HAND_POSES, HandRig, type HandSide } from './fingers';
 import { handCarrying, handWork } from './handPoses';
 import { HeldPropStow, WELDED_PROP_HANDS } from './heldProps';
+import { DuckLayer } from './duck';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
-import { walkRate, type Moves } from './moves';
+import { fitAhead, meetsWorld, SETTLED, walkRate, type Moves } from './moves';
 import type { RigUniforms } from './materials';
 import { ARM_CHAIN } from './names';
 import { holdLevel } from './palms';
@@ -183,6 +184,7 @@ export class CastRig implements RigImpl {
   private carryQuats!: Record<Side, (THREE.Quaternion | null)[]>;
   /** The body's movements at its size, and what it stands or sits on for them. */
   private moves: Moves;
+  private readonly duck: DuckLayer;
   private readonly supports: SupportRig;
   private readonly headOffset = new THREE.Vector3();
   private readonly saved: THREE.Quaternion[] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
@@ -257,6 +259,7 @@ export class CastRig implements RigImpl {
     this.face = new FaceController(this.faceSeed);
     this.posture = new PostureLayer((n) => this.bones.get(n) ?? null);
     this.styleLayer = new StyleLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
+    this.duck = new DuckLayer(find);
     const welded = Object.prototype.hasOwnProperty.call(WELDED_PROP_HANDS, tpl.id) ? WELDED_PROP_HANDS[tpl.id] : undefined;
     this.propL = welded === 'L' || tpl.heldProps.some((p) => p.hand === 'hand_L');
     this.propR = welded === 'R' || tpl.heldProps.some((p) => p.hand === 'hand_R');
@@ -504,6 +507,7 @@ export class CastRig implements RigImpl {
     this.moves = moves;
     this.setCarryPose();
     this.replay();
+    if (moves.sized) fitAhead(moves, ANIM_STATES.filter(meetsWorld), () => !this.disposed && this.moves === moves, SETTLED);
   }
 
   private setCarryPose(): void {
@@ -729,7 +733,12 @@ export class CastRig implements RigImpl {
     }
   }
 
+  setHeadroom(room: number | null): void {
+    this.duck.setRoom(room);
+  }
+
   private restoreLayers(): void {
+    this.duck.restore(); // laid on last
     for (const [bone, q] of this.stumpSaved) bone.quaternion.copy(q);
     this.stumpSaved.clear();
     if (this.ownLifted && this.tpl.belonging) {
@@ -828,6 +837,7 @@ export class CastRig implements RigImpl {
         this.jawApplied = true;
       }
     }
+    this.duck.apply(dt, this.headTop(this.tmpA).setY(this.tmpA.y - CAST_HEAD_CLEARANCE * this.scale), this.object);
     this.clampStumps();
     this.syncPegs();
     this.moveFingers(dt);

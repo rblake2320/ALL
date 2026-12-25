@@ -16,13 +16,15 @@ import { trimUnderHat, wrapOverHair } from './hats';
 import { liteInTurn } from './lite';
 import { fitClip, measureFitBody, type FitBody } from './clipFit';
 import { mirrorClip } from './clips';
+import { ANIM_STATES } from '../../shared/appearance';
 import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
+import { DuckLayer } from './duck';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
 import { handCarrying } from './handPoses';
 import { holdLevel } from './palms';
-import { SizedMoves, walkRate, type Moves } from './moves';
+import { fitAhead, meetsWorld, SETTLED, SizedMoves, walkRate, type Moves } from './moves';
 import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { SupportRig } from './support';
@@ -56,6 +58,7 @@ export interface RigImpl {
   setTalking(on: boolean): void;
   setCarry(item: CarryItem | null): void;
   setPartner?(distance: number | null): void;
+  setHeadroom?(room: number | null): void;
   setLite?(on: boolean): void;
   setHighlight(mode: HighlightMode): void;
   setMoveSpeed(scale: number): void;
@@ -127,6 +130,8 @@ const HIGHLIGHT = {
   hover: { color: '#e8e0c8', strength: 0.25 },
   selected: { color: '#9fe870', strength: 0.55 },
 } as const;
+/** What of the head-top anchor is room for bubbles, above the hair (m). */
+const HAIR = 0.1;
 /** Head-top anchor at rest (glTF space): top of the skull 1.62 m + clearance for hair / bubbles. */
 const HEAD_TOP_REST = new THREE.Vector3(0, DIM.HEAD_TOP, 0.012);
 
@@ -252,6 +257,7 @@ export class GltfRig implements RigImpl {
   private carryQuats!: Record<'L' | 'R', (THREE.Quaternion | null)[]>;
   /** The body's movements at its size, and what it stands or sits on for them. */
   private moves: Moves;
+  private readonly duck: DuckLayer;
   private readonly supports: SupportRig;
   private readonly headOffset = new THREE.Vector3();
   /** Animation-only arm rotations saved before the hold layer edits them (restored before mixer.update). */
@@ -311,6 +317,7 @@ export class GltfRig implements RigImpl {
     this.face = new FaceController(this.faceSeed, tpl.lidClosure);
     this.posture = new PostureLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
     this.styleLayer = new StyleLayer((n) => this.bones.get(n) ?? null); // measured on the rest pose
+    this.duck = new DuckLayer(find);
     if (tpl.clearance === undefined) {
       const of = new Map<THREE.Object3D, string>();
       for (const [name, node] of this.nodes) node.traverse((o) => of.set(o, name));
@@ -487,6 +494,7 @@ export class GltfRig implements RigImpl {
     this.moves = moves;
     this.setCarryPose();
     this.replay();
+    if (moves.sized) fitAhead(moves, ANIM_STATES.filter(meetsWorld), () => !this.disposed && this.moves === moves, SETTLED);
   }
 
   private setCarryPose(): void {
@@ -629,6 +637,10 @@ export class GltfRig implements RigImpl {
     this.fitShapes();
   }
 
+  setHeadroom(room: number | null): void {
+    this.duck.setRoom(room);
+  }
+
   setPartner(distance: number | null): void {
     this.partner = distance !== null && Number.isFinite(distance) && distance > 0 ? distance : null;
   }
@@ -748,6 +760,7 @@ export class GltfRig implements RigImpl {
     }
     // three's PropertyMixer only writes values that changed, so post-mixer edits must never be left in the
     // scene graph across frames: undo last frame's hold + posture layers before the mixer runs.
+    this.duck.restore();
     this.clearance?.restore();
     this.styleLayer.restore(); // applied last, undone first (it may touch the posture layer's bones)
     this.restoreHold();
@@ -798,6 +811,7 @@ export class GltfRig implements RigImpl {
       if (hugW <= 0) c.partnerDist = 0;
       this.clearance.apply(c);
     }
+    this.duck.apply(dt, this.headTop(this.palmUp).setY(this.palmUp.y - HAIR * this.scale), this.object);
     // face (Head + the visible Eyes_* set)
     const w = this.face.update(dt);
     for (const mb of this.faceMorphs) {

@@ -11,33 +11,33 @@ import { defaultAppearance, intactLimbs, ANIM_STATES, EXPRESSIONS, isExtraAnimSt
 import type { ThrottledWarn } from '../core/diagnostics';
 import { makeCanvas, ctx2d } from '../world/canvasUtil';
 import { mulberry32 } from '../core/math';
-import { isCastBodyId, castBody } from '../../shared/cast';
+import { statureOf, STATURE_MAX } from '../../shared/stature';
+import { HeightPost } from './heightPost';
 
 const PLINTH_H = 0.2;
 const CAM_FOV = 28;
 const CAM_BASE = { y: 1.45, z: 4.3, lookY: 0.95 };
-/** Tallest top (plinth + figure) the default framing already shows: the tallest classic zombie (skull 1.62 m x 1.08). */
+/** Tallest top (plinth + figure) that CAM_BASE shows: the classic zombie before heights could be chosen (skull 1.62 m x 1.08). */
 const FRAME_TOP = PLINTH_H + 1.62 * 1.08;
 /** Angle (rad) of a point at height `top` above the view axis for a camera at (y, z) looking at (0, lookY, 0). */
 const aboveAxis = (top: number, f: { y: number; z: number; lookY: number }) =>
   Math.atan2(top - f.y, f.z) + Math.atan2(f.y - f.lookY, f.z);
-/** Headroom the classic framing leaves above its tallest zombie (kept for tall cast bodies). */
-const FRAME_ANGLE = aboveAxis(FRAME_TOP, CAM_BASE);
+/** Angle between the middle of the picture and the top of the tallest zombie: the picture ends a little above it (rad). */
+const HEADROOM = THREE.MathUtils.degToRad(CAM_FOV / 2 - 1.1);
+
+/** The top of the picture: the tallest zombie a player can make, standing on the plinth. */
+const TALLEST = PLINTH_H + STATURE_MAX;
 
 /**
- * Camera framing for an appearance: the classic framing for classic zombies and any cast body no taller than the
- * tallest classic zombie, pulled back + raised just enough for tall cast bodies (bosses ~2 m x 1.06) so the head never clips.
+ * Camera framing for an appearance: the same for every size, far enough off for seven feet, so that a small zombie looks
+ * small and a tall one tall. Only a body taller than that (none is made so) moves the camera further back.
  */
 export function previewFraming(app: unknown): { y: number; z: number; lookY: number } {
-  const a = (app && typeof app === 'object' ? app : {}) as { body?: unknown; height?: unknown };
-  const hRaw = typeof a.height === 'number' && Number.isFinite(a.height) ? Math.min(1, Math.max(0, a.height)) : 0.5;
-  if (!isCastBodyId(a.body)) return { ...CAM_BASE }; // classic framing unchanged
-  const top = PLINTH_H + castBody(a.body).height * (0.94 + 0.12 * hRaw);
-  if (top <= FRAME_TOP) return { ...CAM_BASE };
+  const top = Math.max(TALLEST, PLINTH_H + statureOf((app && typeof app === 'object' ? app : null) as ZombieAppearance | null));
   const lift = (top - FRAME_TOP) * 0.5;
   const f = { y: CAM_BASE.y + lift, z: CAM_BASE.z, lookY: CAM_BASE.lookY + lift };
-  // back off until the head has the same angular headroom the classic framing gives its tallest zombie
-  while (f.z < 8 && aboveAxis(top, f) > FRAME_ANGLE) f.z += 0.05;
+  // back off until the head is this far from the edge of the picture
+  while (f.z < 8 && aboveAxis(top, f) > HEADROOM) f.z += 0.05;
   return f;
 }
 
@@ -112,10 +112,8 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
   }
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(CAM_FOV, 1, 0.1, 50);
-  camera.position.set(0, CAM_BASE.y, CAM_BASE.z);
-  camera.lookAt(0, CAM_BASE.lookY, 0);
-  const frame = { ...CAM_BASE };
-  let frameTarget = { ...CAM_BASE };
+  const frame = previewFraming(null);
+  let frameTarget = { ...frame };
   const applyFrame = (k: number) => {
     frame.y += (frameTarget.y - frame.y) * k;
     frame.z += (frameTarget.z - frame.z) * k;
@@ -123,6 +121,7 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
     camera.position.set(0, frame.y, frame.z);
     camera.lookAt(0, frame.lookY, 0);
   };
+  applyFrame(1);
   const owned: { dispose(): void }[] = [];
   if (renderer) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -201,6 +200,10 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
   shadow.position.y = 0.001;
   scene.add(shadow);
   owned.push(pGeo, pMat, topGeo, topMat, shGeo, shMat);
+  // shown while the player chooses a height
+  const post = new HeightPost(PLINTH_H);
+  scene.add(post.object);
+  owned.push(post);
   if (feltTex) owned.push(feltTex);
   if (shTex) owned.push(shTex);
 
@@ -255,6 +258,7 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
     try {
       rig?.update(dt);
       applyFrame(1 - Math.exp(-dt * 6));
+      post.update(dt);
       if (renderer && !renderer.getContext().isContextLost()) {
         renderer.render(scene, camera);
         if (!envBaked && ++framesDrawn >= 2) bakeEnvironment();
@@ -269,6 +273,7 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
   return {
     renderNow() {
       applyFrame(1);
+      post.settle();
       try {
         if (renderer && !renderer.getContext().isContextLost()) renderer.render(scene, camera);
       } catch (e) {
@@ -277,7 +282,9 @@ export function createPreviewStage(canvas: HTMLCanvasElement, characters: Charac
     },
     setAppearance(a: ZombieAppearance) {
       if (!a || typeof a !== 'object') return;
+      const was = app.stature;
       app = { ...a };
+      if (app.stature !== was && app.stature !== undefined) post.show(statureOf(app));
       frameTarget = previewFraming(app);
       try {
         rig?.setAppearance(app);

@@ -21,6 +21,7 @@ import { dampFactor } from '../core/math';
 import { applyShadowFlags } from '../objects/objects';
 import { isSeatedClip, seatOffset, slotSeat, type SeatOffset } from './seat';
 import { bodyScale, OFF_FEET_ANIMS } from '../characters/plan';
+import { statureOf } from '../../shared/stature';
 import { catalogSlot, isPosedRestSlot, lieLift, socialPush, socialSpacing, workFaceDist, workStandoff, workTop, WORK_FACE_DIST } from './reach';
 import { faceObjectPose, frameCentre, frameLocalTile } from '../../sim/spatial/geometry';
 
@@ -112,6 +113,11 @@ interface AgentEntry {
   observedRenderRevision: number;
   /** Damped standing-fit offset (reach.ts: social spacing, work stand-off, rest-slot approach), world metres. */
   offX: number;
+  /** How tall the zombie is (m), when a door was last near it, and whether it ducks now. */
+  tall: number;
+  doorSeen: number;
+  under: boolean;
+  blob: Blob;
   /** Partner distance last given to the rig (setPartner). */
   apart: number | undefined;
   /** Last value given to setLite. */
@@ -130,6 +136,11 @@ type SysFn = (id: string) => Record<string, unknown> | undefined;
 
 /** A zombie's floor patch: about shoulder-wide, a little longer front to back. */
 const AGENT_BLOB: Blob = blobFor({ w: 0.5, d: 0.45, h: 1.6 })!;
+/** The same for a small or a tall one. */
+const blobOf = (tall: number): Blob => {
+  const by = Math.min(1.35, Math.max(0.5, tall / DIM.CHARACTER_HEIGHT));
+  return Math.abs(by - 1) < 0.15 ? AGENT_BLOB : { ...AGENT_BLOB, sx: AGENT_BLOB.sx * by, sz: AGENT_BLOB.sz * by };
+};
 
 export class AgentManager {
   readonly group = new THREE.Group();
@@ -266,15 +277,19 @@ export class AgentManager {
   }
 
   /**
-   * Door swing (decision #14d): a zombie stands in the doorway, or is walking (limping, crawling) within reach of it.
+   * Door swing (decision #14d), and whom the lintel makes duck: a zombie stands in the doorway, or is walking (limping, crawling) within reach of it.
    * Uses the sim's locomotion anim rather than measured speed so a paused game doesn't slam doors in faces.
    */
   doorTraffic(x: number, z: number): boolean {
+    let traffic = false;
     for (const e of this.entries.values()) {
       if (!e.pose.valid) continue;
-      if (doorTrafficFor(e.pose.x - x, e.pose.z - z, e.anim)) return true;
+      const dx = e.pose.x - x;
+      const dz = e.pose.z - z;
+      if (e.tall > DUCKS && dx * dx + dz * dz < DUCK_RADIUS * DUCK_RADIUS) e.doorSeen = this.gen;
+      traffic ||= doorTrafficFor(dx, dz, e.anim);
     }
-    return false;
+    return traffic;
   }
 
   ids(): IterableIterator<string> {
@@ -392,7 +407,7 @@ export class AgentManager {
       for (const e of this.entries.values()) {
         const r = e.rig.root;
         if (!r.visible || this.concealed.has(e.id)) continue;
-        blobs.push(r.position.x, r.position.y - e.seatLift - e.offY, r.position.z, r.rotation.y, AGENT_BLOB);
+        blobs.push(r.position.x, r.position.y - e.seatLift - e.offY, r.position.z, r.rotation.y, e.blob);
       }
     }
     blobs.end();
@@ -422,6 +437,8 @@ export class AgentManager {
       const key = safeKey(a.appearance);
       if (key !== e.appearanceKey) {
         e.appearanceKey = key;
+        e.tall = statureOf(a.appearance);
+        e.blob = blobOf(e.tall);
         rig.setAppearance(a.appearance);
       }
     }
@@ -459,6 +476,8 @@ export class AgentManager {
     const st = standingOffset(a, seatAnim, pose.facing, objects, STAND_TMP);
     const sc = socialOffset(id, a, seatAnim, agents, SOCIAL_TMP);
     if (sc.apart !== e.apart) rig.setPartner?.((e.apart = sc.apart) ?? null);
+    const under = e.doorSeen >= gen - 1;
+    if (under !== e.under) rig.setHeadroom?.((e.under = under) ? DIM.DOOR_HEIGHT : null);
     e.offX += (st.dx + sc.dx - e.offX) * k;
     e.offZ += (st.dz + sc.dz - e.offZ) * k;
     e.offY += ((st.dy ?? 0) - e.offY) * k;
@@ -583,6 +602,10 @@ export class AgentManager {
       rig,
       appearanceRef: a.appearance,
       appearanceKey: safeKey(a.appearance),
+      tall: statureOf(a.appearance),
+      doorSeen: -2,
+      under: false,
+      blob: blobOf(statureOf(a.appearance)),
       styleRef: a.style,
       styleKey: styleKey(a.style),
       limbs,
@@ -855,6 +878,9 @@ export function seatedOffset(a: Pick<AgentState, 'active' | 'appearance'>, anim:
   return seatOffset(seat, body, anim, scale, out);
 }
 
+/** A zombie taller than this ducks this near to a door (m). */
+const DUCKS = DIM.DOOR_HEIGHT - 0.06;
+const DUCK_RADIUS = 0.8;
 /** Doorway radius (tiles): anyone this close keeps the door open. */
 export const DOORWAY_RADIUS = 0.45;
 /** Approach radius: zombies walking this close swing the door open ahead of them. */

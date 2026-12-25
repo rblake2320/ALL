@@ -169,3 +169,39 @@ export class SizedMoves {
     return p;
   }
 }
+
+/** A height that has stood for this long is chosen (ms): its movements are made then. */
+export const SETTLED = 600;
+
+/** What a body does most, first. */
+const FIRST: readonly AnyAnimState[] = ['idle', 'walk', 'talk', 'listen', 'sit', 'sitTV', 'sitEat', 'sleep', 'cook', 'standEat', 'shower', 'washHands', 'pickup'];
+
+/**
+ * Fit a body's movements before they are needed, one at a time, whenever the page has nothing better to do: fitting one
+ * takes 5 to 50 ms, which would be seen as a stutter if it happened when a zombie sits down. One that is needed sooner is
+ * fitted on the spot. Outside a browser nothing is done ahead. `after`: not before this many ms, for a height that is
+ * still being chosen.
+ */
+export function fitAhead(tpl: { clip(name: AnyAnimState): unknown }, names: Iterable<string>, wanted: () => boolean, after = 0): void {
+  if (typeof window === 'undefined') return;
+  if (after > 0) {
+    window.setTimeout(() => wanted() && fitAhead(tpl, names, wanted), after);
+    return;
+  }
+  const rest = new Set<AnyAnimState>([...FIRST, ...(names as Iterable<AnyAnimState>)]);
+  const soon = (work: (left: () => number) => void): void => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback((d) => work(() => d.timeRemaining()), { timeout: 4000 });
+    else window.setTimeout(() => work(() => 0), 120);
+  };
+  const next = (left: () => number): void => {
+    if (!wanted()) return;
+    do {
+      const name = rest.values().next().value;
+      if (name === undefined) return;
+      rest.delete(name);
+      tpl.clip(name);
+    } while (left() > 12);
+    soon(next);
+  };
+  soon(next);
+}

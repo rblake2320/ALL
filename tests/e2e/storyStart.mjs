@@ -109,6 +109,14 @@ async function main() {
       check(`${tag}: nothing overflows a card`, a.overflow.length === 0, a.overflow);
       check(`${tag}: no lot name wraps one word per line`, a.oneWordLines.length === 0, a.oneWordLines);
       check(`${tag}: no horizontal page scroll`, !a.pageScroll);
+      const next = await page.getByRole('button', { name: 'Create your household' }).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), window: window.innerHeight, seen: !!on && (on === el || el.contains(on)) };
+      });
+      const cut = await page.evaluate(() => [...document.querySelectorAll('.sh-newgame__foot .ui-btn__label')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent || '').trim()));
+      check(`${tag}: no button label is cut off`, cut.length === 0, cut);
+      check(`${tag}: the button that goes on is in sight without scrolling`, next.top >= 0 && next.bottom <= next.window && next.seen, next);
       await page.screenshot({ path: path.join(OUT, `caz-plot-${tag}.png`), fullPage: false });
       if (vp.width === 390) {
         // the furnished card scrolled into view (its tag was the one that overflowed)
@@ -125,7 +133,7 @@ async function main() {
         await until(page, () => window.__afterlife.game.renderer.loadProgress() >= 1 && !!document.querySelector('.hud-funds'), undefined, 300_000);
         const s = await page.evaluate(() => {
           const g = window.__afterlife.game;
-          return { hint: g.hint && g.hint.id, title: g.hint && g.hint.title, arc: g.sim.state.flags.storyArc, quests: g.sim.state.quests.active.map((q) => q.questId), funds: g.sim.state.household.funds, objects: Object.keys(g.sim.state.objects).length };
+          return { hint: g.hint && g.hint.id, title: g.hint && g.hint.title, arc: g.sim.state.flags.storyArc, quests: g.sim.state.quests.active.map((q) => q.questId), funds: g.sim.state.household.funds, objects: Object.values(g.sim.state.objects).filter((o) => o.regionId === undefined).length }; // the neighbours' things carry their region
         });
         check('first view: the story card is up', s.hint === 'story:intro' && s.title === 'Rise and Squat', s);
         check('first view: world on the act1 arc, first beat act1_claim', s.arc === 'act1' && s.quests[0] === 'act1_claim', s);

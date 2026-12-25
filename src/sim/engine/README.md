@@ -323,7 +323,12 @@ tile: it is nudged to `spatial.nearestWalkable` (also after build changes and ob
   save → load → continue deterministic (decision #9, backlog #6).
 - `settings.autonomy`: `limited` → only needs < 35 count and a candidate must improve one of them; `off` → only the
   critical overrides. Failure backoff: 4 game minutes doubling to 30 (`status.autonomyCooldownUntil/autonomyFails`).
-  After an idle pick the agent re-plans no sooner than 1.5 game minutes later. Candidates whose optimistic score
+  After an idle pick the agent re-plans no sooner than 1.5 game minutes later.
+- **Orders come first** (W-195, D-102): a `queue` or `cancel` command with `stay: true` makes free will wait afterwards,
+  30 game minutes after a cancel and 15 after an order that was carried out (`status.autonomyCooldownUntil`), or 3 when
+  hunger or energy is at 10 or less. Critical overrides do not wait. The game says `stay` with every click of the player
+  (`src/game/session.ts`); a command without it, as in a recording from before, changes nothing.
+- Candidates whose optimistic score
   (straight-line distance) cannot beat the idle threshold skip pathfinding entirely.
 - Critical overrides (household, any setting): hunger <= 5 → `status.feral = true` (moodlet `feralHunger`,
   notification, bubble), hunger-only scoring ×3 at critical priority, non-food runs interrupted; cleared at

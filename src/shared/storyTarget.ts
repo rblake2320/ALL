@@ -9,6 +9,7 @@
  */
 import type { WorldState } from '../sim/types';
 import { ACT1_QUESTS } from '../sim/content/quests/act1';
+import { homeRegionIdOf } from './town';
 
 /** `<questId>#<stepId>` → object tags the step's target carries (first tag that matches any placed object wins). */
 export const STORY_STEP_TARGETS: Readonly<Record<string, readonly string[]>> = {
@@ -53,7 +54,9 @@ export function activeStoryStep(state: WorldState | null | undefined): { questId
 
 /**
  * The object the running Act 1 step points at, or null. `tagsOf(defId)` reads the object's content tags (the sim's
- * content registry). Among several matching objects the lowest id (the oldest) wins — deterministic.
+ * content registry). Only what stands on the player's own lot counts: a neighbour's stove is older than the one the player
+ * has just bought, and the camera flew to the stranger's roof. Among several matching objects the lowest id (the oldest)
+ * wins — deterministic.
  */
 export function storyTargetOf(state: WorldState | null | undefined, tagsOf: (defId: string) => readonly string[] | null | undefined): StoryTarget | null {
   const step = activeStoryStep(state);
@@ -62,6 +65,7 @@ export function storyTargetOf(state: WorldState | null | undefined, tagsOf: (def
   if (!want) return null;
   try {
     const objs = state.objects && typeof state.objects === 'object' ? Object.values(state.objects) : [];
+    const home = homeRegionIdOf(state);
     const num = (id: string) => {
       const m = /^o(\d+)$/.exec(id);
       return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
@@ -70,6 +74,7 @@ export function storyTargetOf(state: WorldState | null | undefined, tagsOf: (def
       let best: { id: string; defId: string } | null = null;
       for (const o of objs) {
         if (!o || typeof o.id !== 'string' || !o.placement || o.placement.kind === 'held' || o.placement.kind === 'loose') continue;
+        if ((o.regionId ?? home) !== home) continue;
         const tags = tagsOf(o.defId);
         if (!Array.isArray(tags) || !tags.includes(tag)) continue;
         if (!best || num(o.id) < num(best.id)) best = { id: o.id, defId: o.defId };

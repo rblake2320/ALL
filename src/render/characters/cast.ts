@@ -23,6 +23,7 @@ import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
 import { fitClip, measureFitBody, roomToCarry, withHands, type FitBody } from './clipFit';
 import { stripClip } from './clips';
+import { SizedMoves } from './moves';
 import { bindBelonging, type BelongingBinding } from './belongings';
 import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
 import { handWork, type HandWork } from './handPoses';
@@ -226,6 +227,8 @@ export interface CastTemplate {
   readonly bar: ReadonlyMap<HandSide, Grip>;
   /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
   readonly belonging: BelongingBinding | null;
+  /** The body's movements at any size (moves.ts). */
+  readonly moves: SizedMoves;
   /** Whether there is such a clip, without preparing it. */
   has(name: AnyAnimState): boolean;
   /** Resolve a clip (baked, else retargeted from zombie.glb and fitted to this body when it is first asked for), or null. */
@@ -598,7 +601,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   /** The arm that carries has room beside this body as it stands; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, moves: null as unknown as SizedMoves,
     get carryPose(): Map<string, THREE.Quaternion> {
       return (carrying ??= fit ? roomToCarry(carryPose, fit, tpl.clip('idle')) : carryPose);
     },
@@ -617,7 +620,21 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       return c;
     },
   };
-  return tpl;
+  const made = fit && classic ? animatorsBody(classic) : null;
+  const moves = new SizedMoves({
+    clip: (name) => tpl.clip(name),
+    mirrored,
+    get carryPose() {
+      return tpl.carryPose;
+    },
+    fit: (name) => fit && fitDuring(fit, name),
+    made,
+    refit: (name, body, seat, size) => {
+      const src = classic?.clips.get(name);
+      return src && made ? fitClip(retargetClip(src, { ...info, sitThighLift: 0, sitThighLiftByClip: null }, boneNames), body, { clip: src, body: made }, seat, size) : null;
+    },
+  });
+  return Object.assign(tpl, { moves });
 }
 
 /**

@@ -10,7 +10,7 @@
  *  - setExpression drives the posture layer plus (when the body exposes an eye material) a subtle eye tint;
  *  - setTalking flaps the `jaw` bone when the skeleton has one, else nods the head slightly;
  *  - setDecay slightly dulls the body colour;
- *  - appearance.height scales +-6 % around the body's own height (castHeightScale).
+ *  - the size the player chose (appearance.stature), or +-6 % around the body's own height (stature.ts, moves.ts).
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -29,13 +29,15 @@ import { HAND_POSES, HandRig, type HandSide } from './fingers';
 import { handCarrying, handWork } from './handPoses';
 import { HeldPropStow, WELDED_PROP_HANDS } from './heldProps';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
+import { walkRate, type Moves } from './moves';
 import type { RigUniforms } from './materials';
 import { ARM_CHAIN } from './names';
 import { PostureLayer, postureGain } from './posture';
+import { SupportRig } from './support';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
 import {
-  LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, carryHand, carryShown, castHeightScale, resolveAnim,
+  LOCOMOTION_ANIMS, ONE_SHOT_ANIMS, appearanceSeed, bodyScale, carryHand, carryShown, resolveAnim,
   seatContactHeight,
 } from './plan';
 import type { AnimPlan } from './plan';
@@ -177,7 +179,10 @@ export class CastRig implements RigImpl {
   private readonly jawSaved = new THREE.Quaternion();
   private jawApplied = false;
   private readonly chains: Record<Side, (THREE.Object3D | null)[]>;
-  private readonly carryQuats: Record<Side, (THREE.Quaternion | null)[]>;
+  private carryQuats!: Record<Side, (THREE.Quaternion | null)[]>;
+  /** The body's movements at its size, and what it stands or sits on for them. */
+  private moves: Moves;
+  private readonly supports: SupportRig;
   private readonly headOffset = new THREE.Vector3();
   private readonly saved: THREE.Quaternion[] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly limbVis = new Map<string, LimbVisual>();
@@ -243,10 +248,9 @@ export class CastRig implements RigImpl {
     this.jaw = find('jaw') ?? this.head;
     this.talkAngle = find('jaw') ? 0.22 : 0.06;
     this.chains = { L: ARM_CHAIN.L.map(find), R: ARM_CHAIN.R.map(find) };
-    this.carryQuats = {
-      L: ARM_CHAIN.L.map((b) => tpl.carryPose.get(b) ?? null),
-      R: ARM_CHAIN.R.map((b) => tpl.carryPose.get(b) ?? null),
-    };
+    this.moves = tpl.moves.own;
+    this.supports = new SupportRig(this.object);
+    this.setCarryPose();
     this.mixer = new THREE.AnimationMixer(this.inner);
     this.faceSeed = this.seedFor(app);
     this.face = new FaceController(this.faceSeed);
@@ -491,8 +495,37 @@ export class CastRig implements RigImpl {
     const c = parseHex(app.eyeColor);
     this.eyeBase.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
     this.applyEyes();
-    this.scale = castHeightScale(app.height);
+    this.scale = bodyScale(app);
     this.inner.scale.setScalar(this.scale);
+    // a chosen height has movements of its own; the few percent of `height` share the model's
+    const moves = app.stature === undefined ? this.tpl.moves.own : this.tpl.moves.at(this.scale);
+    if (moves === this.moves) return;
+    this.moves = moves;
+    this.setCarryPose();
+    this.replay();
+  }
+
+  private setCarryPose(): void {
+    const at = (b: string): THREE.Quaternion | null => this.moves.carryPose.get(b) ?? null;
+    this.carryQuats = { L: ARM_CHAIN.L.map(at), R: ARM_CHAIN.R.map(at) };
+  }
+
+  /** The body has another size: what plays now goes on where it was, made for that size. */
+  private replay(): void {
+    const now = this.fades.find((f) => f.target === 1);
+    if (!now) return;
+    const time = now.action.time;
+    for (const a of this.actions.values()) {
+      a.stop();
+      this.mixer.uncacheClip(a.getClip());
+    }
+    this.fades.length = 0;
+    this.actions.clear();
+    this.play(this.plan, true);
+    const next = this.fades[0];
+    if (next) next.action.time = time;
+    this.placement = null; // what it carries is as big as before
+    this.attachCarry();
   }
 
   setLimbs(limbs: LimbState): void {
@@ -519,12 +552,12 @@ export class CastRig implements RigImpl {
   }
 
   private clipFor(plan: AnimPlan): THREE.AnimationClip | null {
-    const base = this.tpl.clip(plan.clip) ?? this.tpl.clip('idle');
+    const base = this.moves.clip(plan.clip) ?? this.moves.clip('idle');
     if (!base || !plan.mirror) return base;
-    let m = this.tpl.mirrored.get(plan.clip);
+    let m = this.moves.mirrored.get(plan.clip);
     if (!m) {
       m = mirrorClip(base);
-      this.tpl.mirrored.set(plan.clip, m);
+      this.moves.mirrored.set(plan.clip, m);
     }
     return m;
   }
@@ -573,7 +606,9 @@ export class CastRig implements RigImpl {
   }
 
   private timeScaleFor(plan: AnimPlan): number {
-    return (LOCOMOTION_ANIMS.has(plan.clip) ? this.speed : 1) * plan.timeScale;
+    if (!LOCOMOTION_ANIMS.has(plan.clip)) return plan.timeScale;
+    // a legless body that stays where it is plays its crawl slowly, on the spot
+    return plan.timeScale * (LOCOMOTION_ANIMS.has(this.requested) ? walkRate(this.speed, this.moves.pace(plan.clip) * this.scale) : this.speed);
   }
 
   /** The Style (walk, idle, stance, resting face; resolved by the handle). A new walk re-plans the current clip (its gait). */
@@ -619,6 +654,11 @@ export class CastRig implements RigImpl {
     this.extraObj = null;
   }
 
+  /** A small zombie carries a smaller plate, but not one as small as it is. */
+  private thingScale(): number {
+    return this.moves.sized ? this.scale ** -0.5 : 1;
+  }
+
   private attachCarry(): void {
     if (this.disposed) return;
     const next = resolveCarry(this.carryItem, this.plan, this.limbs, this.tpl.anchors);
@@ -634,6 +674,7 @@ export class CastRig implements RigImpl {
     if (parent) {
       const obj = this.carryLib.create(this.carryItem, next.variant);
       if (next.matrix) next.matrix.decompose(obj.position, obj.quaternion, obj.scale);
+      obj.scale.multiplyScalar(this.thingScale());
       parent.add(obj);
       this.carryObj = obj;
     }
@@ -642,6 +683,7 @@ export class CastRig implements RigImpl {
       if (ep) {
         const ex = this.carryLib.createExtra(next.extra.item);
         next.extra.matrix.decompose(ex.position, ex.quaternion, ex.scale);
+        ex.scale.multiplyScalar(this.thingScale());
         ep.add(ex);
         this.extraObj = ex;
       }
@@ -659,7 +701,7 @@ export class CastRig implements RigImpl {
     if (s === this.speed) return;
     this.speed = s;
     for (const f of this.fades) {
-      if (LOCOMOTION_ANIMS.has(f.clip)) f.action.timeScale = this.speed * (f.clip === this.plan.clip ? this.plan.timeScale : 1);
+      if (LOCOMOTION_ANIMS.has(f.clip)) f.action.timeScale = this.timeScaleFor(f.clip === this.plan.clip ? this.plan : { clip: f.clip, mirror: false, timeScale: 1 });
     }
   }
 
@@ -744,7 +786,8 @@ export class CastRig implements RigImpl {
     this.styleLayer.restore();
     this.posture.restore();
     this.mixer.update(dt);
-    this.inner.position.y = seatLift > 0 ? seatLift * (1 - this.scale) : 0;
+    // sized movements are made for the seat as it is, and what a small body stands on lifts it
+    this.inner.position.y = this.moves.sized ? this.supports.update(this.fades, this.moves) : seatLift > 0 ? seatLift * (1 - this.scale) : 0;
     this.revealCarry();
     this.frame++;
     const holding = this.carryObj !== null && this.placement !== null && this.placement.hold;
@@ -911,6 +954,7 @@ export class CastRig implements RigImpl {
       /* ignore */
     }
     this.detachCarry();
+    this.supports.dispose();
     for (const v of this.limbVis.values()) {
       v.cap?.removeFromParent();
       v.pegPivot?.removeFromParent();

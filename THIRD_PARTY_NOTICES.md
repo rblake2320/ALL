@@ -114,11 +114,12 @@ These run only on developer and CI machines. None of their code is in the shippe
 | Tool | Version | License |
 |---|---|---|
 | TypeScript | 5.9.3 | Apache-2.0 |
-| Vite | 7.3.7 | MIT |
+| Vite | 7.3.7 (the online street: 7.3.8) | MIT |
 | Rollup (via Vite) | 4.67.5 | MIT |
 | esbuild (via Vite, and used directly to bundle the town server) | 0.28.2 | MIT |
 | ws (WebSocket library; bundled into `dist-server/town-server.mjs`, the optional shared-town server, never into the game) | 8.23.0 | MIT |
 | @types/ws | 8.18.2 | MIT |
+| cf, @cloudflare/vite-plugin, @cloudflare/test-server (build, test and deploy the online street, `cloud/street/`) | 1.4.0, 2.2.3, 0.3.2 | MIT (cf: MIT or Apache-2.0) |
 | Vitest | 4.1.12 | MIT |
 | vite-node (runs the `tools/clip-audit` CLI and its test) | 3.2.4 | MIT |
 | electron-builder | 26.18.0 | MIT |

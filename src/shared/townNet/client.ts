@@ -5,12 +5,17 @@
  *  - Your own zombie moves the moment you press a key (`localInput` runs the server's own `stepWalk`). When the server
  *    reports where it has you, the page starts again from that position and replays the steps the server has not
  *    applied yet. If both agree, nothing visible happens; if not, the server wins.
+ *  - Steps are sent `STEPS_PER_MESSAGE` at a time (ten messages a second instead of thirty). A direction is rounded to
+ *    whole thousandths BEFORE it is walked, so the page walks exactly the step it sends.
  *  - Other zombies are drawn a little in the past (`INTERP_DELAY_MS`), sliding between the two newest reports, so
  *    they move smoothly although reports arrive only 15 times a second.
  */
-import { stepWalk, TOWN_TICK_HZ, type Walker } from './room';
+import { stepWalkDir, TOWN_TICK_HZ, type QueuedStep, type Walker } from './room';
 import type { WalkArea } from './street';
-import type { InputMsg, PlayerInfo, SnapMsg, TownLook, WelcomeMsg } from './protocol';
+import { DIR_SCALE, type InputMsg, type PlayerInfo, type SnapMsg, type StepDir, type TownLook, type WelcomeMsg } from './protocol';
+
+/** Steps gathered into one message while walking. */
+export const STEPS_PER_MESSAGE = 3;
 
 /** Other zombies are shown this far in the past. Two snapshot intervals, so one lost report does not cause a stop. */
 export const INTERP_DELAY_MS = 140;
@@ -47,6 +52,12 @@ interface Remote {
   samples: Sample[];
 }
 
+/** A direction as it travels: whole thousandths, held inside the unit square. Not-a-number is "stand still". */
+export function toStepDir(mx: number, mz: number): StepDir {
+  const one = (v: number): number => (Number.isFinite(v) ? Math.min(DIR_SCALE, Math.max(-DIR_SCALE, Math.round(v * DIR_SCALE))) + 0 : 0);
+  return [one(mx), one(mz)];
+}
+
 /** Shortest way round from angle a to angle b, a fraction t of the way. */
 export function lerpAngle(a: number, b: number, t: number): number {
   let d = (b - a) % (Math.PI * 2);
@@ -58,13 +69,22 @@ export function lerpAngle(a: number, b: number, t: number): number {
 export class TownClientCore {
   private me: (Walker & { id: number }) | null = null;
   private seq = 0;
-  private pending: InputMsg[] = [];
+  /** Steps walked here that the server has not confirmed. */
+  private pending: QueuedStep[] = [];
+  /** Steps walked here that have not been sent. */
+  private outbox: QueuedStep[] = [];
   private lastMoveInputAt = -Infinity;
   private readonly remotes = new Map<number, Remote>();
   minute = 0;
   day = 0;
+  /** Newest position report received (its tick); the server is told, so it knows how far behind this page is. */
+  newestSnap = 0;
   /** Times the server's position differed from the page's own after replay (a measure of prediction quality). */
   corrections = 0;
+  /** The largest such difference since `takeBiggestPull` was last called, in tiles (metres). */
+  private biggestPull = 0;
+  /** Steps walked since the page opened. */
+  stepsWalked = 0;
 
   constructor(private readonly area: WalkArea) {}
 
@@ -82,6 +102,8 @@ export class TownClientCore {
     this.me = { id: msg.id, x: mine.x, z: mine.z, facing: mine.f };
     this.seq = 0;
     this.pending = [];
+    this.outbox = [];
+    this.newestSnap = 0;
     this.remotes.clear();
     this.minute = msg.minute;
     this.day = msg.day;
@@ -102,28 +124,53 @@ export class TownClientCore {
   reset(): void {
     this.me = null;
     this.pending = [];
+    this.outbox = [];
+    this.newestSnap = 0;
     this.remotes.clear();
   }
 
-  /** Take one step in (mx, mz) now and return the message to send, or null before the welcome. */
+  /** Take one step in (mx, mz) now. Returns the message to send when enough steps have gathered, else null. */
   localInput(mx: number, mz: number, nowMs: number): InputMsg | null {
     if (!this.me) return null;
     this.seq += 1;
-    const msg: InputMsg = { t: 'in', seq: this.seq, mx, mz };
-    if (stepWalk(this.me, mx, mz, this.area)) this.lastMoveInputAt = nowMs;
-    this.pending.push(msg);
+    const step: QueuedStep = { seq: this.seq, dir: toStepDir(mx, mz) };
+    if (stepWalkDir(this.me, step.dir, this.area)) {
+      this.lastMoveInputAt = nowMs;
+      this.stepsWalked += 1;
+    }
+    this.pending.push(step);
     if (this.pending.length > PENDING_MAX) this.pending.splice(0, this.pending.length - PENDING_MAX);
+    this.outbox.push(step);
+    return this.outbox.length >= STEPS_PER_MESSAGE ? this.flush() : null;
+  }
+
+  /** The message carrying the steps that have not been sent yet (call it when the player stops), or null when none are. */
+  flush(): InputMsg | null {
+    if (!this.me || this.outbox.length === 0) return null;
+    const msg: InputMsg = { t: 'in', seq: this.outbox[0].seq, k: this.newestSnap, m: this.outbox.map((s) => s.dir) };
+    this.outbox = [];
     return msg;
+  }
+
+  /** The largest pull back since this was last asked, in tiles. */
+  takeBiggestPull(): number {
+    const v = this.biggestPull;
+    this.biggestPull = 0;
+    return v;
   }
 
   onSnap(snap: SnapMsg, nowMs: number): void {
     if (!this.me) return;
     this.minute = snap.minute;
+    if (snap.k > this.newestSnap) this.newestSnap = snap.k;
     // own zombie: the server's position, plus every step it has not applied yet
     this.pending = this.pending.filter((m) => m.seq > snap.a);
     const replay: Walker = { x: snap.you[0], z: snap.you[1], facing: this.me.facing };
-    for (const m of this.pending) stepWalk(replay, m.mx, m.mz, this.area);
-    if (replay.x !== this.me.x || replay.z !== this.me.z) this.corrections += 1;
+    for (const s of this.pending) stepWalkDir(replay, s.dir, this.area);
+    if (replay.x !== this.me.x || replay.z !== this.me.z) {
+      this.corrections += 1;
+      this.biggestPull = Math.max(this.biggestPull, Math.hypot(replay.x - this.me.x, replay.z - this.me.z));
+    }
     this.me.x = replay.x;
     this.me.z = replay.z;
     // everyone else

@@ -1,9 +1,16 @@
 /**
- * The shared-town test page (town.html): walk Mildew Lane's street with everybody else who has the page open.
+ * The shared-street page: walk Mildew Lane's street with everybody else who has the page open.
  *
- * Step 1 of ROADMAP.md section 4. No account, nothing typed, nothing stored: the page picks a preset name and a
- * random look, and forgets both when it is closed. Which server it talks to is fixed when the page is built
- * (VITE_TOWN_SERVER); the development server also accepts ?server=ws://...
+ * Step 1 of ROADMAP.md section 4. No account, nothing typed: the page picks a preset name and a random look, and
+ * forgets both when it is closed. Which server it talks to is fixed when the page is built:
+ *
+ *  - town.html, part of the game's web build: VITE_TOWN_SERVER=wss://host. The development server also accepts
+ *    ?server=ws://...
+ *  - cloud/street/street.html, the invite-only street: VITE_TOWN_SERVER=same-origin. It connects to the address it
+ *    came from and shows its invite; it remembers that invite on this device and nothing else.
+ *
+ * While the street's owner has a test run on, the page measures how well it runs and reports the numbers listed in
+ * src/shared/townNet/report.ts. It says so on screen for as long as it does.
  */
 import { createModelLibrary } from '../render/models/index';
 import { createCharacterFactory } from '../render/characters/index';
@@ -12,10 +19,17 @@ import { createWildlifeLibrary } from '../render/wildlife/index';
 import { createRenderer } from '../render/index';
 import { ACCESSORIES, BOTTOM_STYLES, EYE_STYLES, HAIR_STYLES, SKIN_TONES, TOP_STYLES } from '../shared/appearance';
 import { DEALT_BODY_IDS } from '../shared/cast';
-import { TOWN_NAMES, type TownLook } from '../shared/townNet/protocol';
+import { TOWN_NAMES, TOWN_SUBPROTOCOL, type TownLook } from '../shared/townNet/protocol';
+import { REPORT_EVERY_MS } from '../shared/townNet/report';
 import { TOWN_TICK_HZ } from '../shared/townNet/room';
+import { INVITE_SUBPROTOCOL_PREFIX, randomCode, WINDOW_BYTES, WINDOW_SUBPROTOCOL_PREFIX } from '../shared/townNet/seal';
+import { AutoWalk } from './autowalk';
 import { createTownScene, type TownActor } from './scene';
-import { connectToTown, isTownServerUrl, type TownConnection, type TownStatus } from './connection';
+import { connectToTown, isTownServerUrl, SAME_ORIGIN, type TownConnection } from './connection';
+import { forgetInvite, takeInvite } from './invite';
+import { RunMeter, type PageFacts } from './meter';
+import { statusView, type StatusView, type TownAction } from './status';
+import './town.css';
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const colour = (): string => `#${Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')}`;
@@ -32,6 +46,7 @@ function randomLook(): TownLook {
   return look;
 }
 
+/** The server a page of the game's own build talks to, or null when none was built in. */
 function serverUrl(): string | null {
   const built: unknown = import.meta.env.VITE_TOWN_SERVER;
   if (isTownServerUrl(built)) return built;
@@ -42,32 +57,86 @@ function serverUrl(): string | null {
   return null;
 }
 
+/** Storage can be switched off in a browser; asking for it then throws. */
+const storage = (which: 'localStorage' | 'sessionStorage'): Storage | null => {
+  try {
+    return window[which];
+  } catch {
+    return null;
+  }
+};
+
+/** Goes up when the text of the gate (cloud/street/street.html) changes what the visitor agrees to. */
+const GATE_KEY = 'street.agreed.v1';
+/** The invite-only street says what it is and what it sends, once per device, before anything is loaded or sent. */
+function passGate(): Promise<void> {
+  const gate = document.getElementById('town-gate');
+  const enter = document.getElementById('town-enter');
+  const device = storage('localStorage');
+  let agreed = false;
+  try {
+    agreed = device?.getItem(GATE_KEY) === '1';
+  } catch {
+    /* asked again every time */
+  }
+  if (!gate || !enter || agreed) return Promise.resolve();
+  gate.hidden = false;
+  return new Promise((resolve) => {
+    enter.addEventListener('click', () => {
+      gate.hidden = true;
+      try {
+        device?.setItem(GATE_KEY, '1');
+      } catch {
+        /* asked again next time */
+      }
+      resolve();
+    }, { once: true });
+  });
+}
+
+/** Leaves the street when nobody has touched the page for this long (never during a test run). */
+const STILL_AFTER_MS = 15 * 60_000;
+
 const clockText = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
-function statusText(s: TownStatus, players: number): string {
-  switch (s.kind) {
-    case 'connecting':
-      return 'Finding the town...';
-    case 'inTown':
-      return players <= 1 ? 'You are the only one on the street right now.' : `${players} zombies on the street.`;
-    case 'retrying':
-      return `Lost the town. Trying again in ${s.inSeconds} s.`;
-    case 'stopped':
-      return s.reason === 'version' ? 'This page is out of date. Reload it.' : 'Could not join the town.';
-  }
-}
+const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]>, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+};
 
 async function main(): Promise<void> {
   const canvas = document.getElementById('town-canvas');
+  const panel = document.getElementById('town-panel');
   const statusEl = document.getElementById('town-status');
+  const moreEl = document.getElementById('town-more');
+  const helpEl = document.getElementById('town-help');
   const labels = document.getElementById('town-labels');
-  if (!(canvas instanceof HTMLCanvasElement) || !statusEl || !labels) throw new Error('town.html is missing its elements');
+  if (!(canvas instanceof HTMLCanvasElement) || !panel || !statusEl || !moreEl || !(helpEl instanceof HTMLDetailsElement) || !labels) throw new Error('the page is missing its elements');
 
-  const url = serverUrl();
+  const stores = { session: storage('sessionStorage'), device: storage('localStorage') };
+  let url = serverUrl();
+  let protocols: string[] | undefined;
+  if (import.meta.env.VITE_TOWN_SERVER === SAME_ORIGIN) {
+    const invite = takeInvite({ hash: location.hash, clearHash: () => history.replaceState(null, '', location.pathname), ...stores });
+    // an invite opened in a page that is already here only changes the part after "#", which loads nothing by itself
+    addEventListener('hashchange', () => location.reload());
+    if (!invite) {
+      statusEl.textContent = invite === null ? 'This street is open to invited people only. Open the invite link you were given.' : 'This invite link is not complete. Copy the whole link again, or ask the person who sent it for a new one.';
+      document.body.dataset.town = 'noInvite';
+      return;
+    }
+    document.body.dataset.town = 'gate';
+    statusEl.textContent = '';
+    await passGate();
+    url = `${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/ws`;
+    protocols = [TOWN_SUBPROTOCOL, INVITE_SUBPROTOCOL_PREFIX + invite, WINDOW_SUBPROTOCOL_PREFIX + randomCode(WINDOW_BYTES)];
+  }
   if (!url) {
     statusEl.textContent = 'The shared town is not switched on for this copy of the game.';
     return;
   }
+  document.body.dataset.town = 'loading';
   statusEl.textContent = 'Loading the street...';
 
   const baseUrl = `${import.meta.env.BASE_URL}assets/`;
@@ -89,12 +158,113 @@ async function main(): Promise<void> {
 
   const me = { name: Math.floor(Math.random() * TOWN_NAMES.length), look: randomLook() };
   let dirty = true;
-  const conn: TownConnection = connectToTown(url, scene.area, me, () => (dirty = true));
+
+  // ── test runs: the owner switches them on, every page on the street measures itself and says so ──
+  const meter = new RunMeter();
+  let run = 0;
+  let spot = 0;
+  let autoWalk: AutoWalk | null = null;
+  let reportTimer: ReturnType<typeof setInterval> | null = null;
+  const facts = (): PageFacts => {
+    const g = renderer.graphicsInfo?.();
+    const heap = (performance as { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize;
+    return {
+      pullsTotal: conn.core.corrections, stepsTotal: conn.core.stepsWalked, biggestPullTiles: conn.core.takeBiggestPull(),
+      memMb: typeof heap === 'number' ? heap / 1048576 : 0,
+      kpx: g ? (g.bufferWidth * g.bufferHeight) / 1000 : 0, chip: g?.auto?.gpuKind === 'software' ? 'none' : g?.auto && g.auto.gpuKind !== 'unknown' ? 'used' : 'unknown',
+      level: g ? ['low', 'medium', 'high', 'ultra'].indexOf(g.level) + 1 : 0,
+      zombies: conn.core.playerCount,
+    };
+  };
+  const runText = make('strong', {});
+  const autoBox = make('input', { type: 'checkbox', id: 'town-auto' });
+  const runBox = make('div', { id: 'town-run', hidden: true },
+    make('p', {}, runText, ' This page measures how well it runs. Nothing about you.'),
+    make('label', { className: 'town-check' }, autoBox, 'Walk by itself, nobody is here'));
+  panel.append(runBox);
+  /** Nobody touches an unattended screen, so the device would switch it off, and a page that cannot be seen leaves the street. */
+  let awake: WakeLockSentinel | null = null;
+  const stayAwake = async (): Promise<void> => {
+    const wanted = (): boolean => autoWalk !== null && document.visibilityState === 'visible';
+    // a browser may not have this, or refuse it on a low battery: docs/ONLINE_STREET.md says to switch the screen lock off
+    if (wanted() && !awake) awake = (await (navigator.wakeLock as WakeLock | undefined)?.request('screen').catch(() => null)) ?? null;
+    if (wanted()) return;
+    void awake?.release().catch(() => {});
+    awake = null;
+  };
+  addEventListener('visibilitychange', () => void stayAwake());
+  autoBox.addEventListener('change', () => {
+    autoWalk = autoBox.checked ? new AutoWalk(scene.area, spot) : null;
+    void stayAwake();
+  });
+  const onRun = (n: number, s: number): void => {
+    if (reportTimer) clearInterval(reportTimer);
+    reportTimer = null;
+    lastTouched = performance.now(); // an unattended screen stays a while after a run, for the next one
+    if (n) {
+      run = n;
+      spot = s;
+      if (autoWalk) autoWalk = new AutoWalk(scene.area, spot);
+      meter.restart(performance.now(), facts());
+      reportTimer = setInterval(() => conn.report(run, meter.take(performance.now(), facts())), REPORT_EVERY_MS);
+    } else run = 0;
+    runText.textContent = `Test run on, screen ${spot}.`;
+    // a lost connection also ends the run for this page; the switch keeps its setting for when it is back
+    runBox.hidden = n === 0;
+  };
+
+  let lastTouched = performance.now();
+  const conn: TownConnection = connectToTown(url, scene.area, me, {
+    onChange: () => (dirty = true),
+    onConnected: () => meter.connected(),
+    onSnap: (now) => meter.update(now),
+    onDelay: (ms) => meter.delay(ms),
+    onData: (chars) => meter.received(chars),
+    onRun,
+  }, protocols);
+  const onVisibility = (): void => {
+    const hidden = document.visibilityState === 'hidden';
+    meter.setHidden(hidden, performance.now());
+    conn.setHidden(hidden);
+  };
+  addEventListener('visibilitychange', onVisibility);
+  onVisibility();
+  /** Somebody is at the page: remember when, and come back if the page had left because nobody was. */
+  const touched = (): void => {
+    lastTouched = performance.now();
+    const s = conn.status();
+    if (s.kind === 'away' && s.why === 'still') conn.comeBack();
+  };
+
+  // ── the buttons under the status line ──
+  const press: Record<TownAction, () => void> = {
+    back: () => conn.comeBack(),
+    reload: () => location.reload(),
+    forget: () => {
+      forgetInvite(stores);
+      location.reload();
+    },
+  };
+  const actionsEl = make('div', { id: 'town-actions' });
+  moreEl.after(actionsEl);
+  let actionsShown = '';
+  /** New buttons only when they are other ones: a button that somebody is about to press stays where it is. */
+  const showActions = (list: StatusView['actions']): void => {
+    const now = list.map((a) => a.label).join('|');
+    if (now === actionsShown) return;
+    actionsShown = now;
+    actionsEl.replaceChildren(...list.map((a, i) => {
+      const b = make('button', { type: 'button', className: i === 0 ? 'town-button' : 'town-button town-button--second' }, a.label);
+      b.addEventListener('click', press[a.id]);
+      return b;
+    }));
+  };
 
   // ── input: keys, or press and drag anywhere (mouse or touch) ──
   const keys = new Set<string>();
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'];
   addEventListener('keydown', (e) => {
+    touched();
     if (MOVE_KEYS.includes(e.code)) {
       keys.add(e.code);
       e.preventDefault();
@@ -105,6 +275,7 @@ async function main(): Promise<void> {
   addEventListener('blur', () => keys.clear());
   let drag: { id: number; x0: number; y0: number; x: number; y: number } | null = null;
   canvas.addEventListener('pointerdown', (e) => {
+    touched();
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -146,14 +317,22 @@ async function main(): Promise<void> {
     return { mx: sx * Math.cos(yaw) - sy * Math.sin(yaw), mz: -sx * Math.sin(yaw) - sy * Math.cos(yaw) };
   };
 
+  // the help folds away once the player walks, so that it does not lie over the street; opened again, it stays
+  const HELP_STEPS = 2 * TOWN_TICK_HZ;
+  let helpFolds = true;
+  if (matchMedia('(max-height: 24rem)').matches) helpEl.open = helpFolds = false; // a phone on its side has no room for it
+
   const labelEls = new Map<string, HTMLElement>();
   let following: string | null = null;
-  let stopsToSend = 0;
+  let walking = false;
   let last = performance.now();
   let acc = 0;
   const stepMs = 1000 / TOWN_TICK_HZ;
 
-  const frame = (now: number): void => {
+  const frame = (): void => {
+    // one clock for everything: the time a browser hands to a frame can lie before the messages it already delivered
+    const now = performance.now();
+    meter.frame(now);
     const dt = Math.min(250, now - last);
     last = now;
     acc += dt;
@@ -161,15 +340,22 @@ async function main(): Promise<void> {
     while (acc >= stepMs) {
       acc -= stepMs;
       if (!conn.core.joined) continue;
-      const d = wantedDirection();
+      let d = wantedDirection();
+      if (d.mx !== 0 || d.mz !== 0) lastTouched = now;
+      else if (run && autoWalk) {
+        const at = conn.core.self(now)!;
+        d = autoWalk.next(at.x, at.z, now);
+      }
       if (d.mx !== 0 || d.mz !== 0) {
         conn.step(d.mx, d.mz);
-        stopsToSend = 3;
-      } else if (stopsToSend > 0) {
-        conn.step(0, 0);
-        stopsToSend -= 1;
+        walking = true;
+      } else if (walking) {
+        conn.stop();
+        walking = false;
       }
     }
+    if (helpFolds && conn.core.stepsWalked > HELP_STEPS) helpEl.open = helpFolds = false;
+    if (!run && conn.status().kind === 'inTown' && now - lastTouched > STILL_AFTER_MS) conn.leave();
 
     const self = conn.core.self(now);
     const actors: TownActor[] = [];
@@ -213,28 +399,38 @@ async function main(): Promise<void> {
     if (dirty || Math.floor(now / 1000) !== Math.floor((now - dt) / 1000)) {
       dirty = false;
       const s = conn.status();
-      const clock = s.kind === 'inTown' ? `  Town time ${clockText(conn.core.minute)}.` : '';
-      statusEl.textContent = statusText(s, conn.core.playerCount) + clock;
+      const view = statusView(s, conn.core.playerCount, now);
+      // written only when it changed: a screen reader reads every change out
+      if (statusEl.textContent !== view.text) statusEl.textContent = view.text;
+      moreEl.textContent = s.kind === 'inTown' ? `Town time ${clockText(conn.core.minute)}.` : view.again;
+      showActions(view.actions);
+      helpEl.hidden = s.kind !== 'inTown';
       document.body.dataset.town = s.kind;
       document.body.dataset.players = String(conn.core.playerCount);
+      document.body.dataset.run = String(run);
     }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   addEventListener('pagehide', () => conn.close());
-  // for the browser test: read-only facts about what this page shows
+  // a page the browser kept in memory comes back with its connection closed: start afresh
+  addEventListener('pageshow', (e) => e.persisted && location.reload());
+  // for the browser tests: read-only facts about what this page shows
   Object.defineProperty(window, '__town', {
     value: Object.freeze({
       self: () => conn.core.self(performance.now()),
       others: () => conn.core.others(performance.now()),
       drawn: () => Object.keys(scene.sim.state.agents),
       corrections: () => conn.core.corrections,
+      status: () => conn.status(),
+      spot: () => (run ? spot : 0),
     }),
   });
 }
 
 main().catch((e: unknown) => {
   console.error('[town]', e);
+  document.body.dataset.town = 'broken';
   const el = document.getElementById('town-status');
-  if (el) el.textContent = 'The town could not be shown on this device.';
+  if (el) el.textContent = 'The street could not be shown on this device.';
 });

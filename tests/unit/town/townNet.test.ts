@@ -6,22 +6,30 @@ import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../../../src/shared/appearance';
 import { buildWorldMap, MILDEW_LANE_GEN_VERSION, WORLD_CONTENT_VERSION } from '../../../src/shared/mildewLane';
 import { PREMIUM_BODY_IDS } from '../../../src/shared/premiumBodies';
-import { lookOf, MAX_CLIENT_MESSAGE_BYTES, parseClientMessage, parseLook, parseServerMessage, TOWN_NAMES, TOWN_PROTOCOL_VERSION, type InputMsg } from '../../../src/shared/townNet/protocol';
+import { BYE_REASONS, DIR_SCALE, lookOf, MAX_CLIENT_MESSAGE_BYTES, MAX_STEPS_PER_MESSAGE, parseClientMessage, parseLook, parseServerMessage, TOWN_NAMES, TOWN_PROTOCOL_VERSION, TOWN_SUBPROTOCOL, type InputMsg, type StepDir } from '../../../src/shared/townNet/protocol';
 import { canStand, PLAYER_RADIUS, regionIndexAt, spawnPoint, townStreetArea, TOWN_SEED } from '../../../src/shared/townNet/street';
-import { addPlayer, createRoom, INPUT_BURST, INPUT_QUEUE_MAX, isMoving, MOVING_HOLD_TICKS, queueInput, removePlayer, ROOM_CAPACITY, snapshotFor, stepRoom, stepWalk, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
+import { addPlayer, createRoom, INPUT_BURST, INPUT_QUEUE_MAX, isMoving, MOVING_HOLD_TICKS, PLAYOUT_HIGH, PLAYOUT_WAIT_TICKS, queueInput, removePlayer, ROOM_CAPACITY, snapshotFor, SNAP_EVERY_TICKS, stepRoom, stepWalk, TOWN_TICK_HZ, WALK_SPEED } from '../../../src/shared/townNet/room';
 import { townClockAt, TOWN_DAY_REAL_MINUTES } from '../../../src/shared/townNet/clock';
-import { INTERP_DELAY_MS, lerpAngle, PENDING_MAX, TownClientCore } from '../../../src/shared/townNet/client';
+import { INTERP_DELAY_MS, lerpAngle, PENDING_MAX, STEPS_PER_MESSAGE, toStepDir, TownClientCore } from '../../../src/shared/townNet/client';
 
 const LOOK = lookOf(defaultAppearance());
 const hello = (over: Record<string, unknown> = {}) => JSON.stringify({ t: 'hello', v: TOWN_PROTOCOL_VERSION, name: 3, look: LOOK, ...over });
 const area = townStreetArea();
 const STEP = WALK_SPEED / TOWN_TICK_HZ;
 
-describe('messages from a browser: only the three known shapes get through', () => {
-  it('accepts a correct hello, input and ping', () => {
-    expect(parseClientMessage(hello())).toEqual({ t: 'hello', v: 1, name: 3, look: LOOK });
-    expect(parseClientMessage('{"t":"in","seq":1,"mx":1,"mz":-0.5}')).toEqual({ t: 'in', seq: 1, mx: 1, mz: -0.5 });
-    expect(parseClientMessage('{"t":"ping","c":7}')).toEqual({ t: 'ping', c: 7 });
+describe('messages from a browser: only the known shapes get through', () => {
+  it('accepts a correct hello, walking message and ping', () => {
+    expect(parseClientMessage(hello())).toEqual({ t: 'hello', v: 2, name: 3, look: LOOK });
+    expect(parseClientMessage('{"t":"in","seq":1,"k":0,"m":[[1000,-500]]}')).toEqual({ t: 'in', seq: 1, k: 0, m: [[1000, -500]] });
+    expect(parseClientMessage('{"t":"ping","c":7,"k":40}')).toEqual({ t: 'ping', c: 7, k: 40 });
+    expect(TOWN_SUBPROTOCOL).toBe('street.v2');
+  });
+
+  it('the longest walking message a page can send fits the size limit', () => {
+    const m: StepDir[] = Array.from({ length: MAX_STEPS_PER_MESSAGE }, () => [-DIR_SCALE, -DIR_SCALE]);
+    const text = JSON.stringify({ t: 'in', seq: 0xffffffff - m.length, k: Number.MAX_SAFE_INTEGER, m });
+    expect(parseClientMessage(text)).not.toBeNull();
+    expect(text.length).toBeLessThan(MAX_CLIENT_MESSAGE_BYTES);
   });
 
   it('a correct hello fits the size limit with room to spare', () => {
@@ -37,29 +45,40 @@ describe('messages from a browser: only the three known shapes get through', () 
     ['null', 'null'],
     ['unknown type', '{"t":"chat","text":"hi"}'],
     ['too long', `{"t":"ping","c":1,"pad":"${'x'.repeat(MAX_CLIENT_MESSAGE_BYTES)}"}`],
-    ['input with an extra field', '{"t":"in","seq":1,"mx":0,"mz":0,"speed":9}'],
-    ['input with a missing field', '{"t":"in","seq":1,"mx":0}'],
-    ['input seq 0', '{"t":"in","seq":0,"mx":0,"mz":0}'],
-    ['input seq negative', '{"t":"in","seq":-1,"mx":0,"mz":0}'],
-    ['input seq fraction', '{"t":"in","seq":1.5,"mx":0,"mz":0}'],
-    ['input seq too large', '{"t":"in","seq":4294967296,"mx":0,"mz":0}'],
-    ['input direction too long on one axis', '{"t":"in","seq":1,"mx":1.01,"mz":0}'],
-    ['input direction as text', '{"t":"in","seq":1,"mx":"1","mz":0}'],
-    ['input direction null', '{"t":"in","seq":1,"mx":null,"mz":0}'],
-    ['input direction 1e999 (infinity after parsing)', '{"t":"in","seq":1,"mx":1e999,"mz":0}'],
-    ['ping with text', '{"t":"ping","c":"1"}'],
+    ['walking with an extra field', '{"t":"in","seq":1,"k":0,"m":[[0,0]],"speed":9}'],
+    ['walking with a missing field', '{"t":"in","seq":1,"m":[[0,0]]}'],
+    ['walking as version 1 sent it', '{"t":"in","seq":1,"mx":0,"mz":0}'],
+    ['walking with no steps', '{"t":"in","seq":1,"k":0,"m":[]}'],
+    ['walking with too many steps', JSON.stringify({ t: 'in', seq: 1, k: 0, m: Array.from({ length: MAX_STEPS_PER_MESSAGE + 1 }, () => [0, 0]) })],
+    ['steps that are not a list', '{"t":"in","seq":1,"k":0,"m":"[[0,0]]"}'],
+    ['a step with one number', '{"t":"in","seq":1,"k":0,"m":[[0]]}'],
+    ['a step with three numbers', '{"t":"in","seq":1,"k":0,"m":[[0,0,0]]}'],
+    ['a good step beside a bad one', '{"t":"in","seq":1,"k":0,"m":[[0,0],[1001,0]]}'],
+    ['a step past full speed', '{"t":"in","seq":1,"k":0,"m":[[0,-1001]]}'],
+    ['a step that is not whole', '{"t":"in","seq":1,"k":0,"m":[[0.5,0]]}'],
+    ['a step as text', '{"t":"in","seq":1,"k":0,"m":[["1",0]]}'],
+    ['a step that is null', '{"t":"in","seq":1,"k":0,"m":[[null,0]]}'],
+    ['a step of 1e999 (infinity after parsing)', '{"t":"in","seq":1,"k":0,"m":[[1e999,0]]}'],
+    ['step number 0', '{"t":"in","seq":0,"k":0,"m":[[0,0]]}'],
+    ['a negative step number', '{"t":"in","seq":-1,"k":0,"m":[[0,0]]}'],
+    ['a step number that is not whole', '{"t":"in","seq":1.5,"k":0,"m":[[0,0]]}'],
+    ['a step number whose later steps would pass the limit', '{"t":"in","seq":4294967295,"k":0,"m":[[0,0]]}'],
+    ['a negative report number', '{"t":"in","seq":1,"k":-1,"m":[[0,0]]}'],
+    ['a report number as text', '{"t":"ping","c":1,"k":"9"}'],
+    ['ping with text', '{"t":"ping","c":"1","k":0}'],
+    ['ping as version 1 sent it', '{"t":"ping","c":1}'],
     ['hello with a typed name', hello({ name: 'Robert' })],
     ['hello with a name index past the list', hello({ name: TOWN_NAMES.length })],
     ['hello with a negative name index', hello({ name: -1 })],
     ['hello with an extra field', hello({ email: 'a@b.c' })],
-    ['hello without a look', '{"t":"hello","v":1,"name":0}'],
+    ['hello without a look', '{"t":"hello","v":2,"name":0}'],
     ['hello with a look that is a string', hello({ look: 'tall' })],
   ];
   for (const [what, text] of bad) it(`refuses: ${what}`, () => expect(parseClientMessage(text)).toBeNull());
 
   it('control: the refusals above are about content, not about hello or input being broken', () => {
     expect(parseClientMessage(hello({ name: TOWN_NAMES.length - 1 }))).not.toBeNull();
-    expect(parseClientMessage('{"t":"in","seq":4294967295,"mx":-1,"mz":1}')).not.toBeNull();
+    expect(parseClientMessage('{"t":"in","seq":4294967294,"k":0,"m":[[-1000,1000]]}')).not.toBeNull();
   });
 });
 
@@ -107,7 +126,9 @@ describe('messages from the server: a browser refuses malformed ones', () => {
     expect(parseServerMessage('{"t":"leave","id":4}')).toEqual({ t: 'leave', id: 4 });
     expect(parseServerMessage('{"t":"snap","k":9,"a":3,"minute":0,"you":[1,2],"p":[[2,50.1,35,1.57,1]]}')?.t).toBe('snap');
     expect(parseServerMessage('{"t":"pong","c":1}')).toEqual({ t: 'pong', c: 1 });
-    expect(parseServerMessage('{"t":"bye","reason":"full"}')).toEqual({ t: 'bye', reason: 'full' });
+    for (const reason of BYE_REASONS) expect(parseServerMessage(JSON.stringify({ t: 'bye', reason }))).toEqual({ t: 'bye', reason });
+    expect(parseServerMessage('{"t":"run","run":3,"spot":2}')).toEqual({ t: 'run', run: 3, spot: 2 });
+    expect(parseServerMessage('{"t":"run","run":0,"spot":0}')).toEqual({ t: 'run', run: 0, spot: 0 });
   });
   const bad: string[] = [
     '{"t":"snap","k":9,"a":3,"minute":0,"you":[1,null],"p":[]}',
@@ -115,6 +136,9 @@ describe('messages from the server: a browser refuses malformed ones', () => {
     '{"t":"snap","k":9,"a":3,"minute":1440,"you":[1,2],"p":[]}',
     '{"t":"snap","k":9,"a":3,"minute":0,"you":[1,2],"p":[[2,"50",35,0,0]]}',
     '{"t":"bye","reason":"<b>visit example.org</b>"}',
+    '{"t":"run","run":3,"spot":0}',
+    '{"t":"run","run":0,"spot":4}',
+    '{"t":"run","run":"3","spot":1}',
     '{"t":"leave","id":-1}',
     JSON.stringify({ t: 'join', p: { ...info, name: 'Bob' } }),
     JSON.stringify({ t: 'join', p: { ...info, look: { ...LOOK, hairColor: 'red' } } }),
@@ -211,7 +235,12 @@ describe('walking: one pace for everyone, never off the street', () => {
 });
 
 describe('the room: the server decides, and nobody can cheat the pace', () => {
-  const input = (seq: number, mx = 1, mz = 0): InputMsg => ({ t: 'in', seq, mx, mz });
+  const EAST: StepDir = [DIR_SCALE, 0];
+  /** `n` steps in one direction, numbered from `seq`. */
+  const input = (seq: number, n = 1, dir: StepDir = EAST): InputMsg => ({ t: 'in', seq, k: 0, m: Array.from({ length: n }, () => dir) });
+  const steps = (room: ReturnType<typeof createRoom>, n: number): void => {
+    for (let i = 0; i < n; i++) stepRoom(room);
+  };
   it('admits players up to capacity, each with their own id, and refuses the next', () => {
     const room = createRoom(area);
     const ids = new Set<number>();
@@ -222,68 +251,95 @@ describe('the room: the server decides, and nobody can cheat the pace', () => {
     const again = addPlayer(room, 0, LOOK)!;
     expect(ids.has(again.id)).toBe(false); // an id is never handed out twice in a room
   });
-  it('one input moves a player one step, in the tick after it arrived', () => {
+  it('one step moves a player one step, once its short wait is over, and never before', () => {
     const room = createRoom(area);
     const p = addPlayer(room, 0, LOOK)!;
     const x0 = p.x;
     queueInput(room, p.id, input(1));
+    steps(room, PLAYOUT_WAIT_TICKS - 1);
     expect(p.x).toBe(x0);
     stepRoom(room);
     expect(p.x - x0).toBeCloseTo(STEP, 12);
     expect(p.lastSeq).toBe(1);
   });
-  it('SPEED CHEAT: 1,000 inputs sent at once move a player no further than the saved-up allowance', () => {
+  it('a message of several steps is walked one step per tick, in order', () => {
     const room = createRoom(area);
     const p = addPlayer(room, 0, LOOK)!;
     const x0 = p.x;
-    for (let s = 1; s <= 1000; s++) queueInput(room, p.id, input(s));
-    expect(p.queue.length).toBe(INPUT_QUEUE_MAX);
+    const z0 = p.z;
+    queueInput(room, p.id, { t: 'in', seq: 1, k: 0, m: [EAST, [0, DIR_SCALE], [-DIR_SCALE, 0]] });
+    steps(room, PLAYOUT_WAIT_TICKS);
+    expect([p.x - x0, p.z - z0].map((v) => Math.round(v / STEP))).toEqual([1, 0]);
     stepRoom(room);
-    expect((p.x - x0) / STEP).toBeLessThanOrEqual(INPUT_BURST + 1e-9);
+    expect([p.x - x0, p.z - z0].map((v) => Math.round(v / STEP))).toEqual([1, 1]);
+    stepRoom(room);
+    expect([p.x - x0, p.z - z0].map((v) => Math.round(v / STEP))).toEqual([0, 1]);
+    expect(p.lastSeq).toBe(3);
+  });
+  it('SPEED CHEAT: 1,000 steps sent at once never move a player more than two steps a tick, or past the saved-up allowance', () => {
+    const room = createRoom(area);
+    const p = addPlayer(room, 0, LOOK)!;
+    for (let s = 1; s <= 1000; s += MAX_STEPS_PER_MESSAGE) queueInput(room, p.id, input(s, MAX_STEPS_PER_MESSAGE));
+    expect(p.queue.length).toBe(INPUT_QUEUE_MAX);
+    const x0 = p.x;
+    let most = 0;
+    for (let t = 1; t <= 30; t++) {
+      const before = p.x;
+      stepRoom(room);
+      most = Math.max(most, (p.x - before) / STEP);
+      expect((p.x - x0) / STEP).toBeLessThanOrEqual(t + INPUT_BURST + 1e-9);
+    }
+    expect(most).toBeLessThanOrEqual(2 + 1e-9);
   });
   it('SPEED CHEAT: over 10 seconds of flooding, distance stays at the walking speed (plus the allowance)', () => {
     const room = createRoom(area);
     const p = addPlayer(room, 0, LOOK)!;
     p.x = area.rects[0].x0 + 1;
     const x0 = p.x;
-    let seq = 0;
+    let seq = 1;
     for (let tick = 0; tick < TOWN_TICK_HZ * 10; tick++) {
-      for (let k = 0; k < 20; k++) queueInput(room, p.id, input(++seq));
+      for (let k = 0; k < 5; k++) {
+        queueInput(room, p.id, input(seq, MAX_STEPS_PER_MESSAGE));
+        seq += MAX_STEPS_PER_MESSAGE;
+      }
       stepRoom(room);
     }
     expect(p.x - x0).toBeLessThanOrEqual(WALK_SPEED * 10 + INPUT_BURST * STEP + 1e-9);
     expect(p.x - x0).toBeGreaterThan(WALK_SPEED * 10 - 1); // control: an honest walker does cover the distance
   });
-  it('repeated and out-of-order inputs are dropped', () => {
+  it('repeated, overlapping and out-of-order steps are dropped, and only those', () => {
     const room = createRoom(area);
     const p = addPlayer(room, 0, LOOK)!;
-    expect(queueInput(room, p.id, input(5))).toBe(true);
-    expect(queueInput(room, p.id, input(5))).toBe(false);
-    expect(queueInput(room, p.id, input(4))).toBe(false);
-    stepRoom(room);
-    expect(queueInput(room, p.id, input(5))).toBe(false); // already applied
-    expect(queueInput(room, p.id, input(6))).toBe(true);
-    expect(queueInput(room, 999, input(1))).toBe(false); // nobody with that id
+    expect(queueInput(room, p.id, input(5, 3))).toBe(3); // 5, 6, 7
+    expect(queueInput(room, p.id, input(5, 3))).toBe(0);
+    expect(queueInput(room, p.id, input(4))).toBe(0);
+    expect(queueInput(room, p.id, input(6, 3))).toBe(1); // only 8 is new
+    expect(p.queue.map((q) => q.seq)).toEqual([5, 6, 7, 8]);
+    steps(room, PLAYOUT_WAIT_TICKS + 4);
+    expect(p.lastSeq).toBe(8);
+    expect(queueInput(room, p.id, input(8))).toBe(0); // already walked
+    expect(queueInput(room, p.id, input(9))).toBe(1);
+    expect(queueInput(room, 999, input(1))).toBe(0); // nobody with that id
   });
   it('a player who stops sending stops moving, and "walking" switches off shortly after', () => {
     const room = createRoom(area);
     const p = addPlayer(room, 0, LOOK)!;
     queueInput(room, p.id, input(1));
-    stepRoom(room);
+    steps(room, PLAYOUT_WAIT_TICKS);
     expect(isMoving(room, p)).toBe(true);
     const x = p.x;
-    for (let i = 0; i < MOVING_HOLD_TICKS + 1; i++) stepRoom(room);
+    steps(room, MOVING_HOLD_TICKS + 1);
     expect(p.x).toBe(x);
     expect(isMoving(room, p)).toBe(false);
   });
-  it('the same inputs give the same room, bit for bit (two runs)', () => {
+  it('the same messages give the same room, bit for bit (two runs)', () => {
     const run = () => {
       const room = createRoom(area);
       const a = addPlayer(room, 0, LOOK)!;
       const b = addPlayer(room, 1, LOOK)!;
       for (let t = 1; t <= 300; t++) {
-        queueInput(room, a.id, input(t, Math.sin(t / 7), Math.cos(t / 11)));
-        if (t % 3) queueInput(room, b.id, input(t, -Math.cos(t / 5), Math.sin(t / 13)));
+        queueInput(room, a.id, { t: 'in', seq: t, k: 0, m: [toStepDir(Math.sin(t / 7), Math.cos(t / 11))] });
+        if (t % 3) queueInput(room, b.id, { t: 'in', seq: t, k: 0, m: [toStepDir(-Math.cos(t / 5), Math.sin(t / 13))] });
         stepRoom(room);
       }
       return JSON.stringify([...room.players.values()].map((p) => [p.id, p.x, p.z, p.facing, p.lastSeq]));
@@ -294,14 +350,96 @@ describe('the room: the server decides, and nobody can cheat the pace', () => {
     const room = createRoom(area);
     const a = addPlayer(room, 0, LOOK)!;
     const b = addPlayer(room, 1, LOOK)!;
-    queueInput(room, a.id, input(1, 0.337, 0.211));
-    stepRoom(room);
+    queueInput(room, a.id, input(1, 1, [337, 211]));
+    steps(room, PLAYOUT_WAIT_TICKS);
     const snap = snapshotFor(room, a.id, 600)!;
     expect(snap.you).toEqual([a.x, a.z]);
     expect(snap.a).toBe(1);
     expect(snap.p.map((r) => r[0])).toEqual([b.id]);
     expect(snapshotFor(room, 999, 0)).toBeNull();
     expect(parseServerMessage(JSON.stringify(snap))).toEqual(snap);
+  });
+});
+
+/**
+ * What everybody else sees of one walker. A page makes one step per tick and sends them in threes; the network delays
+ * each message by a different amount but never swaps two (a WebSocket keeps order). Returns how many steps each
+ * position report moved the walker by, from the middle of the walk.
+ */
+function reportsOfAWalk(jitterTicks: number, takeAllAtOnce: boolean): { moved: number[]; behind: number } {
+  const room = createRoom(area);
+  const p = addPlayer(room, 0, LOOK)!;
+  p.x = area.rects[0].x0 + 1;
+  const wire: { due: number; msg: InputMsg }[] = [];
+  const moved: number[] = [];
+  let seq = 1;
+  let gathered: StepDir[] = [];
+  let lastDue = 0;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 0x100000000);
+  let lastX = p.x;
+  let sent = 0;
+  for (let tick = 1; tick <= 900; tick++) {
+    gathered.push([DIR_SCALE, 0]);
+    sent += 1;
+    if (gathered.length === STEPS_PER_MESSAGE) {
+      lastDue = Math.max(lastDue, tick + 2 + Math.floor(rnd() * (jitterTicks + 1)));
+      wire.push({ due: lastDue, msg: { t: 'in', seq, k: 0, m: gathered } });
+      seq += gathered.length;
+      gathered = [];
+    }
+    while (wire.length && wire[0].due <= tick) queueInput(room, p.id, wire.shift()!.msg);
+    if (takeAllAtOnce) {
+      // the rule of version 1, as the control: every step that has arrived is walked in the same tick
+      p.playFrom = 0;
+      while (p.queue.length) stepRoom(room);
+    } else stepRoom(room);
+    if (tick % SNAP_EVERY_TICKS === 0) {
+      if (tick > 60) moved.push(Math.round((p.x - lastX) / STEP));
+      lastX = p.x;
+    }
+  }
+  return { moved, behind: sent - p.lastSeq };
+}
+
+describe('others see an even walk although steps arrive in lumps', () => {
+  const even = (moved: number[]): number => moved.filter((n) => n === SNAP_EVERY_TICKS).length / moved.length;
+  it('on a steady connection every report moves the walker by the same amount', () => {
+    expect(even(reportsOfAWalk(0, false).moved)).toBe(1);
+  });
+  it('with up to 100 ms of unevenness, 95 of 100 reports are even, and the walker is never more than a third of a second behind', () => {
+    const r = reportsOfAWalk(3, false);
+    expect(even(r.moved)).toBeGreaterThanOrEqual(0.95);
+    expect(r.behind).toBeLessThanOrEqual(10);
+  });
+  it('control: walking every step the moment it arrives is uneven even on a steady connection', () => {
+    expect(even(reportsOfAWalk(0, true).moved)).toBeLessThan(0.5);
+  });
+  it('after a stall the room catches up at two steps a tick, and loses none of the steps that were on their way', () => {
+    const room = createRoom(area);
+    const p = addPlayer(room, 0, LOOK)!;
+    p.x = area.rects[0].x0 + 1;
+    const x0 = p.x;
+    let seq = 1;
+    const msg = (): InputMsg => {
+      const m: InputMsg = { t: 'in', seq, k: 0, m: [[DIR_SCALE, 0], [DIR_SCALE, 0], [DIR_SCALE, 0]] };
+      seq += 3;
+      return m;
+    };
+    for (let t = 1; t <= 30; t++) {
+      if (t % 3 === 0) queueInput(room, p.id, msg());
+      stepRoom(room);
+    }
+    const held: InputMsg[] = [];
+    for (let t = 31; t <= 60; t++) {
+      if (t % 3 === 0) held.push(msg()); // one second in which nothing gets through
+      stepRoom(room);
+    }
+    for (const m of held) queueInput(room, p.id, m);
+    expect(p.queue.length).toBeGreaterThan(PLAYOUT_HIGH);
+    for (let t = 61; t <= 120; t++) stepRoom(room);
+    expect(p.lastSeq).toBe(60);
+    expect((p.x - x0) / STEP).toBeCloseTo(60, 6);
   });
 });
 
@@ -333,7 +471,7 @@ describe('the town clock is the same for everyone and needs no storage', () => {
 });
 
 describe("the browser's prediction agrees with the server", () => {
-  const welcome = (id: number, players: { id: number; x: number; z: number }[]) => ({ t: 'welcome' as const, v: 1, id, tickHz: 30, minute: 0, day: 0, players: players.map((p) => ({ ...p, name: 0, look: LOOK, f: 0 })) });
+  const welcome = (id: number, players: { id: number; x: number; z: number }[]) => ({ t: 'welcome' as const, v: 2, id, tickHz: 30, minute: 0, day: 0, players: players.map((p) => ({ ...p, name: 0, look: LOOK, f: 0 })) });
 
   it('with a delayed connection the page never has to be corrected, and ends exactly where the server has it', () => {
     const room = createRoom(area);
@@ -343,37 +481,83 @@ describe("the browser's prediction agrees with the server", () => {
     const inFlight: { due: number; msg: InputMsg }[] = [];
     const snaps: { due: number; snap: NonNullable<ReturnType<typeof snapshotFor>> }[] = [];
     const DELAY = 4; // ticks each way
+    let messages = 0;
     for (let tick = 1; tick <= 400; tick++) {
-      const msg = core.localInput(Math.sin(tick / 9), Math.cos(tick / 17), tick * 33)!;
-      inFlight.push({ due: tick + DELAY, msg });
+      const msg = core.localInput(Math.sin(tick / 9), Math.cos(tick / 17), tick * 33);
+      if (msg) {
+        messages += 1;
+        expect(parseClientMessage(JSON.stringify(msg))).toEqual(msg);
+        inFlight.push({ due: tick + DELAY, msg });
+      }
       while (inFlight.length && inFlight[0].due <= tick) queueInput(room, p.id, inFlight.shift()!.msg);
       stepRoom(room);
       if (tick % 2 === 0) snaps.push({ due: tick + DELAY, snap: snapshotFor(room, p.id, 0)! });
       while (snaps.length && snaps[0].due <= tick) core.onSnap(snaps.shift()!.snap, tick * 33);
     }
     expect(core.corrections).toBe(0);
+    expect(messages).toBe(Math.floor(400 / STEPS_PER_MESSAGE));
     // let everything arrive
-    for (const f of inFlight) queueInput(room, p.id, f.msg);
-    for (let i = 0; i < 10; i++) stepRoom(room);
+    const last = core.flush();
+    expect(last?.m).toHaveLength(400 % STEPS_PER_MESSAGE);
+    for (const f of [...inFlight.map((i) => i.msg), last!]) queueInput(room, p.id, f);
+    for (let i = 0; i < 40; i++) stepRoom(room);
     core.onSnap(snapshotFor(room, p.id, 0)!, 99999);
     const me = core.self(99999)!;
     expect([me.x, me.z]).toEqual([p.x, p.z]);
   });
 
-  it('when the server disagrees (it dropped inputs), the server wins', () => {
+  it('when the server disagrees (it never got some steps), the server wins, and the pull back is measured', () => {
     const room = createRoom(area);
     const p = addPlayer(room, 0, LOOK)!;
     const core = new TownClientCore(area);
     core.welcome(welcome(p.id, [p]), 0);
     const sent: InputMsg[] = [];
-    for (let s = 0; s < 60; s++) sent.push(core.localInput(1, 0, s * 33)!);
-    // the server only ever saw the last five
-    for (const m of sent.slice(-5)) queueInput(room, p.id, m);
-    for (let i = 0; i < 5; i++) stepRoom(room);
+    for (let s = 0; s < 60; s++) {
+      const m = core.localInput(1, 0, s * 33);
+      if (m) sent.push(m);
+    }
+    // the server only ever saw the last two messages
+    for (const m of sent.slice(-2)) queueInput(room, p.id, m);
+    for (let i = 0; i < 12; i++) stepRoom(room);
     core.onSnap(snapshotFor(room, p.id, 0)!, 3000);
     const me = core.self(3000)!;
     expect(me.x).toBe(p.x);
     expect(core.corrections).toBe(1);
+    expect(core.takeBiggestPull()).toBeCloseTo(54 * STEP, 6);
+    expect(core.takeBiggestPull()).toBe(0); // asked once, then starts again
+  });
+
+  it('a page walks exactly the direction it sends: rounded first, then walked and sent', () => {
+    expect(toStepDir(0.70710678, -0.70710678)).toEqual([707, -707]);
+    expect(toStepDir(5, -5)).toEqual([DIR_SCALE, -DIR_SCALE]);
+    expect(toStepDir(Number.NaN, Number.POSITIVE_INFINITY)).toEqual([0, 0]);
+    expect(Object.is(toStepDir(-0.0001, 0)[0], 0)).toBe(true); // never "-0", which JSON would turn into 0
+  });
+
+  it('steps wait until three have gathered; stopping sends the rest at once and nothing twice', () => {
+    const core = new TownClientCore(area);
+    core.welcome(welcome(1, [{ id: 1, x: 100, z: 35 }]), 0);
+    core.onSnap({ t: 'snap', k: 88, a: 0, minute: 0, you: [100, 35], p: [] }, 5);
+    expect(core.localInput(1, 0, 10)).toBeNull();
+    expect(core.localInput(1, 0, 20)).toBeNull();
+    expect(core.localInput(1, 0, 30)).toEqual({ t: 'in', seq: 1, k: 88, m: [[1000, 0], [1000, 0], [1000, 0]] });
+    expect(core.flush()).toBeNull();
+    expect(core.localInput(0, 1, 40)).toBeNull();
+    expect(core.flush()).toEqual({ t: 'in', seq: 4, k: 88, m: [[0, 1000]] });
+    expect(core.stepsWalked).toBe(4);
+  });
+
+  it('a new connection starts from nothing: no old steps, no old report number', () => {
+    const core = new TownClientCore(area);
+    core.welcome(welcome(1, [{ id: 1, x: 100, z: 35 }]), 0);
+    core.onSnap({ t: 'snap', k: 900, a: 0, minute: 0, you: [100, 35], p: [] }, 5);
+    core.localInput(1, 0, 10);
+    core.reset();
+    expect(core.flush()).toBeNull();
+    expect(core.newestSnap).toBe(0);
+    core.welcome(welcome(2, [{ id: 2, x: 100, z: 35 }]), 20);
+    core.localInput(1, 0, 30);
+    expect(core.flush()).toMatchObject({ seq: 1, k: 0 });
   });
 
   it('keeps at most four seconds of unconfirmed steps', () => {

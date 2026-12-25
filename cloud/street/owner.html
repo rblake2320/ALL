@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>Mildew Lane: owner page</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="pages/owner.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Mildew Lane: owner page</h1>
+      <p id="message" role="status"></p>
+
+      <section id="view-setup" hidden>
+        <h2>Make this street yours</h2>
+        <p>This link works once. It makes this browser the owner's and gives you a key for signing in on other devices.</p>
+        <button type="button" id="claim" class="main">Make it mine</button>
+      </section>
+
+      <section id="view-key" hidden>
+        <h2>Your owner key</h2>
+        <p>Keep it somewhere safe, for example in a password manager. It is shown only now. You need it to sign in on another device, or here after 30 days.</p>
+        <div class="copy">
+          <label for="key-text">Owner key</label>
+          <input id="key-text" readonly autocomplete="off" spellcheck="false" />
+          <button type="button" id="key-copy">Copy the key</button>
+        </div>
+        <button type="button" id="key-done" class="main">I have saved it</button>
+      </section>
+
+      <section id="view-signin" hidden>
+        <h2>Sign in</h2>
+        <p>This page is for the owner of the street. If you were invited to walk on it, open your invite link instead.</p>
+        <form id="signin">
+          <label for="signin-key">Owner key</label>
+          <input id="signin-key" type="password" autocomplete="current-password" required maxlength="100" spellcheck="false" />
+          <button class="main">Sign in</button>
+        </form>
+      </section>
+
+      <div id="view-main" hidden>
+        <section aria-labelledby="h-street">
+          <h2 id="h-street">The street</h2>
+          <p id="street-state"></p>
+          <button type="button" id="street-toggle"></button>
+        </section>
+
+        <section aria-labelledby="h-invites">
+          <h2 id="h-invites">Invites</h2>
+          <p>One invite for each person, or for each screen of a test. Adults only (18 or over) until the children's-privacy review is done. To walk there yourself, make one with your own nickname.</p>
+          <form id="invite-form">
+            <label for="invite-label">Who is it for? A nickname is enough.</label>
+            <input id="invite-label" required maxlength="40" autocomplete="off" />
+            <button class="main">Make the invite</button>
+          </form>
+          <div id="invite-new" class="copy" hidden>
+            <label for="invite-link" id="invite-new-text"></label>
+            <input id="invite-link" readonly autocomplete="off" spellcheck="false" />
+            <button type="button" id="invite-copy">Copy the link</button>
+            <p class="small">Whoever has the link can come in with it. Switch the invite off if the link gets into the wrong hands: its visitors leave at once.</p>
+          </div>
+          <ul id="invites" class="rows"></ul>
+          <p id="invites-none" class="small" hidden>No invites yet.</p>
+        </section>
+
+        <section aria-labelledby="h-check">
+          <h2 id="h-check">Check the street</h2>
+          <p>Two test zombies come in through the front door, and one watches the other walk. People on the street see them for a few seconds.</p>
+          <button type="button" id="check">Check now</button>
+          <ul id="check-lines" class="lines"></ul>
+        </section>
+
+        <section aria-labelledby="h-runs">
+          <h2 id="h-runs">Test runs</h2>
+          <p>While a run is on, every page on the street and the street itself write down every 10 seconds how well they run: numbers only, nothing about the people. Everybody on the street is told.</p>
+          <p id="run-state"></p>
+          <button type="button" id="run-toggle"></button>
+          <ul id="runs" class="rows"></ul>
+        </section>
+
+        <section aria-labelledby="h-key">
+          <h2 id="h-key">Your sign-in</h2>
+          <p>With a new key, the old one and every other signed-in browser stop working.</p>
+          <button type="button" id="rekey">Make a new owner key</button>
+          <button type="button" id="signout">Sign out of this browser</button>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="pages/owner.ts"></script>
+  </body>
+</html>

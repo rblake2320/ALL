@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d1726" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <title>Afterlife Lease: Mildew Lane (private test)</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../../src/town/town.css" />
+  </head>
+  <body>
+    <main>
+      <canvas id="town-canvas" aria-label="The shared street"></canvas>
+      <div id="town-labels" aria-hidden="true"></div>
+      <section id="town-panel" aria-label="About this street">
+        <h1>Mildew Lane (private test)</h1>
+        <p id="town-status" role="status">Starting...</p>
+        <section id="town-gate" hidden>
+          <h2>Before you go in</h2>
+          <!-- the text visitors agree to: when it changes, raise GATE_KEY in src/town/main.ts and update docs/SHARED_TOWN.md -->
+          <ul>
+            <li>This is a private test for invited people who are 18 or over.</li>
+            <li>Everybody on the street sees your zombie walk. It gets a random look and a name from the game's own list. There is no chat.</li>
+            <li>This page sends where your zombie walks and, while the owner has a test run on, how well the page runs: speed, size and quality of the picture, delay, dropped connections, memory, and whether a graphics chip is used. Nothing about you is kept.</li>
+            <li>The owner can see whether your invite is on the street at the moment.</li>
+            <li>The street runs on Cloudflare, which sees your internet address like any web host.</li>
+          </ul>
+          <button type="button" id="town-enter" class="town-button">I am 18 or over. Go in</button>
+        </section>
+        <p id="town-more"></p>
+        <details id="town-help" open hidden>
+          <summary>How to walk</summary>
+          <p>W A S D or the arrow keys, or press and drag. Q and E turn the view. Nothing you do here is saved, and there is no chat. <a href="/assets/licenses.md">Open-source notices</a></p>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="../../src/town/main.ts"></script>
+  </body>
+</html>

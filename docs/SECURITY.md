@@ -21,7 +21,7 @@ CSP allows no remote origin at all (§3). That leaves a small set of realistic t
 | T10 | **Child-safety gates bypassed** — resetting the under-15 bracket, free-text names for under-15 | **Yes** | Age bracket fails closed to under-15 on missing/corrupt records (W-106). A full wipe of all site data equals a fresh install and cannot be detected offline; real enforcement (verified parental consent) needs accounts (W-096) |
 | T11 | **Hostile content packs** | **Yes** | `src/packs/verify.ts`: strict schema, size/ratio caps, Ed25519 signature over the canonical manifest, publisher allowlist, fails closed. The game does not load third-party packs yet and the production key is not provisioned |
 | T6 | A local attacker running as the same Windows user | No | They already own `%APPDATA%`, the install folder and the process. Nothing in a client can stop them |
-| T7 | Supply chain (npm packages, the Electron binary) | Partly | Exact pinned versions + lockfile; zero runtime dependencies; `npm audit` (§7) |
+| T7 | Supply chain (npm packages, the Electron binary) | Partly | Exact pinned versions + lockfile; only two runtime dependencies, `three` and `preact`; `npm audit` (§7) |
 | T8 | Installer privilege | Yes | Per-user NSIS install, `asInvoker`, `allowElevation: false` (§6) |
 
 ## 2. Desktop app (Electron)
@@ -221,33 +221,40 @@ authenticate who built it.
   `--check` verifies it) for the exe, installer and uninstaller.
 * **Auto-update: absent.** `publish: null`, no `electron-updater`; the app never phones home.
 
-## 7. Dependencies and licences (checked 2026-11-05)
+## 7. Dependencies and licences (checked 2026-12-24)
 
-* `npm audit --omit=dev`: **0 vulnerabilities** (re-checked 2026-11-06; it now examines the bundled runtime
-  libraries `three` 0.180.0 and `preact` 10.29.8).
-* `npm audit` (dev tooling only, never shipped; re-checked 2026-12-16): **0 critical, 1 high, 12 moderate**, all in
-  the `electron-builder` 26.18.0 chain. The Vitest advisories (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr in
-  `tinypool`; GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8 in `@vitest/mocker`) are fixed by Vitest 4.1.12, which no
+* `npm audit --omit=dev`: **0 vulnerabilities**. It examines the bundled runtime libraries, `three` 0.180.0 and
+  `preact` 10.29.8.
+* `npm audit` (dev tooling only, never shipped): **0 critical, 1 high, 7 moderate**, all in the `electron-builder`
+  26.18.0 chain. The critical Vite advisory (GHSA-p4f5-76q4-ffq7: remote code execution through a development
+  server that is reachable from the network) is fixed by Vite 7.3.8; `npm run dev` listens on localhost only, so
+  only a server started with `--host` was exposed. The Vitest advisories (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr
+  in `tinypool`; GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8 in `@vitest/mocker`) are fixed by Vitest 4.1.12, which no
   longer uses `tinypool`. What remains, and why it does not reach players:
   * `tar` 7.5.24 (high: archive extraction escapes and memory exhaustion), used by `app-builder-lib` to unpack the
-    tools and Electron archives it downloads from their publishers; it checks a SHA-256 or SHA-512 first when it
-    knows one (`app-builder-lib/out/util/electronGet.js`), not in every case. Patched only in
-    `tar` 8.0.2+, outside the `^7.5.7` range electron-builder asks for.
-  * `minimatch` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), `glob` (GHSA-c6wh-w8c3-cv3g) and `semver`
-    (GHSA-rfgr-cjwv-66j6) ReDoS and pattern bugs, on globs and version ranges that are ours, plus `rimraf`, `temp`,
-    `@electron/asar`, `@electron/universal`, `electron-winstaller`, `dmg-builder` and `electron-builder` itself,
-    flagged only for depending on those.
-  * No stable electron-builder release is outside the affected range (26.18.0 is the latest; npm offers a downgrade
-    to 24.13.3 or the 27.0.0 alphas). Forcing newer majors under it with `overrides` is not done because the
-    Windows installer could not then be trusted without a full packaging check. Revisit when electron-builder 27
-    is released as stable.
+    `.tar.*` tool archives it downloads from its publisher. Our Windows installer build downloads one,
+    `7zip-win-x64.tar.gz`, and checks it against a SHA-256 pinned in `app-builder-lib/out/toolsets/7zip.js` before
+    unpacking it; Electron comes as a `.zip` and the NSIS tools as `.7z`, which do not go through `tar`. `node-gyp`
+    shares the `tar` copy but never runs here (`npmRebuild` and `nodeGypRebuild` are off). Patched only in `tar`
+    8.0.2+, outside the `^7.5.7` range electron-builder asks for, so `npm audit fix` changes nothing.
+  * `minimatch` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) and `semver` (GHSA-rfgr-cjwv-66j6) ReDoS and pattern
+    bugs, on globs and version ranges that come from this repository and its pinned packages, plus
+    `@electron/universal`, `app-builder-lib`, `dmg-builder`, `electron-builder-squirrel-windows` and
+    `electron-builder` itself, flagged only for depending on those.
+  * No newer stable electron-builder release fixes these: 26.18.0 is npm's `latest`, and 26.18.1 (tag `v26`) has
+    the same findings. npm offers only a downgrade to 24.13.3. The pre-release 27.0.0-alpha.18 clears `minimatch`
+    and `semver` but still brings in `tar` 7.5.24 through `node-gyp`. Forcing newer majors under 26.18.0 with
+    `overrides` is not done because the Windows installer could not then be trusted without a full packaging check.
+    Revisit when electron-builder 27 is released as stable.
 * Bundled into the game: `three` 0.180.0 (MIT), `preact` 10.29.8 (MIT). Shipped runtime: Electron 44.9.3 (MIT;
-  electron-builder adds Electron's `LICENSE` and `LICENSES.chromium.html` next to the exe). Minification strips
-  licence comments, so every build emits **`THIRD_PARTY_LICENSES.md`** next to `index.html` (Vite
-  `build.license`) with the full notices; it ships in `dist/`, the single-file folder and `app.asar`.
-  The human-curated overview (incl. build tools and Electron) is `THIRD_PARTY_NOTICES.md` at the repo root.
-* Whole lockfile (all dev): MIT, ISC, BSD-2/3-Clause, Apache-2.0, BlueOak-1.0.0, 0BSD, CC0, Python-2.0
-  (`argparse`), WTFPL variants (`sanitize-filename` & friends inside electron-builder). No GPL/LGPL/AGPL.
+  electron-builder puts Electron's `LICENSE`, renamed `LICENSE.electron.txt`, and `LICENSES.chromium.html` next to
+  the exe). Minification strips licence comments, so every build emits **`THIRD_PARTY_LICENSES.md`** next to
+  `index.html` (Vite `build.license`) with the full notices; it ships in `dist/`, the single-file folder and
+  `app.asar`. The human-curated overview (incl. build tools and Electron) is `THIRD_PARTY_NOTICES.md` at the repo
+  root.
+* Whole lockfile (all dev except `three` and `preact`): MIT, ISC, BSD-2/3-Clause, Apache-2.0, BlueOak-1.0.0, 0BSD,
+  CC0, Python-2.0 (`argparse`), WTFPL variants (`sanitize-filename` & friends inside electron-builder). No
+  GPL/LGPL/AGPL.
 
 ## 8. Verify
 

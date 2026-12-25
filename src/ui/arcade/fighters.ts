@@ -1,5 +1,5 @@
 /**
- * Who can fight: every body the profile may use (never a locked premium one), the player's own characters, and the
+ * Who can fight: the beasts (only here), every body the profile may use (never a locked premium one), the player's own characters, and the
  * zombies of the home being played. A body is only a look: strength comes from the chosen power and earned points.
  */
 import type { EconomyFacade } from '../../economy/facade';
@@ -31,6 +31,7 @@ export interface FighterChoice {
 }
 
 const SUITS: Partial<Record<string, FightPower>> = {
+  slab: 'bone', gnash: 'fungal', maw: 'bog', oldkeys: 'graveCall',
   classic: 'pestilence', crimson: 'graveCall', boss: 'bone', strongman: 'bone', shield: 'bone', fortune: 'graveCall', bride: 'graveCall', gamer: 'voltage', streamer: 'voltage', hardhat: 'voltage',
   sneezer: 'pestilence', nurse: 'fungal', granny: 'fungal', pizza: 'fungal', tourist: 'bog', cone: 'bog', mascot: 'bog',
 };
@@ -58,7 +59,7 @@ export function bossFighter(boss: BossId): FighterChoice {
 
 /** Bodies this profile can fight as, in picker order. */
 export function fighterBodies(own: readonly OwnBodyInfo[], economy: EconomyFacade | null | undefined): BodyId[] {
-  return ['classic' as BodyId, ...castGroups(own).flatMap((g) => g.bodies.map((b) => b.id as BodyId))].filter((b) => canUseBody(b, economy));
+  return ['classic' as BodyId, ...castGroups(own, true).flatMap((g) => g.bodies.map((b) => b.id as BodyId))].filter((b) => canUseBody(b, economy));
 }
 
 /** The household of the world waiting behind the fight (empty without one). A copy: the fight never touches the world. */

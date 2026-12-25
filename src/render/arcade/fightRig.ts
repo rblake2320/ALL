@@ -44,6 +44,38 @@ export function reach(from: THREE.Vector3, to: THREE.Vector3, a: number, b: numb
   end.copy(dir).multiplyScalar(len).add(from);
 }
 
+export type Limb4 = 'handL' | 'handR' | 'footL' | 'footR';
+
+/** A hand crossing the chest is at least this far in front of the shoulder (arm lengths). */
+const AHEAD = 0.3;
+/** ... and may be further back the further out it is. */
+const OPEN = 1.8;
+const BACK = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+/**
+ * Keep a hand where a shoulder lets it go: not through the chest and not behind the back. `to`: from the shoulder to the
+ * hand, in arm lengths. A pose gives it by the ring, and the more the chest is turned, the further behind that can be. It
+ * is moved outwards and forwards, always the same way, so a hand on its path never jumps. Changes and returns `to`.
+ */
+export function inFront(to: THREE.Vector3, side: 1 | -1, chest: THREE.Quaternion): THREE.Vector3 {
+  to.applyQuaternion(BACK.copy(chest).invert());
+  const out = to.x * side;
+  // above the shoulders there is room behind the head
+  const need = 1 - THREE.MathUtils.smoothstep(to.y, 0.25, 0.6);
+  const line = (x: number): number => Math.max(-0.5, AHEAD - OPEN * Math.max(0, x));
+  if (need > 0 && to.z < line(out)) {
+    let [a, b] = [0, 3];
+    for (let i = 0; i < 16; i++) {
+      const s = (a + b) / 2;
+      if (to.z + 0.8 * s < line(out + 0.6 * s)) a = s;
+      else b = s;
+    }
+    to.x += side * 0.6 * b * need;
+    to.z += 0.8 * b * need;
+  }
+  return to.applyQuaternion(chest);
+}
+
 export class FightRig {
   private readonly bones = new Map<string, THREE.Object3D>();
   private readonly savedQ = new Map<string, THREE.Quaternion>();
@@ -159,9 +191,11 @@ export class FightRig {
       tmp.copy(qChest).multiply(REST_WORLD.get(`shoulder_${s}`)!);
       from.add(tmpV.copy(this.bone(`upperarm_${s}`).position).applyQuaternion(tmp));
       const h = s === 'L' ? P.handL : P.handR;
-      to.set(p[h], p[h + 1], p[h + 2]).multiplyScalar(this.armLength).add(from);
+      to.set(p[h], p[h + 1], p[h + 2]);
+      inFront(to, side, qChest).multiplyScalar(this.armLength).add(from);
       const lift = p[s === 'L' ? P.elbowL : P.elbowR] * DEG;
-      pole.set(side * (0.55 + Math.sin(lift)), -Math.cos(lift), -0.35);
+      // out and back as the chest is turned, not as the ring lies
+      pole.set(side * (0.55 + Math.sin(lift)), -Math.cos(lift), -0.35).applyAxisAngle(UP, p[P.yaw] * DEG);
       this.limb(`upperarm_${s}`, `forearm_${s}`, `hand_${s}`, `shoulder_${s}`, qSh, from, to, pole, mid, end, dirA, dirB, w);
       // ── leg ──
       from.copy(hip).add(tmpV.copy(this.bone(`thigh_${s}`).position).applyQuaternion(qPelvis));
@@ -194,6 +228,36 @@ export class FightRig {
     qL.copy(qA.setFromUnitVectors(tmpV, dirB)).multiply(qU);
     this.setDelta(lower, qL, upper, qU, w);
     if (tip) this.setDelta(tip, this.world.get(tip)!.copy(qL), lower, qL, w);
+  }
+
+  /**
+   * Move the end of a posed limb to `to` in the world, bending the way it already bends. Hand or foot keeps its
+   * direction, or takes `turn`. Undone by `restore` like the pose itself.
+   */
+  moveTip(limb: Limb4, to: THREE.Vector3, turn: THREE.Quaternion | null = null): void {
+    if (!this.applied || !Number.isFinite(to.x + to.y + to.z)) return;
+    const s = limb.slice(-1);
+    const [upper, lower, tip] = (limb.startsWith('hand') ? ['upperarm_', 'forearm_', 'hand_'] : ['thigh_', 'shin_', 'foot_']).map((n) => this.bone(n + s));
+    const [from, mid, end, pole, was, now] = this.v;
+    const [keep, q, parent] = this.q;
+    from.setFromMatrixPosition(upper.matrixWorld);
+    was.setFromMatrixPosition(lower.matrixWorld);
+    pole.copy(was).sub(from);
+    const a = pole.length();
+    const b = now.setFromMatrixPosition(tip.matrixWorld).distanceTo(was);
+    if (turn) keep.copy(turn);
+    else tip.getWorldQuaternion(keep);
+    reach(from, to, a, b, pole, mid, end);
+    const swing = (bone: THREE.Object3D, now: THREE.Vector3, want: THREE.Vector3): void => {
+      q.setFromUnitVectors(now.normalize(), want.normalize()).multiply(bone.getWorldQuaternion(this.q[3]));
+      bone.quaternion.copy(bone.parent!.getWorldQuaternion(parent).invert().multiply(q));
+      bone.updateWorldMatrix(false, true);
+    };
+    swing(upper, pole, was.copy(mid).sub(from));
+    was.setFromMatrixPosition(lower.matrixWorld);
+    swing(lower, now.setFromMatrixPosition(tip.matrixWorld).sub(was), pole.copy(end).sub(was));
+    tip.quaternion.copy(lower.getWorldQuaternion(parent).invert().multiply(keep));
+    tip.updateWorldMatrix(false, true);
   }
 
   /** Trunk bones: rest rotation is identity, so the local rotation is parent⁻¹ · own. */

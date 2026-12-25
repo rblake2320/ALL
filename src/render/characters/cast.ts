@@ -16,7 +16,8 @@ import { ANIM_STATES, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/a
 import type { AnyAnimState } from '../../shared/appearance';
 import { CAST_BODY_IDS, castBody, isCastBodyId } from '../../shared/cast';
 import type { CastBodyDef, CastBodyId } from '../../shared/cast';
-import { PREMIUM_BODY_IDS, isPremiumBodyId, premiumGlbPath, type PremiumDetail } from '../../shared/premiumBodies';
+import { PREMIUM_BODY_IDS, isPremiumBodyId, premiumGlbPath, type PremiumBodyId, type PremiumDetail } from '../../shared/premiumBodies';
+import { BEAST_BODY_IDS, beastGlbPath, isBeastBodyId, type BeastBodyId } from '../../shared/beastBodies';
 import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
@@ -30,9 +31,14 @@ import type { RigTemplate } from './rig';
 
 export const CAST_MANIFEST = 'manifest.cast.json';
 export const PREMIUM_MANIFEST = 'manifest.premium.json';
-/** Conventional GLB path of a body (premium bodies: the file of `detail`). */
+export const BEASTS_MANIFEST = 'manifest.beasts.json';
+/** Bodies made as two files, detailed and light: premium ones and the beasts of the ring. */
+type TwoFileBodyId = PremiumBodyId | BeastBodyId;
+const isTwoFileBodyId = (v: unknown): v is TwoFileBodyId => isPremiumBodyId(v) || isBeastBodyId(v);
+const twoFilePath = (id: TwoFileBodyId, detail: PremiumDetail): string => (isBeastBodyId(id) ? beastGlbPath(id, detail) : premiumGlbPath(id, detail));
+/** Conventional GLB path of a body (two-file bodies: the file of `detail`). */
 export const castGlbPath = (id: CastBodyId, detail: PremiumDetail = 'high'): string =>
-  isPremiumBodyId(id) ? premiumGlbPath(id, detail) : `models/characters/cast/${id}.glb`;
+  isTwoFileBodyId(id) ? twoFilePath(id, detail) : `models/characters/cast/${id}.glb`;
 /** Unreferenced templates kept warm (CAZ browsing / a zombie switching back) before the oldest is disposed. */
 export const CAST_IDLE_KEEP = 3;
 /** Head-top anchor clearance above the body's standing height (bubbles / plumbobs float just above the hat). */
@@ -558,12 +564,12 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
 }
 
 /**
- * Parse manifest.premium.json (tools/blender/cast/premium) defensively: one entry per premium body for the wanted
+ * Parse manifest.premium.json or manifest.beasts.json (tools/blender/cast/premium) defensively: one entry per body of `ids` for the wanted
  * `detail`, taken from `bodies[].representations[detail]`. A body the manifest does not list, a missing
  * representation, an unknown id or a malformed entry gives the conventional path and defaults (same policy as
  * parseCastManifest: the file is tried anyway, a 404 keeps the classic body).
  */
-export function parsePremiumManifest(raw: unknown, detail: PremiumDetail): Map<CastBodyId, CastManifestEntry> {
+export function parsePremiumManifest(raw: unknown, detail: PremiumDetail, ids: readonly TwoFileBodyId[] = PREMIUM_BODY_IDS): Map<CastBodyId, CastManifestEntry> {
   const listed = new Map<CastBodyId, Record<string, unknown>>();
   const bodies = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { bodies?: unknown }).bodies : null;
   if (Array.isArray(bodies)) {
@@ -571,18 +577,18 @@ export function parsePremiumManifest(raw: unknown, detail: PremiumDetail): Map<C
       if (!b || typeof b !== 'object') continue;
       const id = (b as { id?: unknown }).id;
       const reps = (b as { representations?: unknown }).representations;
-      if (!isPremiumBodyId(id) || !reps || typeof reps !== 'object' || Array.isArray(reps)) continue;
+      if (!isTwoFileBodyId(id) || !ids.includes(id) || !reps || typeof reps !== 'object' || Array.isArray(reps)) continue;
       const rep = (reps as Record<string, unknown>)[detail];
       if (!rep || typeof rep !== 'object' || Array.isArray(rep)) continue;
       const file = (rep as { file?: unknown }).file;
       // a representation may only name its own file: a `low` entry pointing at the high GLB (or anywhere else) is ignored
-      const own = file === premiumGlbPath(id, detail);
+      const own = file === twoFilePath(id, detail);
       listed.set(id, { ...(rep as Record<string, unknown>), file: own ? file : undefined, height: (b as { height?: unknown }).height });
     }
   }
   const rule = parsePelvisRule(raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { pelvisRule?: unknown }).pelvisRule : null);
   const out = new Map<CastBodyId, CastManifestEntry>();
-  for (const id of PREMIUM_BODY_IDS) out.set(id, entryFrom(id, listed.get(id) ?? null, rule, detail));
+  for (const id of ids) out.set(id, entryFrom(id, listed.get(id) ?? null, rule, detail));
   return out;
 }
 
@@ -629,7 +635,7 @@ export class CastLibrary {
   /** Unreferenced ready templates, oldest first. */
   private readonly idle = new Set<CastBodyId>();
   private manifest: Promise<Map<CastBodyId, CastManifestEntry>> | null = null;
-  private premium: Promise<unknown> | null = null;
+  private readonly twoFile = new Map<string, Promise<unknown>>();
   /** Templates replaced by `forget` that rigs still use: disposed when the last one lets go. */
   private readonly replaced = new Map<CastTemplate, number>();
   private disposed = false;
@@ -656,19 +662,23 @@ export class CastLibrary {
     return this.manifest;
   }
 
-  /** Entry of a premium body for `detail` (manifest.premium.json, fetched once; unreadable = conventional paths). */
+  /** Entry of a two-file body for `detail` (its manifest is fetched once; unreadable = conventional paths). */
   private async premiumEntry(id: CastBodyId, detail: PremiumDetail): Promise<CastManifestEntry> {
-    if (!this.premium) {
-      this.premium = (async () => {
+    const beast = isBeastBodyId(id);
+    const file = beast ? BEASTS_MANIFEST : PREMIUM_MANIFEST;
+    let raw = this.twoFile.get(file);
+    if (!raw) {
+      raw = (async () => {
         try {
-          return await this.opts.loadManifest(this.url(PREMIUM_MANIFEST));
+          return await this.opts.loadManifest(this.url(file));
         } catch (e) {
-          this.opts.warn(`could not load ${PREMIUM_MANIFEST}; premium bodies use conventional paths and defaults`, e);
+          this.opts.warn(`could not load ${file}; its bodies use conventional paths and defaults`, e);
           return null;
         }
       })();
+      this.twoFile.set(file, raw);
     }
-    return parsePremiumManifest(await this.premium, detail).get(id)!;
+    return parsePremiumManifest(await raw, detail, beast ? BEAST_BODY_IDS : PREMIUM_BODY_IDS).get(id)!;
   }
 
   get isDisposed(): boolean {
@@ -687,7 +697,7 @@ export class CastLibrary {
 
   /** Start (or join) loading a body; resolves to its template or null. Never rejects. */
   request(id: CastBodyId): Promise<CastTemplate | null> {
-    if (this.disposed || !isCastBodyId(id)) return Promise.resolve(null);
+    if (this.disposed || !(isCastBodyId(id) || isBeastBodyId(id))) return Promise.resolve(null);
     const have = this.entries.get(id);
     if (have) return have.promise;
     const entry: Entry = { state: 'loading', tpl: null, refs: 0, promise: Promise.resolve(null) };
@@ -708,7 +718,7 @@ export class CastLibrary {
           }
           return this.ready(id, entry, prepareCastTemplate(id, gltf, entryFrom(id, null), this.opts.classic()));
         }
-        const premium = isPremiumBodyId(id);
+        const premium = isTwoFileBodyId(id);
         const detail: PremiumDetail = premium ? (this.opts.premiumDetail?.() ?? 'high') : 'high';
         let me = premium ? await this.premiumEntry(id, detail) : (await this.loadManifest()).get(id)!;
         if (this.disposed) return this.drop(id, entry);

@@ -184,7 +184,7 @@ export function ArcadeScreen() {
           ) : null}
           {side === 'foe' ? <BossRow value={boss} beaten={progress.bosses} onChange={(b) => choose(bossFighter(b))} /> : null}
           <div class="ar-pick__bodies">
-            <CazBodyPicker value={bodyValue} onChange={(b) => choose(bodyFighter(b))} labelledBy="ar-pick-label" economy={economy} />
+            <CazBodyPicker value={bodyValue} onChange={(b) => choose(bodyFighter(b))} labelledBy="ar-pick-label" economy={economy} beasts />
           </div>
         </section>
 

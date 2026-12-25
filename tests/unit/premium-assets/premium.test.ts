@@ -1,8 +1,9 @@
 /**
- * Premium bodies (tools/blender/cast/premium/build_premium.py -> public/assets/manifest.premium.json).
+ * Premium bodies and the arcade's beasts (tools/blender/cast/premium/build_premium.py -> public/assets/manifest.premium.json
+ * and manifest.beasts.json). Both sets pass the same checks.
  *
  * Every body is one design published in two representations on the 22-bone cast rig: `high` under the budget
- * declared in tools/blender/cast/premium/bodies.json and `low` under the unchanged cast budget (TRI_BUDGET /
+ * declared in tools/blender/cast/premium/bodies.json (beasts.json) and `low` under the unchanged cast budget (TRI_BUDGET /
  * TEX_MAX / GLB_BYTES_BUDGET in ../cast-assets/helpers.ts). The validator reads the real files; the adversarial
  * block runs the same validator on tampered copies and expects each one to be rejected.
  */
@@ -13,11 +14,11 @@ import {
   CAST_BONES, GLB_BYTES_BUDGET, HEIGHT_TOL, ROOT, TEX_MAX, TRI_BUDGET, ZOMBIE_GLB, images, jointNames,
   packGlb, parseGlb, quatAngleDeg, restRotations, sha256, triangles,
 } from '../cast-assets/helpers';
+import { BEAST_BODIES, BEAST_BODY_IDS } from '../../../src/shared/beastBodies';
 import { CAST_BODY_IDS } from '../../../src/shared/cast';
+import { PREMIUM_BODIES, PREMIUM_BODY_IDS } from '../../../src/shared/premiumBodies';
 
 const ASSETS = resolve(ROOT, 'public/assets');
-const spec = JSON.parse(readFileSync(resolve(ROOT, 'tools/blender/cast/premium/bodies.json'), 'utf8'));
-const manifest = JSON.parse(readFileSync(resolve(ASSETS, 'manifest.premium.json'), 'utf8'));
 const zombieRot = restRotations(parseGlb(readFileSync(ZOMBIE_GLB)));
 const REPS = ['high', 'low'] as const;
 
@@ -32,11 +33,6 @@ function webpSize(buf: Buffer): [number, number] | null {
   if (kind === 'VP8L') { const b = buf.readUInt32LE(21); return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)]; }
   if (kind === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
   return null;
-}
-
-function limitsOf(rep: string): { tris: number; bytes: number; tex: number } | null {
-  const r = spec.representations[rep];
-  return r ? { tris: r.triBudget, bytes: r.bytesBudget, tex: r.texBase } : null;
 }
 
 /**
@@ -86,6 +82,15 @@ function skinProblems(g: ReturnType<typeof parseGlb>, tag: string): string[] {
   return p;
 }
 
+for (const [SET, SPEC, LIST] of [['premium', 'bodies.json', PREMIUM_BODIES], ['beasts', 'beasts.json', BEAST_BODIES]] as const) {
+const spec = JSON.parse(readFileSync(resolve(ROOT, `tools/blender/cast/premium/${SPEC}`), 'utf8'));
+const manifest = JSON.parse(readFileSync(resolve(ASSETS, `manifest.${SET}.json`), 'utf8'));
+
+function limitsOf(rep: string): { tris: number; bytes: number; tex: number } | null {
+  const r = spec.representations[rep];
+  return r ? { tris: r.triBudget, bytes: r.bytesBudget, tex: r.texBase } : null;
+}
+
 /** Problems of a premium manifest against the files `read` returns. Empty = valid. */
 function validatePremium(m: any, read: Read): string[] {
   const p: string[] = [];
@@ -104,7 +109,7 @@ function validatePremium(m: any, read: Read): string[] {
       if (!lim) { p.push(`${tag}: unknown representation`); continue; }
       const r = b.representations[rep];
       const suffix = spec.representations[rep].suffix;
-      if (r.file !== `models/characters/premium/${b.id}${suffix}.glb`) p.push(`${tag}: file ${r.file}`);
+      if (r.file !== `models/characters/${SET}/${b.id}${suffix}.glb`) p.push(`${tag}: file ${r.file}`);
       const buf = read(r.file);
       if (!buf) { p.push(`${tag}: file missing`); continue; }
       total += buf.length;
@@ -144,7 +149,7 @@ function validatePremium(m: any, read: Read): string[] {
   return p;
 }
 
-describe('manifest.premium.json', () => {
+describe(`manifest.${SET}.json`, () => {
   it('validates against the published files with zero problems', () => {
     expect(validatePremium(manifest, disk)).toEqual([]);
   });
@@ -177,15 +182,16 @@ describe('manifest.premium.json', () => {
     expect(manifest.pelvisRule).toEqual(cast.pelvisRule);
   });
 
-  it('premium ids never collide with a cast body id or with the classic body', () => {
-    const taken = new Set<string>(['classic', ...CAST_BODY_IDS]);
+  it('ids never collide with a cast body, the other set or the classic body, and match the list the game uses', () => {
+    const taken = new Set<string>(['classic', ...CAST_BODY_IDS, ...(SET === 'beasts' ? PREMIUM_BODY_IDS : BEAST_BODY_IDS)]);
     for (const b of spec.bodies) expect(taken.has(b.id)).toBe(false);
     expect(new Set(spec.bodies.map((b: any) => b.id)).size).toBe(spec.bodies.length);
+    expect(spec.bodies.map((b: any) => [b.id, b.name, b.sourceId, b.height, b.blurb])).toEqual(LIST.map((b) => [b.id, b.name, b.sourceId, b.height, b.blurb]));
   });
 
   it('every body has a 256 px thumbnail and limbs that collapse cleanly', () => {
     for (const b of manifest.bodies) {
-      const t = disk(`ui/premium/${b.id}.webp`);
+      const t = disk(`ui/${SET}/${b.id}.webp`);
       expect(t, b.id).not.toBeNull();
       expect(webpSize(t!)).toEqual([256, 256]);
       for (const rep of REPS) {
@@ -203,7 +209,7 @@ describe('manifest.premium.json', () => {
   });
 });
 
-describe('the premium validator rejects tampered kits', () => {
+describe(`the ${SET} validator rejects tampered kits`, () => {
   const first = manifest.bodies[0];
   const highFile: string = first.representations.high.file;
 
@@ -304,3 +310,4 @@ describe('the premium validator rejects tampered kits', () => {
     expect(validatePremium(m, disk).some((s) => s.startsWith('totalBytes'))).toBe(true);
   });
 });
+}

@@ -1,6 +1,6 @@
 # Game modes and Arcade Fight
 
-Work items W-169 (modes, rules), W-193 (powers, levels, motion, blood) and W-171 (classes, special powers, bosses, limits). What is built today, how it works, and how to change it.
+Work items W-169 (modes, rules), W-193 (powers, levels, motion, blood), W-171 (classes, special powers, bosses, limits) and W-172 (beasts, wounds). What is built today, how it works, and how to change it.
 
 ## Game modes
 
@@ -21,7 +21,7 @@ unanswered age question or a missing profile sees no menu entry, and the control
 One arena (the Boneyard Ring), best of three rounds of 60 seconds. An even round counts for both sides, so a match never
 has more than three rounds.
 
-Fighters: every body the profile may use, the player's own characters, and the zombies of the home being played.
+Fighters: the beasts, every body the profile may use, the player's own characters, and the zombies of the home being played.
 **A body is only a look:** speed, reach and damage are the same for all. Strength comes from the chosen power and class and from
 earned levels, never from a body or a purchase. The special power that goes with a body is a move, not extra strength. Very tall and very small bodies are
 drawn closer to one size, because they share one reach.
@@ -46,6 +46,9 @@ starts the fight from fighter choice and pauses a fight. A controller that disco
 need a keyboard, mouse or touch. Tested with a simulated controller only.
 
 Hits beat throws, throws beat blocks, blocks beat hits.
+
+**A throw** holds before it hurls: the caught fighter is pulled in, held for 20 frames while the teeth go in, then thrown. One that
+is beaten by the grab itself is hurled at once.
 
 **Combos.** A strike that touches may be cut short only by a stronger one (`rank` in `src/arcade/moves.ts`), so a chain
 always ends. Each further hit does 12% less (never under 30%), stun gets shorter, and the seventh hit knocks down
@@ -138,6 +141,18 @@ abilities as the player, on Normal half, on Easy none.
 Level, points, chosen power, class and special powers, beaten bosses and the two violence switches are stored on the device with the settings (profile key `arcade`),
 never in a home's save. Nothing is sent, and nothing here can be bought (fixed rule 5).
 
+## Beasts
+
+Slab, Gnash, Hollow Maw and Old Keys are living-dead bodies with bite wounds, free, and **only in Arcade Fight** (D-094). The home and
+the town stay E10+ (D-085), so saves, Create-a-Zombie, town visitors and the renderer outside the ring all refuse them. The bites on
+their skin are part of the body and stay with Blood off; the switch rules what a fight adds.
+
+Every beast file must pass the body standard first (`docs/GAME_CRAFT.md`, "Bodies"): one solid, closed skin.
+
+To add one: a row in `src/shared/beastBodies.ts` and the same in `tools/blender/cast/premium/beasts.json`, a special power in
+`src/arcade/kit.ts`, its name in `src/i18n/en.ts`, then `prep_source.py` (takes Mixamo and Meshy rigs) and
+`build_premium.py -- --set beasts`. How the four were made: `tools/blender/cast/premium/BEASTS_PROVENANCE.md`.
+
 ## Motion
 
 `poses.ts` holds the marks a move passes through (wound up, landed, carried through, brought back) and `motion.ts` how
@@ -145,19 +160,62 @@ the body gets there: every joint is a damped spring with its own weight. Hips st
 arrives on the frame the rules land it and carries on. A hit throws the head, trunk or legs its own way. Each power has
 its own stance, footwork and three casts. All of it is picture only; the rules never read it.
 
+## Contact
+
+Two bodies touch; they do not sink into each other (`src/render/arcade/contact.ts`). After both fighters are posed, about a thousand
+points of each one's own skin are tested against the other body, and what is inside comes out:
+
+- hands, forearms, shins and feet move back to the surface; limb against limb, both give way;
+- legs step past each other on slightly different lines through the ring, trunks part along it;
+- a blow that counts is drawn on to the skin it hit, and its blood, stars and wound start there;
+- in a grab both palms are set on the other's upper arms and the fingers close until they touch.
+
+The bodies have one bone per hand. `hands.ts` gives every fighter two knuckle joints per hand when the fight loads, a player's own
+character included, so hands make fists, guard and grip. The files stay as they are.
+
+How a body is measured: `bodyShape.ts`. All of it is picture only; the rules place the fighters.
+
+Nobody jumps: a body is moved aside at most 3.3 metres a second (1.7 times that while somebody flies), and trunks start to part before
+they touch. In a grab the holder pulls the other in until both hands arrive.
+
+`tests/unit/arcade/contact.test.ts` runs jab, kick, sweep, heavy, uppercut and grab through the real stage with three pairs of shipped bodies and
+measures on their triangles, every second frame, how deep one is inside the other. It fails above 36 mm (without the step the same blows go 70 to
+180 mm deep), when a gripping hand is more than 12 mm off the arm, and when a body jumps more than 70 mm in a frame. Low quality takes
+fewer steps and may be half as deep again. Not measured: a player's own characters, other bodies, cross and hook, jump kicks and power moves.
+
+A blow stops at the first skin in its way instead of going through, and holds there without flickering while the pose holds still.
+A fighter's own arms are kept out of its own trunk and in front of its own back (`inFront` in `fightRig.ts`, `own` in `contact.ts`):
+`ownArms.test.ts` checks every blow on six bodies; no hand is behind the line of the shoulders, no arm more than 80 mm inside
+the own trunk (the upper end of a forearm on the ribs; without the step 110 mm). Skirts count as body.
+
+**Characters that players bring** go through the same steps. `uploads.test.ts` converts person-shaped models with two naming
+styles, three sizes and facing backwards, and runs every blow and grab with each of them on both sides.
+
+What does not work yet, measured on five converted models with big heads and arms of 27 to 30 cm (the game's own have 65):
+
+- In the heavy blow the head goes up to 17 cm into the other's head or shoulder for about two frames.
+- When such a character grabs, one or both hands stay 6 to 46 cm short of the other's arms.
+
+Pushing the bodies apart faster cured part of this and made them jump up to 34 cm in a frame, so it was not kept. The lunge and the
+hold have to fit the length of the arms.
+
 ## Blood and extreme violence
 
 Two switches, in fighter choice and in the pause window. Each stands alone, works at once in a running fight, and
 changes the picture only: the same buttons give the same fight either way.
 
 **Blood** is on by default, in the ring and nowhere else in the game. Sprays, stains and pools on the floor, wounds that build up as
-health falls, and splashes on the lens at a knock-out. Off removes all
+the match goes on, and splashes on the lens at a knock-out. Off removes all
 of it and brings back comic stars and stuffing.
 
 **Extreme violence** is off by default. Bodies are thrown about harder and the camera shakes and jumps more on every
 blow. With Blood on, sprays are about twice as heavy, a knock-out bursts with more than twice the drops, heavy blows
-reach the lens, pools are larger and wounds show sooner. With Blood off it shows no blood. Reduce motion still stops
+reach the lens, pools and wounds are larger. With Blood off it shows no blood. Reduce motion still stops
 the shake, the camera jump and the lens splashes.
+
+**Wounds** open where a blow lands: a light blow bruises until the skin gives, a heavy one splits it, a special one tears it, and
+a grab ends in a bite. Each is a piece of the body's own skin with a drawn mark on it, so it bends with the body. Marks spread
+out, stay for the whole match, and the oldest makes room after 18. The marks are drawn in code; there are no image files.
 
 Whatever is on, no limbs come off and no bone or organs are shown.
 
@@ -181,7 +239,10 @@ powers and power-ups are and what the fighters are doing, 15 to 34 frames late d
 | Real time to steps, knock-out slow motion | `src/arcade/match.ts` |
 | Arena, camera, effects | `src/render/arcade/` |
 | Poses, joint springs, and hands and feet placed by two-bone reach, for every body | `src/render/arcade/poses.ts`, `motion.ts`, `fightRig.ts` |
-| Powers and power-ups, arcs of blows, blood | `src/render/arcade/show.ts`, `trails.ts`, `gore.ts` |
+| Powers and power-ups, arcs of blows, blood, wounds | `src/render/arcade/show.ts`, `trails.ts`, `gore.ts`, `wounds.ts` |
+| Contact, knuckles, body measuring | `src/render/arcade/contact.ts`, `hands.ts`, `bodyShape.ts` |
+| Pictures drawn in code: sky, planks, glow, mist | `src/render/arcade/surfaces.ts` |
+| Beasts | `src/shared/beastBodies.ts` |
 | Screens, keys, touch, controllers | `src/ui/arcade/` |
 
 The rules import nothing from the home simulation, so a fight cannot change a save. The same buttons and seed give the

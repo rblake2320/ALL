@@ -210,7 +210,7 @@ describe('powers in the ring', () => {
 
   it('no power set is a sure winner: computer against computer, each set wins 35 to 65% of its fights', () => {
     const won = new Map<string, number>();
-    const N = 8;
+    const N = 32; // 320 fights a set: with 80 the result swings by 5 points either way from luck alone
     for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) for (let k = 0; k < N && i !== j; k++) {
       const s = createFight({ powers: [FIGHT_POWERS[i], FIGHT_POWERS[j]], drops: true, seed: k + 1 });
       const [a, b] = [createAi('hard', k * 97 + i), createAi('hard', k * 31 + j * 7 + 5)];
@@ -221,7 +221,7 @@ describe('powers in the ring', () => {
       expect(w / (10 * N), p).toBeGreaterThan(0.35);
       expect(w / (10 * N), p).toBeLessThan(0.65);
     }
-  });
+  }, 60_000);
 
   it('the computer uses every power that its set has', () => {
     for (const p of FIGHT_POWERS) {

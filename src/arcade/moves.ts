@@ -96,7 +96,12 @@ export const RULES = {
   getUpFrames: 22,
   /** After getting up nothing can hit for this long. */
   safeFrames: 14,
-  throwFrames: 34,
+  /** A grab holds its victim this long, this far from the holder (mm), pulled there in the first frames; then hurls it. */
+  holdFrames: 20,
+  holdGap: 640,
+  holdPull: 6,
+  /** From being caught to lying down, the hold included. */
+  throwFrames: 54,
   /** A blocked power move still does this much. */
   powerChip: 25,
 } as const;

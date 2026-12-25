@@ -314,6 +314,9 @@ const BY_SHAPE: Readonly<Record<Shape, Strike>> = {
 };
 export const strikeOf = (f: Pick<Fighter, 'power'> & Partial<Pick<Fighter, 'signature'>>, id: AnyMove): Strike =>
   id === 'signature' ? BY_SHAPE[signatureParts(f.signature ?? 'bolt-plain-even').shape] : isPowerSlot(id) ? CASTS[f.power][id] : STRIKES[id];
+/** Teeth in the shoulder: both hands holding on, head driven down and in. Held through the freeze of the blow. */
+const HELD = pose({ hip: [0.84, 0, -0.1], body: [-12, 8, 6], head: [-24, 26, 24], handL: [0.3, -0.3, 0.5], handR: [-0.3, -0.34, 0.46], footL: [0.1, 0, 0.2], footR: [-0.14, 0.03, -0.4], toes: [0, 34], elbows: [46, 46] });
+const BITE = pose({ hip: [0.86, 0, 0.4], body: [24, 10, 4], head: [-8, -16, -20], handL: [0.24, 0.42, 0.72], handR: [-0.2, 0.3, 0.74], footL: [0.08, 0, 0.6], footR: [-0.12, 0.04, -0.4], toes: [0, 40], elbows: [70, 60] });
 const HEAVE = pose({ hip: [0.94, 0, -0.1], body: [-30, 40, 0], head: [10, -14, 0], handL: [-0.1, 0.9, 0.2], handR: [0.1, 0.9, 0.2], toes: [0, 30], elbows: [60, 60] });
 const HURL = pose({ hip: [0.62, 0, 0.34], body: [66, -10, 0], head: [-38, 6, 0], handL: [0.1, -0.5, 0.84], handR: [-0.1, -0.5, 0.84], footL: [0.08, 0, 0.74], footR: [-0.12, 0.2, -0.4], toes: [0, 60], elbows: [30, 30] });
 
@@ -426,9 +429,11 @@ export function fighterPose(f: Fighter, ctx: PoseContext, out: Pose): { blend: n
       const m = moveOf(f.power, id, f.signature);
       blend = 62;
       if (id === 'grab' && f.contact === 2) {
-        const u = (f.t - m.startup) / 14;
-        if (u < 0.6) mix(STRIKES.grab.hit, HEAVE, ease(u / 0.6), out);
-        else mix(HEAVE, HURL, ease((u - 0.6) / 0.4), out);
+        // pull in, bite, wind up, hurl: the hurl is there when the engine lets the victim go
+        const u = (f.t - m.startup - 1) / RULES.holdFrames;
+        if (u < 0.6) mix(STRIKES.grab.hit, BITE, ease(u / 0.35), out);
+        else if (u < 0.85) mix(BITE, HEAVE, ease((u - 0.6) / 0.25), out);
+        else mix(HEAVE, HURL, ease((u - 0.85) / 0.2), out);
         blend = 34;
         break;
       }
@@ -476,8 +481,18 @@ export function fighterPose(f: Fighter, ctx: PoseContext, out: Pose): { blend: n
     }
     case 'thrown':
       blend = 26;
+      if (f.t < RULES.holdFrames) {
+        // caught: bent back over the bite, fighting to get loose
+        const k = Math.sin(f.t * 1.1) * ctx.life;
+        out.set(HELD);
+        out[P.yaw] += 7 * k;
+        out[P.headRoll] += 6 * k;
+        out[P.hipX] += 0.03 * k;
+        blend = 38;
+        break;
+      }
       out.set(FLYING);
-      out[P.tumble] = -40 - 50 * ease(f.t / RULES.throwFrames);
+      out[P.tumble] = -40 - 50 * ease((f.t - RULES.holdFrames) / (RULES.throwFrames - RULES.holdFrames));
       flail(out, f.t * 0.3, 0.26 * Math.max(0.4, ctx.life));
       break;
     case 'down':

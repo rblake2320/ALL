@@ -96,6 +96,7 @@ export const BODY_SIGNATURES: Readonly<Record<string, Signature>> = {
   mascot: 'rush-slow-heavy', crimson: 'wave-drain-heavy', civilian: 'grasp-slow-even', business: 'bolt-slow-even', gamer: 'bolt-plain-quick', jogger: 'rush-poison-quick',
   pizza: 'bolt-launch-heavy', streamer: 'burst-slow-quick', tourist: 'wave-slow-quick', patient: 'burst-poison-heavy', waitress: 'bolt-launch-even', sexton: 'trap-plain-even',
   fisherman: 'grasp-slow-heavy', lowside: 'rush-drain-even',
+  slab: 'burst-slow-heavy', gnash: 'rush-drain-quick', maw: 'grasp-poison-quick', oldkeys: 'trap-slow-heavy',
 };
 
 /** What a fight is told about a fighter. Any other field, and every number, is ignored. */

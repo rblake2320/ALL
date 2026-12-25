@@ -4,12 +4,13 @@
  */
 import type { ZombieAppearance } from '../../shared/appearance';
 import { SCULPTED_BODIES, SCULPTED_BODY_IDS, castBody, isCastBodyId, type CastBodyDef, type CastBodyId, type CastCategory } from '../../shared/cast';
+import { BEAST_BODIES, BEAST_BODY_IDS, isBeastBodyId } from '../../shared/beastBodies';
 import { isOwnBodyId, ownBody, type OwnBodyInfo } from '../../shared/ownBodies';
 import { isPremiumBodyId } from '../../shared/premiumBodies';
 import { t } from '../../i18n';
 
 /** Category order + i18n key of each heading in the CAZ body picker. */
-export const CAST_CATEGORY_ORDER: readonly CastCategory[] = ['own', 'premium', 'zombie', 'boss', 'turned'];
+export const CAST_CATEGORY_ORDER: readonly CastCategory[] = ['own', 'beast', 'premium', 'zombie', 'boss', 'turned'];
 
 export interface CastGroup {
   category: CastCategory;
@@ -18,17 +19,17 @@ export interface CastGroup {
 
 /**
  * Every sculpted body grouped by category in CAST_CATEGORY_ORDER (catalogue order inside a group), with the player's own
- * characters first. No own characters = no such group.
+ * characters first. No own characters = no such group. The beasts are listed only when asked for: in the ring.
  */
-export function castGroups(own: readonly OwnBodyInfo[] = []): CastGroup[] {
+export function castGroups(own: readonly OwnBodyInfo[] = [], beasts = false): CastGroup[] {
   const mine = own.map((o) => castBody(o.id));
-  return CAST_CATEGORY_ORDER.map((category) => ({ category, bodies: category === 'own' ? mine : SCULPTED_BODIES.filter((b) => b.category === category) })).filter((g) => g.category !== 'own' || g.bodies.length > 0);
+  return CAST_CATEGORY_ORDER.map((category) => ({ category, bodies: category === 'own' ? mine : category === 'beast' ? (beasts ? [...BEAST_BODIES] : []) : SCULPTED_BODIES.filter((b) => b.category === category) })).filter((g) => (g.category !== 'own' && g.category !== 'beast') || g.bodies.length > 0);
 }
 
 /** The appearance's cast body, or null for the procedural ("classic") body — also for junk values. */
 export function castBodyOf(app: Partial<ZombieAppearance> | null | undefined): CastBodyId | null {
   const b = app && typeof app === 'object' ? (app as { body?: unknown }).body : undefined;
-  return isCastBodyId(b) ? b : null;
+  return isCastBodyId(b) || isBeastBodyId(b) ? b : null;
 }
 
 function assetBase(): string {
@@ -49,12 +50,12 @@ export function castName(id: CastBodyId | 'classic'): string {
 }
 
 /**
- * URL of the square CAZ thumbnail baked by tools/blender/cast (public/assets/ui/cast/<id>.webp; premium: ui/premium).
+ * URL of the square CAZ thumbnail baked by tools/blender/cast (public/assets/ui/cast/<id>.webp; premium: ui/premium, beasts: ui/beasts).
  * An own character's picture was drawn on this device when it was added ('' = not on this device).
  */
 export function castThumbUrl(id: CastBodyId): string {
   if (isOwnBodyId(id)) return ownBody(id)?.thumb ?? '';
-  return `${assetBase()}assets/ui/${isPremiumBodyId(id) ? 'premium' : 'cast'}/${id}.webp`;
+  return `${assetBase()}assets/ui/${isPremiumBodyId(id) ? 'premium' : isBeastBodyId(id) ? 'beasts' : 'cast'}/${id}.webp`;
 }
 
 /**
@@ -116,7 +117,7 @@ export function faceCropRect(c: FaceCrop): { x: number; y: number; w: number; h:
  * Bodies whose GLB has NO separate eye material, so the eye colour cannot apply (docs/contract-requests/cast.md §2.7:
  * every cast body ships one baked atlas material, `eyeMaterial: null`). Remove an id here if a rebuilt body gains one.
  */
-const NO_EYE_MATERIAL = new Set<CastBodyId>(SCULPTED_BODY_IDS);
+const NO_EYE_MATERIAL = new Set<CastBodyId>([...SCULPTED_BODY_IDS, ...BEAST_BODY_IDS]);
 
 export function castEyeColorApplies(id: CastBodyId): boolean {
   return !isOwnBodyId(id) && !NO_EYE_MATERIAL.has(id);

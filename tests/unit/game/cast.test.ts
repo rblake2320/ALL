@@ -242,10 +242,10 @@ describe('real simulation + saves', () => {
     expect(canonicalJson(again.sim.serialize())).toBe(before);
   });
 
-  it('an unknown body id repairs to classic with exactly one warning', async () => {
+  it.each(['dragon-from-a-future-build', 'slab', 'maw'])('an unknown body id, or a beast of the ring (%s), repairs to classic with exactly one warning', async (body) => {
     const w = createSimulation(createNewWorld(opts())).serialize();
     const id = w.household.memberIds[0];
-    (w.agents[id].appearance as { body?: unknown }).body = 'dragon-from-a-future-build';
+    (w.agents[id].appearance as { body?: unknown }).body = body;
     const { loaded, sim } = await roundTrip(w);
     const all = [...loaded.warnings, ...sim.repairWarnings];
     expect(all.filter((x) => /cast body/i.test(x))).toHaveLength(1);

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { aiButtons, createAi, LEVELS } from '../../../src/arcade/ai';
 import { BOSS_IDS, BOSSES, bossOpen } from '../../../src/arcade/bosses';
 import { costOf, createFight, step, type FightEvent, type FightOptions, type FightState } from '../../../src/arcade/engine';
+import { BEAST_BODY_IDS } from '../../../src/shared/beastBodies';
 import { ABILITY_LEVELS, abilitiesAt, BODY_SIGNATURES, CLASS_NUMBERS as CN, CLASSES, cleanKit, LIMITS, signatureMove, signatureParts, SIGNATURES, type FightClass, type Signature } from '../../../src/arcade/kit';
 import { BTN, MOVES, RULES } from '../../../src/arcade/moves';
 import { FIGHT_POWERS, POWERS, type FightPower } from '../../../src/arcade/powers';
@@ -123,7 +124,7 @@ describe('nobody brings a number into a fight', () => {
 
 describe('special powers', () => {
   it('one each: every body of the game has its own, and it is named', () => {
-    const bodies = ['classic', ...SCULPTED_BODY_IDS];
+    const bodies = ['classic', ...SCULPTED_BODY_IDS, ...BEAST_BODY_IDS];
     expect(Object.keys(BODY_SIGNATURES).sort()).toEqual([...bodies].sort());
     expect(new Set(Object.values(BODY_SIGNATURES)).size).toBe(bodies.length);
     const names = bodies.map((b) => signatureName(b, bodySignature(b)));

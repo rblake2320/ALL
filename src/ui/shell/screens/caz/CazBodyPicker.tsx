@@ -22,6 +22,8 @@ import { canUseBody } from '../../../../game/premiumAccess';
 import { bodyPress } from '../../cazLogic';
 
 export interface CazBodyPickerProps {
+  /** List the beasts too: only the arcade ring does. */
+  beasts?: boolean;
   value: BodyId;
   onChange: (v: BodyId) => void;
   labelledBy: string;
@@ -54,11 +56,11 @@ function ClassicGlyph() {
   );
 }
 
-export function CazBodyPicker({ value, onChange, labelledBy, economy, tryOn = null, onTryOn }: CazBodyPickerProps) {
+export function CazBodyPicker({ value, onChange, labelledBy, economy, tryOn = null, onTryOn, beasts = false }: CazBodyPickerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const uid = useUid('body').replace(/[^A-Za-z0-9_-]/g, '');
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
-  const groups = castGroups(useOwnBodies());
+  const groups = castGroups(useOwnBodies(), beasts);
   const order: BodyId[] = ['classic', ...groups.flatMap((g) => g.bodies.map((b) => b.id))];
   const current = order.includes(value) ? value : 'classic';
 

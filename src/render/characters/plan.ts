@@ -12,6 +12,7 @@ import type {
 } from '../../shared/appearance';
 import { DIM } from '../../shared/dimensions';
 import { isCastBodyId, normalizeBody } from '../../shared/cast';
+import { isBeastBodyId } from '../../shared/beastBodies';
 import { isWalkStyleId, type WalkStyleId } from '../../shared/zombieStyle';
 import type { BodyId } from '../../shared/cast';
 import { clamp01, finiteOr, isHexColor, skinToneIndex } from './colors';
@@ -47,9 +48,14 @@ export function sanitizeAppearance(input: unknown): ZombieAppearance {
   return out;
 }
 
-/** The body a (sanitised or raw) appearance asks for: a cast id, or 'classic'. */
+/**
+ * The body an appearance asks for: a cast id, a beast, or 'classic'. Ask it about a sanitised appearance: only the ring's
+ * own fighters keep a beast through that (index.ts `create`).
+ */
 export function bodyOf(app: unknown): BodyId {
-  return normalizeBody(app && typeof app === 'object' ? (app as { body?: unknown }).body : undefined);
+  const raw = app && typeof app === 'object' ? (app as { body?: unknown }).body : undefined;
+  if (isBeastBodyId(raw)) return raw;
+  return normalizeBody(raw);
 }
 
 const LIMB_CONDITIONS: readonly LimbCondition[] = ['ok', 'missing', 'prosthetic'];

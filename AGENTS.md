@@ -71,6 +71,10 @@ the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)
     assistant writes your commits, set `git config user.name` and `user.email` to your own and strip its trailers.
     CI checks every pull request (`.github/workflows/commit-hygiene.yml`, rules in `scripts/lib/commitHygiene.mjs`).
 
+16. **Start from what the field knows today.** Before work on look, motion, fighting or sound, read
+    [docs/GAME_CRAFT.md](docs/GAME_CRAFT.md) and search for newer methods; add what you learn to it, with the source and
+    the date, in the same PR. A new character body meets its "Bodies" rules before it goes into the game.
+
 ## Before you open the PR
 
 ```powershell

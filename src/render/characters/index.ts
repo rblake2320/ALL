@@ -11,11 +11,12 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterFactory, ZombieRig } from '../contracts';
 import type { AnyAnimState, CarryItem, Expression, LimbState, ZombieAppearance } from '../../shared/appearance';
 import type { BodyId } from '../../shared/cast';
+import { isBeastBodyId } from '../../shared/beastBodies';
 import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { isLocalAssetUrl } from '../../shared/assetOrigin';
 import { parseCarryAnchors } from './anchors';
 import { CarryLibrary } from './carry';
-import { CastLibrary } from './cast';
+import { CastLibrary, type CastLibraryOptions } from './cast';
 import type { CastLibraryStats } from './cast';
 import { CastParts, CastRig } from './castRig';
 import { prepareClips } from './clips';
@@ -450,7 +451,7 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
   // ── cast bodies: lazy per-body GLBs, ref-counted templates, swapped in place when they arrive
   const parts = new CastParts();
   const pending = new Set<Promise<unknown>>();
-  const cast = new CastLibrary({
+  const castOptions: CastLibraryOptions = {
     baseUrl: base,
     after: ready,
     classic: () => tpl,
@@ -468,7 +469,12 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     }),
-  });
+  };
+  const cast = new CastLibrary(castOptions);
+  /** Small files only, kept apart so a fighter never gets the crowd's copy of the same body. */
+  const lightCast = new CastLibrary({ ...castOptions, premiumDetail: () => 'low' });
+  const lightHandles = new WeakSet<ZombieRigHandle>();
+  const libraryOf = (h: ZombieRigHandle): CastLibrary => (lightHandles.has(h) ? lightCast : cast);
   /** Best classic implementation available right now (default look: the handle replays its state). */
   const classicImpl = (): RigImpl => {
     const a = sanitizeAppearance(undefined);
@@ -482,7 +488,7 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
     }
     return new CapsuleRig(a, l, carry);
   };
-  const castImpl = (want: BodyId, a: ZombieAppearance, l: LimbState): RigImpl | null => {
+  const castImpl = (want: BodyId, a: ZombieAppearance, l: LimbState, cast: CastLibrary): RigImpl | null => {
     if (want === 'classic' || disposed) return null;
     const t = cast.get(want);
     if (!t) return null;
@@ -501,10 +507,11 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
   resolveBody = (h: ZombieRigHandle): void => {
     if (disposed || h.isDisposed) return;
     const want = h.wantedBody;
+    const cast = libraryOf(h);
     if (want !== 'classic') {
       // (an own character that was changed on this device is drawn again from its new file)
       if (h.body === want && !(isOwnBodyId(want) && (h.impl as CastRig).template !== cast.get(want))) return;
-      const next = castImpl(want, sanitizeAppearance(undefined), sanitizeLimbs(undefined));
+      const next = castImpl(want, sanitizeAppearance(undefined), sanitizeLimbs(undefined), cast);
       if (next) {
         h.upgrade(next);
         return;
@@ -544,10 +551,12 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
     async castSettled(): Promise<void> {
       while (pending.size) await Promise.allSettled([...pending]);
     },
-    create(app: ZombieAppearance, limbs: LimbState): ZombieRig {
+    create(app: ZombieAppearance, limbs: LimbState, how?: { ring?: boolean; light?: boolean }): ZombieRig {
       const a = sanitizeAppearance(app);
+      const beast = (app as { body?: unknown } | null | undefined)?.body;
+      if (how?.ring === true && isBeastBodyId(beast)) a.body = beast;
       const l = sanitizeLimbs(limbs);
-      let impl: RigImpl | null = castImpl(bodyOf(a), a, l);
+      let impl: RigImpl | null = castImpl(bodyOf(a), a, l, how?.light === true ? lightCast : cast);
       if (!impl) {
         try {
           impl = tpl && !disposed ? new GltfRig(tpl, a, l) : new CapsuleRig(a, l, carry);
@@ -559,6 +568,7 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
       const h: ZombieRigHandle = new ZombieRigHandle(impl, a, l, warn, (x) => live.delete(x), (x) => resolveBody(x));
       if (!disposed) {
         live.add(h);
+        if (how?.light === true) lightHandles.add(h);
         if (h.wantedBody !== h.body) resolveBody(h);
       }
       return h;
@@ -572,6 +582,7 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
       live.clear();
       if (tpl) disposeGltf({ scene: tpl.scene } as GLTF, tpl.headwear?.values());
       cast.dispose();
+      lightCast.dispose();
       parts.dispose();
       carry.dispose();
       tpl = null;

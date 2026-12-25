@@ -2,46 +2,24 @@
  * Fight poses on the REAL character files. Proves: every body the game ships takes the poses, arms and legs reach where
  * the pose says, nothing is left behind in the skeleton afterwards, and a knocked-out body lies on the floor.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createFight, step } from '../../../src/arcade/engine';
 import { BTN, BTN_MASK } from '../../../src/arcade/moves';
 import { createArcadeStage, sizeFor } from '../../../src/render/arcade/arcadeStage';
-import { Gore, impact, woundGeometry, woundMaterial, Wounds } from '../../../src/render/arcade/gore';
+import { Gore, impact } from '../../../src/render/arcade/gore';
+import { MARKS, WOUND_KINDS, woundArt, woundKind, Wounds } from '../../../src/render/arcade/wounds';
+import { DIR, loadBody } from './bodies';
 import { FightRig, reach } from '../../../src/render/arcade/fightRig';
 import { fighterPose, mirrorPose, mix, POSE_SIZE, STANCE } from '../../../src/render/arcade/poses';
 
-const DIR = path.resolve(__dirname, '../../../public/assets/models/characters');
-const FILES = ['zombie.glb', ...['cast', 'premium'].flatMap((d) => readdirSync(path.join(DIR, d)).filter((f) => f.endsWith('.glb')).map((f) => `${d}/${f}`))];
+const FILES = ['zombie.glb', ...['cast', 'premium', 'beasts'].flatMap((d) => readdirSync(path.join(DIR, d)).filter((f) => f.endsWith('.glb')).map((f) => `${d}/${f}`))];
 
-/** The skeleton only: pictures cannot be decoded in Node and do not matter here. */
-async function load(file: string): Promise<THREE.Object3D> {
-  const raw = readFileSync(path.join(DIR, file));
-  const len = raw.readUInt32LE(12);
-  const json = JSON.parse(raw.subarray(20, 20 + len).toString('utf8'));
-  for (const k of ['textures', 'images', 'samplers', 'materials']) delete json[k];
-  for (const m of json.meshes ?? []) for (const p of m.primitives) delete p.material;
-  for (const k of ['extensionsUsed', 'extensionsRequired']) json[k] = (json[k] ?? []).filter((x: string) => !/texture|webp|materials/i.test(x));
-  let text = JSON.stringify(json);
-  while (Buffer.byteLength(text) % 4) text += ' ';
-  const head = Buffer.alloc(20);
-  const body = raw.subarray(20 + len);
-  raw.copy(head, 0, 0, 20);
-  head.writeUInt32LE(20 + Buffer.byteLength(text) + body.length, 8);
-  head.writeUInt32LE(Buffer.byteLength(text), 12);
-  const all = Buffer.concat([head, Buffer.from(text), body]);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.parseAsync(all.buffer.slice(all.byteOffset, all.byteOffset + all.byteLength) as ArrayBuffer, '');
-  gltf.scene.updateWorldMatrix(true, true);
-  return gltf.scene;
-}
 const bodies = new Map<string, THREE.Object3D>();
 beforeAll(async () => {
-  for (const [f, o] of await Promise.all(FILES.map(async (f) => [f, await load(f)] as const))) bodies.set(f, o);
+  for (const [f, o] of await Promise.all(FILES.map(async (f) => [f, await loadBody(f)] as const))) bodies.set(f, o);
 }, 60_000);
 
 const at = (o: THREE.Object3D, n: string) => {
@@ -160,26 +138,119 @@ describe('fight poses on every shipped body', () => {
 });
 
 describe('blood', () => {
-  it('marks every shipped body more the more it is hurt, on its skin, and leaves nothing behind', () => {
-    const [g, m] = [woundGeometry(), woundMaterial()];
+  it('a blow opens a wound on the skin nearest to where it landed, on every shipped body, and leaves nothing behind', () => {
+    const material = new THREE.MeshStandardMaterial();
     for (const f of FILES) {
       const o = bodies.get(f)!;
       const r = FightRig.on(o)!;
+      r.apply(STANCE);
+      o.updateWorldMatrix(true, true);
       const nodes = (): number => { let n = 0; o.traverse(() => n++); return n; };
       const before = nodes();
-      const shown = (): number => { let n = 0; o.traverse((x) => { if ((x as THREE.Mesh).geometry === g && x.visible) n++; }); return n; };
-      const w = new Wounds(o, (n) => r.joint(n), r.armLength, g, m);
-      w.set(1);
-      expect(w.count, f).toBe(0);
-      w.set(0.5);
-      const half = w.count;
-      w.set(0.05);
-      expect(half, f).toBeGreaterThan(0);
-      expect(w.count, f).toBeGreaterThan(half);
-      expect(shown(), f).toBe(w.count);
+      const w = new Wounds(o, r.armLength, material);
+      const chest = r.joint('chest')!.getWorldPosition(new THREE.Vector3());
+      const thigh = r.joint('shin_L')!.getWorldPosition(new THREE.Vector3());
+      for (const [spot, name] of [[chest, 'chest'], [thigh, 'knee']] as const) {
+        expect(w.add('gash', spot.clone(), 1), `${f} ${name}`).toBe(true);
+        const patches: THREE.SkinnedMesh[] = [];
+        o.traverse((x) => { if (x.name === 'wounds') patches.push(x as THREE.SkinnedMesh); });
+        // the newest place: its middle, on the posed body
+        let [n, far] = [0, 0];
+        const mid = new THREE.Vector3();
+        const v = new THREE.Vector3();
+        const slot = w.count - 1;
+        for (const p of patches) {
+          p.updateWorldMatrix(true, false);
+          const size = p.geometry.attributes.position.count / MARKS;
+          const g = p.geometry.attributes;
+          const weight = (i: number): number => [0, 1, 2, 3].reduce((q, k) => q + g.skinWeight.getComponent(i, k), 0);
+          const pts: THREE.Vector3[] = [];
+          for (let i = slot * size; i < (slot + 1) * size; i++) {
+            if (weight(i) === 0 || v.fromBufferAttribute(g.position as THREE.BufferAttribute, i).lengthSq() === 0) continue;
+            expect(weight(i), f).toBeGreaterThan(0.98);
+            p.applyBoneTransform(i, v);
+            pts.push(v.clone().applyMatrix4(p.matrixWorld));
+          }
+          for (const q of pts) mid.add(q);
+          n += pts.length;
+          for (const q of pts) far = Math.max(far, q.distanceTo(spot));
+        }
+        expect(n, `${f} ${name}`).toBeGreaterThan(5);
+        mid.multiplyScalar(1 / n);
+        const arm = r.armLength * o.getWorldScale(v).y;
+        expect(mid.distanceTo(spot) / arm, `${f} ${name}`).toBeLessThan(1.35); // the mascot's suit is thick
+        expect(far / arm, `${f} ${name}: skin torn out of place`).toBeLessThan(2);
+      }
       w.remove();
       expect(nodes(), f).toBe(before);
+      expect(w.count).toBe(0);
+      r.restore();
     }
+  }, 60_000);
+
+  it('blows on one spot spread out, the oldest mark makes room, and memory never grows', () => {
+    const o = bodies.get('cast/walker.glb')!;
+    const r = FightRig.on(o)!;
+    o.updateWorldMatrix(true, true);
+    const w = new Wounds(o, r.armLength, new THREE.MeshStandardMaterial());
+    const at = r.joint('chest')!.getWorldPosition(new THREE.Vector3());
+    const spots = (): string[] => {
+      const out = new Set<string>();
+      const a = (w as unknown as { at: Float32Array }).at;
+      for (let i = 0; i < w.count; i++) out.add([0, 1, 2].map((k) => a[i * 3 + k].toFixed(3)).join());
+      return [...out];
+    };
+    for (let i = 0; i < MARKS; i++) w.add('gash', at.clone(), 1);
+    expect(w.count).toBe(MARKS);
+    expect(spots().length).toBeGreaterThan(MARKS * 0.7);
+    let patch: THREE.SkinnedMesh | null = null;
+    o.traverse((x) => { if (x.name === 'wounds') patch = x as THREE.SkinnedMesh; });
+    const array = patch!.geometry.attributes.position.array;
+    for (let i = 0; i < 200; i++) w.add('bite', at.clone(), i % 2 ? 1 : -1);
+    expect(w.count).toBe(MARKS);
+    expect(w.list().every((k) => k === 'bite')).toBe(true);
+    expect(patch!.geometry.attributes.position.array).toBe(array);
+    w.remove();
+  });
+
+  it('a body without skin to mark is left alone, and the same fight wounds the same places', () => {
+    expect(new Wounds(new THREE.Group(), 0.5, new THREE.MeshStandardMaterial()).add('bite', new THREE.Vector3(0, 1, 0), 1)).toBe(false);
+    const o = bodies.get('cast/walker.glb')!;
+    const r = FightRig.on(o)!;
+    const run = (): number[] => {
+      const w = new Wounds(o, r.armLength, new THREE.MeshStandardMaterial(), 5);
+      for (let i = 0; i < 6; i++) w.add('torn', new THREE.Vector3(0, 0.8 + i * 0.1, 0.1), i % 2 ? 1 : -1);
+      const at = Array.from((w as unknown as { at: Float32Array }).at);
+      w.remove();
+      return at;
+    };
+    expect(run()).toEqual(run());
+  });
+
+  it('light blows bruise until the skin gives, heavy ones split it, special ones tear, a grab bites', () => {
+    expect([woundKind('light', 1), woundKind('light', 0.3), woundKind('heavy', 1), woundKind('power', 1), woundKind('throw', 1)]).toEqual(['bruise', 'gash', 'gash', 'torn', 'bite']);
+  });
+
+  it('every drawing is there, clear at the edge of its tile, and shows no white (no bone)', () => {
+    const art = woundArt();
+    const { data, width, height } = art.map.image as unknown as { data: Uint8Array; width: number; height: number };
+    const tile = height / WOUND_KINDS.length;
+    for (let row = 0; row < WOUND_KINDS.length; row++) {
+      for (let col = 0; col < width / tile; col++) {
+        let seen = 0;
+        for (let j = 0; j < tile; j++) for (let i = 0; i < tile; i++) {
+          const o = ((row * tile + j) * width + col * tile + i) * 4;
+          const a = data[o + 3];
+          if (i < 2 || j < 2 || i > tile - 3 || j > tile - 3) expect(a).toBe(0);
+          if (a < 60) continue;
+          seen++;
+          expect(data[o + 1], WOUND_KINDS[row]).toBeLessThan(110);
+          expect(data[o + 2], WOUND_KINDS[row]).toBeLessThan(110);
+        }
+        expect(seen / tile ** 2, WOUND_KINDS[row]).toBeGreaterThan(0.05);
+      }
+    }
+    art.dispose();
   });
 
   it('drops and stains stay inside their fixed pools, land only on the ring, and a new match starts clean', () => {

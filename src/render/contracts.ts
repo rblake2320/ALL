@@ -102,7 +102,9 @@ export interface ZombieRig {
 export interface CharacterFactory {
   ready: Promise<void>;
   progress(): number;
-  create(app: ZombieAppearance, limbs: LimbState): ZombieRig;
+  /** `ring`: this one is a fighter in the arcade ring, the only place a beast body (shared/beastBodies.ts) is drawn.
+   *  `light`: always the small file of a two-file body, whatever the picture quality (the crowd behind the ropes). */
+  create(app: ZombieAppearance, limbs: LimbState, opts?: { ring?: boolean; light?: boolean }): ZombieRig;
   dispose(): void;
 }
 

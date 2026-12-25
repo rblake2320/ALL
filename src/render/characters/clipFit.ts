@@ -820,18 +820,27 @@ function work(poses: readonly Posed[], theirs: readonly Posed[], loops: boolean)
     return to.y < p.at[u].y && to.distanceTo(p.at[u]) > 0.97 * (p.at[u + 1].distanceTo(p.at[u]) + p.at[h.i].distanceTo(p.at[u + 1]));
   };
   // out of the arms' reach: bend forward from the hips, as far as the furthest place needs, for the whole clip
-  const spine = poses[0].id('spine');
-  for (let n = 0; n < 12 && spine >= 0 && poses.some((p, k) => jobs[k].some((h) => short(p, h))); n++) {
+  const [spine, neck] = [poses[0].id('spine'), poses[0].id('neck')];
+  let lean = 0;
+  for (; lean < LEAN && spine >= 0 && poses.some((p, k) => jobs[k].some((h) => short(p, h))); lean += 0.05) {
     for (const p of poses) {
       p.bend(spine, BY.setFromAxisAngle(AXIS.set(1, 0, 0), 0.05), 0);
       p.solve(spine);
     }
+  }
+  if (lean > 0 && neck >= 0) for (const p of poses) {
+    p.bend(neck, BY.setFromAxisAngle(AXIS.set(-1, 0, 0), HEAD_UP * lean), 0);
+    p.solve(neck);
   }
   poses.forEach((p, k) => {
     for (const h of jobs[k]) p.reach(h.i - 2, goal(p, h).clone(), SOFT);
   });
 }
 
+/** A body with short arms leans this far over its work at most (rad); what is still out of reach then is worked at a little nearer. */
+const LEAN = 0.3;
+/** This part of the lean the neck takes back: a body looks at its work, it does not put its face into it. */
+const HEAD_UP = 0.8;
 /** Arms stop this part of their length short of straight. */
 const SOFT = 0.06;
 
@@ -1050,6 +1059,33 @@ function even(poses: readonly Posed[], was: readonly { q: Q[]; y: number }[], lo
   for (const p of poses) p.solve();
 }
 
+/** Half a tile less half a wall (m): a body that stands or kneels in the middle of a tile has this much room behind it, and what it kneels at begins this far ahead. */
+const [BEHIND, AHEAD] = [0.44, 0.46];
+
+/** Long legs reach far back when a body kneels, into whatever is behind it. It comes closer to what it kneels at, as far as its knees have room. */
+function comeCloser(poses: readonly Posed[], kneeling: readonly number[], loops: boolean): void {
+  if (!kneeling.some((w) => w > 0.5)) return;
+  let [back, front] = [0, 0];
+  poses.forEach((p, k) => {
+    if (kneeling[k] <= 0.5) return;
+    for (const part of ['shin_L', 'shin_R', 'foot_L', 'foot_R'] as const) {
+      const i = p.id(part);
+      for (const h of p.body.hull[part] ?? []) {
+        const { z } = V1.copy(h).applyQuaternion(p.turn[i]).add(p.at[i]);
+        back = Math.min(back, z);
+        front = Math.max(front, z);
+      }
+    }
+  });
+  const step = Math.min(-BEHIND - back, AHEAD - front);
+  if (!(step > 0.005)) return;
+  const sure = blur(kneeling, 12, loops);
+  poses.forEach((p, k) => {
+    p.pelvis.z += step * sure[k];
+    p.solve();
+  });
+}
+
 /**
  * Tell every pose the axis its elbows bend about: the one the clip bends them about, evened over time and counted by how
  * far they are bent. A straight arm has no such axis of its own, and an elbow that had to choose one would flip.
@@ -1094,12 +1130,14 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
     readMine(at(k), my[k]);
   }
   const s = body.skeleton;
-  const was = my.map((p) => ({ q: p.q.map((q) => q.clone()), y: p.pelvis.y }));
+  const was = my.map((p) => ({ q: p.q.map((q) => q.clone()), y: p.pelvis.y, z: p.pelvis.z }));
   const loops = steps > 2 && my[0].q.every((q, i) => Math.abs(q.dot(my[steps].q[i])) > 1 - 1e-5);
   learnBends(my, loops);
   const ways = new Map<PartName, number>();
   for (const f of ['foot_L', 'foot_R'] as const) ways.set(f, waysOut(steps, (k) => my[k], f));
   if (seated) sit(my, seat);
+  /** How much the body kneels, at every key. */
+  const kneeling = my.map(() => 0);
   for (let k = 0; k <= steps; k++) {
     const [theirs, mine] = [their[k], my[k]];
     // 1: the hips lie on the floor (or a bed, or the bottom of a bath), and the feet do not carry
@@ -1115,6 +1153,7 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
         const flat = 1 - smooth(0.35, 0.55, Math.abs(V1.copy(theirs.at[i + 1]).sub(theirs.at[i]).normalize().y));
         const kneels = flat * (1 - smooth(0.06, 0.1, theirs.low(shin))) * (1 - lies) * (1 - Math.max(...stand.map((f) => f.sure)));
         rests.push([kneels, -mine.low(shin)]);
+        kneeling[k] = Math.max(kneeling[k], kneels);
       }
       const all = rests.reduce((sum, [w]) => sum + w, 0);
       let up = (rests.reduce((sum, [w, e]) => sum + w * e, 0) / Math.max(1e-6, all)) * Math.min(1, all);
@@ -1144,6 +1183,7 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
       if (below > 0.0005) p.reach(i - 2, GOAL.copy(p.at[i]).setY(p.at[i].y + below).clone());
     }
   }
+  comeCloser(my, kneeling, loops);
   for (const side of ['L', 'R'] as const) unflip(my, side);
   if (WORK_CLIPS.has(clip.name)) work(my, their, loops);
   for (const side of ['L', 'R'] as const) {
@@ -1165,7 +1205,7 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   const turns = s.names.map(() => new Float32Array((steps + 1) * 4));
   const hips = new Float32Array((steps + 1) * 3);
   const moved = s.names.map(() => false);
-  const shifted = my.some((p, k) => p.pelvis.y !== was[k].y);
+  const shifted = my.some((p, k) => p.pelvis.y !== was[k].y || p.pelvis.z !== was[k].z);
   for (let k = 0; k <= steps; k++) {
     const mine = my[k];
     mine.pelvis.toArray(hips, k * 3);

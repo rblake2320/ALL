@@ -168,6 +168,10 @@ exception):
    Before this (security review 2026-12-16), a file with the victim's seed, once imported and played, autosaved
    over the victim's world and its backup and purged its crash journal. Validation keeps a well-formed lineage
    (`[a-z0-9]{8,20}`) of a stored world and drops anything else (the world then falls back to its seed slots).
+   The profile economy keys its world registry the same way (`registryWorldId`, W-170 / D-091): an imported copy of
+   a world this profile created gets its own `imported` record, so it is still never reconciled (H-1) and never
+   downgrades the original. The original's record can only take eligibility away from the copy: a copy of a world
+   the profile saw cheating stays ineligible, whatever `cheated` says in the file.
 10. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 

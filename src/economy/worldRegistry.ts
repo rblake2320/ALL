@@ -6,16 +6,29 @@
  *                 reconciled (crash recovery), because only for them do we know the record was produced here.
  *  - 'imported' — the world arrived through the save importer (a file: possibly edited, possibly shared). Never
  *                 reconciled; the quest instances already in progress / recorded in the file at import (`pre`) are not
- *                 paid when they complete. Importing a file whose worldId matches a native world downgrades it.
+ *                 paid when they complete.
  *  - unregistered — a slot this profile never saw created (saved before this registry existed, or a file dropped
  *                 into the saves folder): new progress earns, nothing is reconciled.
  * `cheated` is sticky: once the profile saw a world flagged `flags.cheated`, editing the save back to `false` does
  * not make it eligible again.
  *
+ * Records are keyed by `registryWorldId(world)` (W-170, D-091): the world key (`quests.worldId`, else the seed) for a
+ * world made in-game, `<worldKey>.<lineage>` for an imported world (the importer stamps a fresh lineage on every
+ * import, D-090, persistence/lineage.ts). So an imported copy of a native world, which carries the native world's
+ * worldId, gets its OWN imported record and the native one is untouched. The EconomyService still lets the record of
+ * the world key take eligibility away from the copy (a sticky cheat flag, an older import's `pre`), never grant it.
+ * An import without a valid lineage (imported before D-090, or edited) is keyed by the world key alone and still
+ * downgrades a native world it matches (fail closed). World GRANT ids keep using the world key
+ * (`<worldKey>:<questId>:<instance>`, grants.ts): only the registry key changes.
+ *
  * The registry is local, unkeyed profile data like the ledger (M-1): it stops shared/forged save FILES, not a user
  * editing their own profile storage. Bounded (MAX_WORLDS, oldest evicted first; an evicted world simply becomes
  * unregistered, which only ever removes eligibility — fail closed).
  */
+import type { WorldState } from '../sim/types';
+import { worldLineage } from '../persistence/lineage';
+import { worldKey, type WorldLike } from './grants';
+
 export const WORLD_REGISTRY_VERSION = 1;
 export const MAX_WORLDS = 512;
 export const MAX_PRE = 64;
@@ -68,6 +81,18 @@ function evict(r: WorldRegistry): WorldRegistry {
 
 export function isWorldId(id: unknown): id is string {
   return typeof id === 'string' && ID_RE.test(id);
+}
+
+/**
+ * The registry key of a world (W-170, see the header): `worldKey(world)`, followed by `.<lineage>` when the world
+ * carries a valid import lineage. The world key is shortened, never the lineage, so the key stays ≤ 96 chars and an
+ * imported world's key always ends in its own lineage (two imports never share a record).
+ */
+export function registryWorldId(world: WorldLike | null | undefined): string | null {
+  const wk = worldKey(world);
+  if (!wk) return null;
+  const lineage = worldLineage(world as Pick<WorldState, 'lineage'> | null | undefined);
+  return lineage ? `${wk.slice(0, 96 - lineage.length - 1)}.${lineage}` : wk;
 }
 
 /** A world this profile created. Never overrides an 'imported' or 'cheated' record (fail closed). */

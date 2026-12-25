@@ -48,7 +48,7 @@ import { BODY_PREFIX, BODY_UNLOCKS_LIVE, PET_VARIANTS_LIVE, buyLockFor, isUsable
 import { evaluateState, freshDailyState, observeEvents, rollover, sanitizeDailyState, viewTasks, dueGrants, type DailyState, type GrantDue } from './daily';
 import { grantsFromEvents, reconcileGrants, worldCheated, worldKey, type WorldLike } from './grants';
 import { alreadyPaid, profileGrantOf, withinDailyCap, type ProfileGrant } from './grantPolicy';
-import { emptyRegistry, grantIdsInWorld, isCheated, isPreexisting, markCheated, mayReconcile, registerImported, registerNative, sanitizeRegistry, type WorldRegistry } from './worldRegistry';
+import { emptyRegistry, grantIdsInWorld, isCheated, isPreexisting, markCheated, mayReconcile, registerImported, registerNative, registryWorldId, sanitizeRegistry, type WorldRegistry } from './worldRegistry';
 import { LedgerStore, type LedgerState } from './ledgerStore';
 import { ENTITLEMENT_RE } from './ledger';
 import { isServerOnlyEntitlement, localEntitlements } from './entitlements';
@@ -615,10 +615,10 @@ export class EconomyService implements EconomyFacade {
     try {
       this.reconcileWorld(sim);
       if (this.ineligible(sim.state)) return;
-      const wid = worldKey(sim.state);
+      const ids = this.registryIds(sim.state);
       for (const g of grantsFromEvents(events, sim.state)) {
         // Progress that was already inside an imported file is not paid (only progress made here earns).
-        if (isPreexisting(this.registry, wid, g.grantId)) continue;
+        if (ids.some((id) => isPreexisting(this.registry, id, g.grantId))) continue;
         this.enqueueWorldGrant(g, g.grantId.includes(':milestone:') || g.grantId.includes(':promotion:') || g.grantId.includes(':skill:') ? 'achievement' : 'quest', false);
       }
       this.rotate();
@@ -696,19 +696,22 @@ export class EconomyService implements EconomyFacade {
   /** New game on THIS profile (lifecycle.startGame): the only worlds whose recorded grants are ever reconciled. */
   registerNewWorld(world: WorldLike | null | undefined): void {
     this.worldOp((r) => {
-      const id = worldKey(world);
+      const id = registryWorldId(world);
       return !!id && registerNative(r, id, this.now());
     });
   }
 
   /**
    * A world that arrived through the save importer (controller.importSave). Never reconciled, and every quest
-   * instance already in progress / recorded in the file is not paid when it completes. Never throws.
+   * instance already in progress / recorded in the file is not paid when it completes. Recorded under its own
+   * registry key (`<worldKey>.<lineage>`, W-170), so a copy of a native world never downgrades that world. Never throws.
    */
   noteImportedWorld(world: WorldLike | null | undefined): void {
     this.worldOp((r) => {
-      const id = worldKey(world);
-      return !!id && registerImported(r, id, grantIdsInWorld(world, id), this.now());
+      const id = registryWorldId(world);
+      const wk = worldKey(world);
+      // `pre` holds world GRANT ids, which the sim builds from the world key, not from the registry key.
+      return !!id && !!wk && registerImported(r, id, grantIdsInWorld(world, wk), this.now());
     });
   }
 
@@ -729,14 +732,29 @@ export class EconomyService implements EconomyFacade {
     }
   }
 
-  /** Cheated per the save (a `true` is believed and remembered) OR per the profile's sticky record. */
+  /**
+   * Registry records that speak for this world (W-170, D-091): its own (`registryWorldId`) and, for an imported world,
+   * the record of the world key it was copied from. The extra record only ever takes eligibility away (fail closed): a
+   * copy of a world the profile saw cheating stays ineligible even with `cheated: false` in the file, and the "already
+   * in the file" list of an import recorded under the plain world key (before W-170) still applies. Reconciliation
+   * uses the own record alone, which is never native for an imported world.
+   */
+  private registryIds(state: WorldLike | null | undefined): string[] {
+    const id = registryWorldId(state);
+    if (!id) return [];
+    const wk = worldKey(state);
+    return wk && wk !== id ? [id, wk] : [id];
+  }
+
+  /** Cheated per the save (a `true` is believed and remembered) OR per the profile's sticky record(s). */
   private ineligible(state: WorldLike | null | undefined): boolean {
-    const id = worldKey(state);
+    const ids = this.registryIds(state);
+    const own = ids[0] ?? null;
     if (worldCheated(state)) {
-      if (id && !isCheated(this.registry, id)) this.worldOp((r) => markCheated(r, id, this.now()));
+      if (own && !isCheated(this.registry, own)) this.worldOp((r) => markCheated(r, own, this.now()));
       return true;
     }
-    return isCheated(this.registry, id);
+    return ids.some((id) => isCheated(this.registry, id));
   }
 
   private enqueueWorldGrant(g: { grantId: string; bones: number; reason: string; entitlements?: string[] }, source: 'quest' | 'achievement', quiet: boolean): void {
@@ -794,7 +812,7 @@ export class EconomyService implements EconomyFacade {
     const st = sim.state as object | null;
     if (!st || this.reconciledWorlds.has(st)) return;
     this.reconciledWorlds.add(st);
-    if (this.ineligible(sim.state) || !mayReconcile(this.registry, worldKey(sim.state))) return;
+    if (this.ineligible(sim.state) || !mayReconcile(this.registry, registryWorldId(sim.state))) return;
     // Amounts/entitlements come from the quest DEFINITIONS, never from the (editable) save record.
     for (const g of reconcileGrants(sim.state)) this.enqueueWorldGrant(g, 'quest', true);
   }

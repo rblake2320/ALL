@@ -33,3 +33,26 @@ export function worldLineage(world: Pick<WorldState, 'lineage'> | null | undefin
   const l = world?.lineage;
   return typeof l === 'string' && LINEAGE_RE.test(l) ? l : null;
 }
+
+/**
+ * Rollback guard (D-091). A build that does not know `lineage` drops it on load (validation keeps only known fields),
+ * names the session from the seed again, and could autosave an imported world into another world's slot. So a world
+ * WITH a lineage is stored at its world schema + LINEAGE_SCHEMA_OFFSET, in the header and in the payload alike: every
+ * build before this rule only accepts versions up to its own schema, so it refuses such a save as a newer game's
+ * ("update the game") instead of loading it. Worlds without a lineage, every world made in the game, are stored at the
+ * plain schema exactly as before, and in memory every world keeps the plain schema.
+ *
+ * An offset (not "+1") so a marked save can never be mistaken for a real future world schema.
+ */
+export const LINEAGE_SCHEMA_OFFSET = 100;
+
+/** The schema version a world is stored at (header and payload): its world schema, plus the offset with a lineage. */
+export function storedSchemaVersion(worldSchema: number, world: Pick<WorldState, 'lineage'>): number {
+  return worldLineage(world) !== null ? worldSchema + LINEAGE_SCHEMA_OFFSET : worldSchema;
+}
+
+/** The world schema of a stored version, and whether the save was marked as carrying a lineage. */
+export function worldSchemaOf(stored: number): { schema: number; lineage: boolean } {
+  return stored > LINEAGE_SCHEMA_OFFSET ? { schema: stored - LINEAGE_SCHEMA_OFFSET, lineage: true } : { schema: stored, lineage: false };
+}
+

@@ -21,7 +21,7 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
-import { fitClip, measureFitBody, withHands, type FitBody } from './clipFit';
+import { fitClip, measureFitBody, roomToCarry, withHands, type FitBody } from './clipFit';
 import { stripClip } from './clips';
 import { bindBelonging, type BelongingBinding } from './belongings';
 import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
@@ -595,8 +595,13 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   };
   const belonging = bindBelonging(id, scene, bodyMesh, hands, fit);
   if (belonging) heldProps = [...heldProps, belonging.binding];
+  /** The arm that carries has room beside this body as it stands; worked out when the first of them is made. */
+  let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, carryPose, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging,
+    get carryPose(): Map<string, THREE.Quaternion> {
+      return (carrying ??= fit ? roomToCarry(carryPose, fit, tpl.clip('idle')) : carryPose);
+    },
     has: (name: AnyAnimState): boolean => clips.has(name) || classic?.clips.has(name) === true,
     clip(name: AnyAnimState): THREE.AnimationClip | null {
       const have = clips.get(name);

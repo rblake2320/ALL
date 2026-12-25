@@ -86,12 +86,14 @@ describe('coalescing policy', () => {
   });
 
   it('coalesceSaveRequests keeps the strongest lock policy and the known play time; imports never merge', () => {
-    const base = { id: 's', name: 'n', payloadText: '{}', meta: { householdName: 'h', memberNames: [], day: 1, timeLabel: '', funds: 0, lotValue: 0, thumbnail: null } };
+    const base = { id: 's', name: 'n', payloadText: '{}', schemaVersion: 3, meta: { householdName: 'h', memberNames: [], day: 1, timeLabel: '', funds: 0, lotValue: 0, thumbnail: null } };
     const manual = { ...base, autosave: false, waitForLock: true, playMinutes: 42, createdAt: null, createOnly: false };
     const auto = { ...base, payloadText: '{"a":1}', autosave: true, waitForLock: false, playMinutes: null, createdAt: null, createOnly: false };
     const merged = coalesceSaveRequests(manual, auto);
     expect(merged).not.toBeNull();
     expect(merged!.payloadText).toBe('{"a":1}'); // latest world
+    // the header version travels with its payload (a lineage world is stored at schema + 100: lineage.ts)
+    expect(coalesceSaveRequests(manual, { ...auto, schemaVersion: 103 })!.schemaVersion).toBe(103);
     expect(merged!.waitForLock).toBe(true); // a manual save never degrades to fail-fast
     expect(merged!.playMinutes).toBe(42);
     expect(coalesceSaveRequests(auto, { ...auto, playMinutes: 7 })!.waitForLock).toBe(false);

@@ -162,7 +162,7 @@ export function isPosedRestSlot(s: SlotSpec): boolean {
 /** How far a lying back presses into the mattress / lining (m). */
 export const LIE_SINK = 0.01;
 /** Lie lift limits (m). */
-export const LIE_LIFT_MIN = -0.05;
+export const LIE_LIFT_MIN = -0.14; // a wide dress or a cape under the back gives way
 export const LIE_LIFT_MAX = 0.1;
 
 /**

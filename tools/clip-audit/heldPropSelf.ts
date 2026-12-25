@@ -27,6 +27,8 @@ export interface PropSelf {
   t: number;
   /** Prop vertices sampled (0 = put away / no prop). */
   verts: number;
+  /** How far behind the body's root the prop reaches (m). */
+  behind: number;
 }
 
 /** `side` = 'L' | 'R' of the holding hand. */
@@ -34,7 +36,7 @@ export async function propSelf(body: BodyId, anim: AnimState, side: 'L' | 'R', s
   const lr = await rigFor({ body, height });
   const isProp = (l: string): boolean => boneOf(l) === `heldProp_${side}`;
   const arm = new RegExp(`^(upperarm|upper_arm|arm|forearm|hand|prop|shoulder|clavicle)_${side}$`);
-  const out: PropSelf & { clip: string } = { mm: 0, part: '-', t: 0, verts: 0, clip: anim };
+  const out: PropSelf & { clip: string } = { mm: 0, part: '-', t: 0, verts: 0, behind: 0, clip: anim };
   poseRig(lr, { anim }, ORIGIN, 0);
   const dur = playingDuration(lr);
   for (let i = 0; i < samples; i++) {
@@ -47,6 +49,7 @@ export async function propSelf(body: BodyId, anim: AnimState, side: 'L' | 'R', s
     if (rest.mesh.tri.length === 0) continue;
     const p = penetration(makeSolid(s.body, false), rest, { aFilter: isProp, oneWay: true });
     out.verts = Math.max(out.verts, p.aTested);
+    for (let k = 0; k < s.body.vLabel.length; k++) if (isProp(s.body.labels[s.body.vLabel[k]])) out.behind = Math.max(out.behind, -s.body.pos[k * 3 + 2]);
     if (p.maxDepthMm > out.mm) {
       out.mm = p.maxDepthMm;
       out.part = p.deepest?.bLabel ?? '-';
@@ -55,6 +58,9 @@ export async function propSelf(body: BodyId, anim: AnimState, side: 'L' | 'R', s
   }
   return out;
 }
+
+/** From the middle of a tile to the wall behind it, and the audit's threshold (m). */
+const BEHIND = 0.5 + 0.015;
 
 /** Deepest the prop may sit in its own body (mm): the audit's penetration FAIL threshold. */
 export const PROP_SELF_MAX_MM = 15;
@@ -73,7 +79,8 @@ export interface FitRow {
  *   hands-down prone -> back, away · supine -> chest, away · seated (sit*) -> away (a chair, a table or a vehicle is
  *   around the body) · every other clip -> hand, back (worn props only), away - but the idle's spot first, so a prop
  *   that cannot hang in the idle hand is worn the same way in every standing clip instead of swapping at each one.
- * A candidate is accepted when the prop stays within PROP_SELF_MAX_MM of the body surface over the whole clip.
+ * A candidate is accepted when the prop stays within PROP_SELF_MAX_MM of the body surface over the whole clip, and, on the
+ * back of a body that has it as an object of its own, inside the tile the body stands on.
  * Measuring mutates the rule's live stow map; it is left holding the chosen table.
  */
 export async function chooseFit(body: BodyId, samples = 6): Promise<Record<string, FitRow>> {
@@ -88,7 +95,9 @@ export async function chooseFit(body: BodyId, samples = 6): Promise<Record<strin
     if (spot === 'away') return 0;
     if (spot === 'hand') live.delete(clip as AnyAnimState);
     else live.set(clip as AnyAnimState, spot);
-    return (await propSelf(body, anim, side, samples, 0.5, spot !== 'hand')).mm;
+    const m = await propSelf(body, anim, side, samples, 0.5, spot !== 'hand');
+    // a body that bends swings what it wears on its back into the wall behind its tile
+    return own && spot === 'back' && m.behind > BEHIND ? Infinity : m.mm;
   };
   const order: AnimState[] = ['idle' as AnimState, ...ALL_CLIPS.filter((a) => a !== 'idle')];
   for (const anim of order) {

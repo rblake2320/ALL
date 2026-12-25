@@ -152,7 +152,7 @@ allow-list row changed for it.
    the knees up are untouched). Classic: the missing leg's meshes were already hidden; its shin / foot bones kept
    animating and dragged the morph-collapsed (zero-area) shin stitch seams to −14…−17 mm. The classic rig now
    collapses the lost shin onto the knee like the cast rig (prosthetic legs keep it; the thigh stump is unaffected).
-3. **Floor-contact lift** (`plan.ts FLOOR_CONTACT_LIFT`, model units × height scale, crawl only): classic 14 mm
+3. **Floor-contact lift** (since D-104 the fitter does this for every clip and body, and the table is gone) (`plan.ts FLOOR_CONTACT_LIFT`, model units × height scale, crawl only): classic 14 mm
    (palms planted 13–16 mm deep), shield 15.5, runner 15.5, thief 19, granny 9.5, fortune 20.5, tourist 21.5 (belly /
    chest contact). Hand bones move by exactly that and nothing else.
 4. **Audit** (`tools/clip-audit/rigs.ts`). `poseRig` maps t through `auditClipTime`: looping clips (LoopRepeat) wrap
@@ -219,14 +219,39 @@ journals are unaffected; object GLB changes are visual only.
 
 ## Gate
 
-`tests/unit/clip-audit/gate-{slotsA,slotsB,social,floor}.test.ts` (every scenario × classic + mascot, 2 clip times,
-renderer fits; files run in parallel, ≈ 8 min wall on a loaded 4-core box — sampled on purpose, the 21,216-job full
-matrix is the Spark2 nightly) and `gate-static.test.ts` (static checks + doorways for all 26 bodies, ≈ 5 s). A
-penetration over 15 mm fails unless `tools/clip-audit/allowlist.ts` has a row for (check, clip, body) — one row per
-measured exception, capped at the measured worst × 1.1 + 3 mm, each pointing at a cause (finding, class, owner,
-reason). So a clip / body that is clean today fails the day it starts clipping, and a documented exception that gets
-worse fails too. When an owner lands a fix: remove the cause's rows, rerun with `CLIP_GATE_DUMP=1` to regenerate the
-remaining rows from `dev/out/clip-audit/gate-*.json`.
+`tests/unit/clip-audit/gate-{slotsA,slotsB,social,floor}.test.ts` (`npm run clip:gate`: 301 scenes × 14 looks = 4,214 evaluations: the classic, the
+mascot, and the five premium and every rebuilt body at both levels of detail; 2 clip times, renderer fits) and `gate-static.test.ts` (static checks +
+doorways for all 26 bodies, ≈ 5 s). A penetration over 15 mm fails unless `tools/clip-audit/premiumBaseline.json` has a row for exactly this check, in
+this scene, on this look, capped at what was measured × 1.1 + 3 mm and pointing at a cause (finding, class, owner, reason). So a scene / body that is
+clean today fails the day it starts clipping, and a documented exception that gets worse fails too.
+
+The rows are measured together, on one commit, about 25 minutes on four cores:
+
+```
+export CLIP_SOURCE_SHA=$(git rev-parse HEAD)
+npx vite-node tools/clip-audit/recordBaseline.ts slotsA slotsA.json     # and slotsB, social, floor; two at a time
+npx vite-node tools/clip-audit/admitBaseline.ts fresh.json slotsA.json slotsB.json social.json floor.json
+```
+
+Compare `fresh.json` with the committed file before replacing it: a row that is new or deeper is a change to look at, not a number to accept.
+
+## 2026-12-25: movements fitted to the body (W-194, D-104)
+
+`src/render/characters/clipFit.ts` solves every clip for the body that plays it. Recorded on e484221, cases over 15 mm that are accepted, before and after:
+
+| look | before | after | what is left |
+|---|---:|---:|---|
+| The Sexton, detailed / light | 190 / 186 | 50 / 50 | back pressed into soft seats, `clean` at a counter, hug |
+| Lowside | 239 / 219 | 155 / 104 | he is 1.08 m wide with his arms down: in a niche one tile wide his hands are in its walls (67 and 52 of these rows) |
+| Night Shift | 158 / 155 | 31 / 28 | |
+| Bed Nine | 193 / 183 | 36 / 29 | |
+| The Drowned | 248 / 234 | 106 / 103 | as Lowside (46 and 43 rows); a plate against the monitor of the PC desk |
+| The Walker, old model → new | 203 | 39 / 37 | back 17 to 35 mm into sofas and pews; `clean` at a counter |
+
+Until now the classic and the mascot had 116 patterns ("any `pickup` at any slot up to 135 mm") in place of measured rows; they have exact rows like everybody else.
+
+Not solved here: two bodies that touch (hug, kiss: F1b), `clean` used at counters and `pickup` off a table (both bend to the floor: F2b), a head larger than the
+space above a desk, soft furniture that does not give. The first two need clips of their own.
 
 ## Coverage
 

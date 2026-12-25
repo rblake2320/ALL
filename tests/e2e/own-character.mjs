@@ -129,6 +129,18 @@ try {
   check(`size goes down and back to "${back.label}"`, Math.abs(again.height - back.height) < 0.001, `${again.height}`);
 
   // ───────── layout ─────────
+  // measured in the same instant the bar gets narrower, before the page can react
+  const narrow = await page.evaluate(() => {
+    const thumb = document.querySelector('[data-testid="own-edit"] .ui-seg__thumb');
+    const bar = thumb.parentElement;
+    const share = () => thumb.getBoundingClientRect().width / bar.getBoundingClientRect().width;
+    const before = share();
+    bar.style.width = `${bar.getBoundingClientRect().width / 2}px`;
+    const after = share();
+    bar.style.width = '';
+    return { before, after };
+  });
+  check('the highlight of a tab bar keeps to its bar when that gets narrower', Math.abs(narrow.after - narrow.before) < 0.02, JSON.stringify(narrow));
   for (const [w, h] of [[360, 740], [768, 1024], [1920, 1080], [640, 360]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(900);

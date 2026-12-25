@@ -1,7 +1,7 @@
 /**
  * Sky dome: gradient (horizon → zenith, fog colour below the horizon so terrain fades seamlessly), hashed
  * twinkling stars, a cratered moon disc with halo, and a soft sun glow. Follows the camera. (Image-based
- * lighting comes from a dim RoomEnvironment PMREM — see lighting.ts.)
+ * lighting comes from a dim picture of its own — see softLight.ts.)
  */
 import * as THREE from 'three';
 

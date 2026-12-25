@@ -22,6 +22,23 @@ over the live files (GLBs, thumbnails, manifest last). A failed check publishes 
 byte-identical across rebuilds (no clocks, no RNG; `cmp` two `--out-dir` builds); the WEBP thumbnails are Cycles
 renders on one CPU thread (multi-threaded denoising is not repeatable) and are byte-identical too.
 
+## Rebuilt bodies (W-190, D-103)
+The 25 bodies are being replaced one at a time by new sculpts under the same id, so saves, presets and look codes keep working. A rebuilt
+body is NOT built by `build_cast.py` (it refuses the ids that have a detailed file) but by the premium scripts, from a rigged master in
+the owner's asset bank:
+
+```
+python3 tools/blender/cast/premium/prep_source.py -- --id walker --master <master>.glb --out <dir> --tris 40000 --tex 2048 --low-tris 8800 \
+    --touch tools/blender/cast/premium/touch_ups/walker.json
+python3 tools/blender/cast/premium/build_premium.py -- --src <dir> --set creator --only walker
+```
+
+It writes `<id>.glb` (the light file, in the old file's place and inside the old limits: what Low and Medium load), `<id>_high.glb` (30,000
+triangles, 2K colour: High and Ultra), the thumbnail, and the body's entry in `public/assets/manifest.cast.json` with `high` and
+`highBytes`. Limits: `premium/creator.json`; per-body settings: `PROFILES` in `premium/build_premium.py`; origin of every source:
+`premium/CREATOR_PROVENANCE.md`. Rebuilt on Linux the files are byte-identical; the kit's pin in `toolchains.json` still names Windows,
+for the bodies that have not been rebuilt.
+
 ## Pipeline (lib/)
 
 | step | module | what |

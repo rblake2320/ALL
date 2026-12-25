@@ -473,9 +473,14 @@
 
 /* ═════════════════════════════ New game ═════════════════════════════ */
 .sh-newgame {
+  /* the space round the sheet and inside it: the last row reaches out over both */
+  --page: 1.5rem;
+  --sheet-t: 1.75rem;
+  --sheet-x: 2.25rem;
+  --sheet-b: 1.5rem;
   display: flex;
   flex-direction: column;
-  padding: 1.5rem;
+  padding: var(--page);
   overflow-y: auto;
   background: radial-gradient(ellipse at 50% 40%, rgba(16, 12, 22, 0.5), rgba(9, 6, 13, 0.86));
 }
@@ -485,7 +490,7 @@
   margin: auto;
   flex-shrink: 0;
   width: min(60rem, 100%);
-  padding: 1.75rem 2.25rem 1.5rem;
+  padding: var(--sheet-t) var(--sheet-x) var(--sheet-b);
   border-radius: var(--r-xl);
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(102, 85, 126, 0.25), transparent 60%),
@@ -647,20 +652,28 @@ html.ui-low-fx .sh-newgame__sheet {
   color: var(--text-muted);
   animation: ui-fade-in var(--dur-slow) var(--ease-out) both;
 }
+/* The way on is always in sight: the page may be longer than the window, its last row stays at the bottom of it. */
 .sh-newgame__foot {
+  position: sticky;
+  bottom: calc(-1 * var(--page));
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-top: 1.25rem;
+  margin: 1.25rem calc(-1 * var(--sheet-x)) calc(-1 * var(--sheet-b));
+  padding: 0.875rem var(--sheet-x) 1rem;
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
+  border-top: 1px solid var(--border-subtle);
+  background: rgb(24, 19, 33);
 }
 
 @media (max-aspect-ratio: 16/9.6), (max-height: 760px) {
   .sh-newgame {
-    padding: 1rem;
-  }
-  .sh-newgame__sheet {
-    padding: 1.25rem 1.75rem 1.125rem;
+    --page: 1rem;
+    --sheet-t: 1.25rem;
+    --sheet-x: 1.75rem;
+    --sheet-b: 1.125rem;
   }
   .sh-newgame__head {
     margin-bottom: 1rem;
@@ -960,8 +973,8 @@ html.reduce-motion .sh-toast .ui-toast__progress {
     aspect-ratio: auto;
     height: max(7rem, 64px);
   }
-  .sh-newgame__sheet {
-    padding-inline: max(1rem, 10px);
+  .sh-newgame {
+    --sheet-x: max(1rem, 10px);
   }
 }
 .sh-lot__name,
@@ -972,10 +985,10 @@ html.reduce-motion .sh-toast .ui-toast__progress {
 /* ── New game: short windows / large UI scales (rem-based so the UI scale counts) ── */
 @container shellscreen (max-height: 50rem) {
   .sh-newgame {
-    padding: 0.75rem;
-  }
-  .sh-newgame__sheet {
-    padding: 1rem 1.5rem 1rem;
+    --page: 0.75rem;
+    --sheet-t: 1rem;
+    --sheet-x: 1.5rem;
+    --sheet-b: 1rem;
   }
   .sh-newgame__head {
     margin-bottom: 0.75rem;
@@ -1060,6 +1073,17 @@ html.reduce-motion .sh-toast .ui-toast__progress {
   .sh-newgame__foot .ui-btn {
     min-height: 44px;
     font-size: max(var(--fs-md), 15px);
+  }
+  /* a phone has no Escape key, and without the hint both labels fit in full */
+  .sh-newgame__foot {
+    gap: 0.375rem;
+    --sheet-x: 0.75rem;
+  }
+  .sh-newgame__foot .ui-btn__kbd {
+    display: none;
+  }
+  .sh-newgame__foot .ui-btn {
+    padding-inline: 0.75rem;
   }
   /* New Game: a lot's tag wraps inside its card instead of being cut ("MOVE-IN READY (SA…" at 844×390) */
   .sh-lot__tag.ui-badge {

@@ -237,7 +237,7 @@ export const en = {
   'story.act1.scrub.beat': 'You smell like a freshly dug flowerbed (not the nice kind). Put a shower in the back room and wash off the cemetery.',
   'story.act1.scrub.step.shower': 'Buy and place a shower',
   'story.act1.scrub.step.wash': 'Take a shower',
-  'story.act1.scrub.step.preserve': 'Restore Freshness once',
+  'story.act1.scrub.step.preserve': 'Use the Preservative Spray from the fridge',
   'story.act1.patch.title': 'Patch the Place',
   'story.act1.patch.beat': 'The wind whistles through the walls, and so do the raccoons. Put up some walls of your own and drag in a few pieces of furniture.',
   'story.act1.patch.step.walls': 'Build 4 wall segments',

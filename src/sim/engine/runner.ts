@@ -8,6 +8,7 @@ import { TICK_MINUTES } from '../types';
 import { dirToFacing } from '../../shared/dimensions';
 import { ENGINE_INTERACTIONS, PRIORITY } from '../vocabulary';
 import {
+  HOLD_AFTER_ORDER_MIN,
   AUTONOMY_BACKOFF_MAX,
   AUTONOMY_BACKOFF_MIN,
   EXIT_PHASE_MIN,
@@ -29,7 +30,7 @@ import { recordFault } from './faults';
 import { recordCompletion } from './repetition';
 import { addMoodlet, addXp, changeNeed, isNeedId, isSkillId, needCap } from './needs';
 import { addInUse, objectName, releaseAllFor, releaseSlot, removeInUse, reserveSlot, tryObjectDef } from './objects';
-import { requeueCopy } from './queue';
+import { holdFreeWill, requeueCopy } from './queue';
 import { resolveStage, stagePowerReason, type Resolution } from './stages';
 import { approachingMe, closeEnoughToTalk, engageOrWait, engagesTarget, partnerName, preparePair, targetBusyReason } from './socials';
 import { socialGate } from './socialGate';
@@ -838,6 +839,7 @@ export function finishRun(eng: Engine, agent: AgentState, outcome: Outcome, reas
       agent.posY = 0;
     }
     if (outcome === 'complete' && run.source === 'auto') agent.status.autonomyFails = 0;
+    if (outcome === 'complete' && run.source === 'player' && run.params._stay === true && isHouseholdAgent(eng, agent)) holdFreeWill(eng, agent, HOLD_AFTER_ORDER_MIN);
     // partner: either ending ends both
     if (run.partnerId) {
       const p = eng.state.agents[run.partnerId];

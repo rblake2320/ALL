@@ -101,6 +101,8 @@ export interface BelongingBinding {
   grip: Grip;
   /** The arm that carries it: upper arm, forearm, hand (bone turns). */
   arm: readonly [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion];
+  /** How the shoulder stood in the rig when that was worked out: the arm stays upright while the body leans. */
+  shoulder: THREE.Quaternion;
 }
 
 /** Put a body's belonging into its hand (its template, at rest). Null: it has none, or no hand that could hold it. */
@@ -109,6 +111,8 @@ export function bindBelonging(body: CastBodyId, scene: THREE.Object3D, mesh: THR
   const hand = rule && hands.find((h) => h.side === rule.side);
   const bone = hand && scene.getObjectByName(`hand_${hand.side}`);
   if (!rule || !hand || !bone) return null;
+  const have = bound.get(scene);
+  if (have) return have;
   const thing = belonging(rule.id);
   const radius = thing.grip * rule.size;
   const { at, up } = fistFrame(hand, radius);
@@ -132,8 +136,11 @@ export function bindBelonging(body: CastBodyId, scene: THREE.Object3D, mesh: THR
     return null;
   }
   const inBone = points.map((p) => bone.worldToLocal(p.clone()));
-  return { side: hand.side, binding, grip: gripOf(hand, radius), arm: carryingArm(scene, hand, up, fit, inBone) };
+  const out: BelongingBinding = { side: hand.side, binding, grip: gripOf(hand, radius), arm: carryingArm(scene, hand, up, fit, inBone), shoulder: scene.getObjectByName(`upperarm_${hand.side}`)!.parent!.getWorldQuaternion(new THREE.Quaternion()) };
+  bound.set(scene, out);
+  return out;
 }
+const bound = new WeakMap<THREE.Object3D, BelongingBinding>();
 
 /** Places on a shape, evenly taken. */
 function places(g: THREE.BufferGeometry): THREE.Vector3[] {

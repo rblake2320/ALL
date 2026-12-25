@@ -279,14 +279,16 @@ function findHand(mesh: THREE.SkinnedMesh, side: HandSide): { hand: Hand; weight
   const reach = farthest(webs.map(base)).normalize();
   const order = [...webs].sort((a, b) => base(a).dot(reach) - base(b).dot(reach));
   let thumb: Web | null = null;
-  let most = webs.length > 4 ? -Infinity : 1; // of four, all may be fingers
+  let most = -Infinity;
   if (webs.length > 3) for (const t of [order[0], order[order.length - 1]]) {
     const four = order.filter((w) => w !== t);
     const f = frame(four, t);
     const gap = Math.abs(farthest(four.map(base)).length()) / (four.length - 1);
     const behind = (mean(four.map(base)).dot(f.along) - base(t).dot(f.along)) / Math.max(1e-4, gap);
     const turned = heading(t).angleTo(mean(four.map(heading)));
-    const score = 1.2 * turned + 0.6 * THREE.MathUtils.clamp(behind, -1, 1.5) + 0.9 * f.palm.x * (side === 'L' ? -1 : 1);
+    const apart = 1.2 * turned + 0.6 * THREE.MathUtils.clamp(behind, -1, 1.5);
+    if (webs.length === 4 && apart < 0.6) continue; // four of a kind: a hand without a thumb
+    const score = apart + 0.9 * f.palm.x * (side === 'L' ? -1 : 1);
     if (score > most) [most, thumb] = [score, t];
   }
   const fours = order.filter((w) => w !== thumb).slice(0, 4);
@@ -424,12 +426,16 @@ function farthest(points: readonly V[]): V {
  * the hands whose fingers were found (none, one or both).
  */
 export function growFingers(mesh: THREE.SkinnedMesh): Hand[] {
+  const have = grown.get(mesh);
+  if (have) return have;
   const found = (['L', 'R'] as const).flatMap((side) => {
     if (mesh.skeleton.bones.some((b) => b && FINGER_BONE.test(b.name) && b.name.endsWith(side))) return []; // has them already
     const f = findHand(mesh, side);
     return f ? [f] : [];
   });
-  if (!found.length) return [];
+  const hands = found.map((f) => f.hand);
+  grown.set(mesh, hands);
+  if (!found.length) return hands;
   const old = mesh.skeleton;
   const bones = [...old.bones];
   const inverses = old.boneInverses.map((m) => m.clone());
@@ -477,8 +483,10 @@ export function growFingers(mesh: THREE.SkinnedMesh): Hand[] {
   const skeleton = new THREE.Skeleton(bones, inverses);
   old.dispose();
   mesh.bind(skeleton, mesh.bindMatrix);
-  return found.map((f) => f.hand);
+  return hands;
 }
+/** What was found, for a body that is asked for again. */
+const grown = new WeakMap<THREE.SkinnedMesh, Hand[]>();
 
 // ───────────────────────────── poses ─────────────────────────────
 
@@ -508,7 +516,7 @@ export const HAND_POSES = {
 export type HandPoseName = keyof typeof HAND_POSES;
 
 /** How far a joint may turn from how it was sculpted (rad): back a little, and to a fist. */
-const [BACK, CLOSED] = [-0.6, 1.9];
+const [BACK, CLOSED] = [-0.8, 1.9];
 
 /** Turns of one finger's joints for a pose, from how the hand was sculpted. */
 export function turnsFor(finger: Finger, p: HandPose): [number, number, number] {

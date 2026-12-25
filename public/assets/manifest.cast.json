@@ -51,15 +51,15 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 16242712,
+  "totalBytes": 16242732,
   "highBytes": 5175744,
   "bodies": [
     {
       "id": "walker",
       "file": "models/characters/cast/walker.glb",
-      "bytes": 570256,
-      "sha256": "0bfd2c61f4ca27f9769a1c09e3151ab84c3620b3732f1c10473b84eeab9071c6",
-      "sourceSha256": "9ee5ff441ff20014b4a57c1fe529f48804ef9c427e513da5c2d36dd87a3b4596",
+      "bytes": 570276,
+      "sha256": "1da1e3f37fc346dcedea484a6544e89ec228664c201cc31a4bf775d5503138c1",
+      "sourceSha256": "28597673f2966c4f2804e50909a64992d4a3ecfaa1bbd24e9a1627e38f9e19aa",
       "triangles": 8800,
       "height": 1.72,
       "headTop": 1.72,
@@ -123,7 +123,7 @@
             512,
             512
           ],
-          "bytes": 37690
+          "bytes": 37687
         },
         {
           "size": [
@@ -137,7 +137,7 @@
             1024,
             1024
           ],
-          "bytes": 148474
+          "bytes": 148500
         }
       ],
       "limbCollapse": {
@@ -439,8 +439,8 @@
       "high": {
         "file": "models/characters/cast/walker_high.glb",
         "bytes": 2742308,
-        "sha256": "c272174923f59647fdd051ad8a58ac2827474fcd5d6e1b21e86277abf9b94b38",
-        "sourceSha256": "f1a95d1b6f92b1710b597fdc1b97f35b2a54535033d4c111f8c22c26843197bb",
+        "sha256": "c3a3e2314213ca65e23cb1028ff300fd85ffb9a59ef0595fdc667271dc54cd9e",
+        "sourceSha256": "3845729c441d3059c6c955dbea5256f34a9cda9a4b13ec4a4ceb907c34174305",
         "triangles": 30000,
         "headTop": 1.72,
         "pelvisRest": [
@@ -5428,8 +5428,8 @@
       "id": "boss",
       "file": "models/characters/cast/boss.glb",
       "bytes": 614212,
-      "sha256": "6fe59e2ec93cf0e070027227cf9fd69fa8ee6c9e9a408a369c90a69d232e9a3d",
-      "sourceSha256": "e3a73ced8f47254421c553089274c7f75a9d64670893a11fd1f82c0cbacbd330",
+      "sha256": "b99207c9e03de49a7e9660fd7ffcf5bcefcb0a020f4cd6033893bd14a0bcdc43",
+      "sourceSha256": "734c104376e766fc4e1ec2f845b42b98ede4ea349b9d63efbd5e0e6cd8cfee4b",
       "triangles": 8799,
       "height": 2.0,
       "headTop": 2.0,
@@ -5493,21 +5493,21 @@
             512,
             512
           ],
-          "bytes": 49843
+          "bytes": 49846
         },
         {
           "size": [
             512,
             512
           ],
-          "bytes": 55469
+          "bytes": 55448
         },
         {
           "size": [
             1024,
             1024
           ],
-          "bytes": 169046
+          "bytes": 169067
         }
       ],
       "limbCollapse": {
@@ -5769,8 +5769,8 @@
       "high": {
         "file": "models/characters/cast/boss_high.glb",
         "bytes": 2433436,
-        "sha256": "05a28b2a2f4fe25523ad465be8b9553ac5b901deb4770af1d502489747daeeb9",
-        "sourceSha256": "8a219824e93f572f6b00ef23590324fc52f5b273bd17da9f7e0f2a8e63cb5b29",
+        "sha256": "26bcc5933e6d4977b37ffb53d855ae7c91b83da0cc344d0ce54e6fcb039c1057",
+        "sourceSha256": "38487e20dc720aeff718be05c84373a41731de84cfed7f16baa1e164bc077af2",
         "triangles": 30000,
         "headTop": 2.0,
         "pelvisRest": [

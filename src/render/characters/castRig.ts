@@ -54,6 +54,8 @@ export const STUMP_FLOOR_MARGIN = 0.004;
 export const COLLAPSED_SCALE = 1e-3;
 /** How still an arm is held that carries something: the rest is the clip's own movement. */
 const CARRIED_STILL = 0.9;
+/** How much of the body's leaning an arm that carries something does not follow. */
+const KEPT_LEVEL = 0.65;
 /** Per-expression eye tint: colour mixed over the eye colour + how much (subtle; never hides the eye colour). */
 const EYE_TINT: Record<Expression, { color: string; mix: number; glow: number }> = {
   neutral: { color: '#000000', mix: 0, glow: 0 },
@@ -166,6 +168,7 @@ export class CastRig implements RigImpl {
   private ownBusy = 0;
   private ownLifted = false;
   private readonly ownSaved = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+  private readonly ownRoot = new THREE.Quaternion();
   private readonly head: THREE.Object3D | null;
   /** Bone the talk layer moves (jaw, else head) and its amplitude (rad). */
   private readonly jaw: THREE.Object3D | null;
@@ -819,7 +822,15 @@ export class CastRig implements RigImpl {
       const b = bones[i];
       if (!b) continue;
       this.ownSaved[i].copy(b.quaternion);
-      b.quaternion.slerp(own.arm[i], this.ownW * CARRIED_STILL);
+      const q = this.tmpQ.copy(own.arm[i]);
+      if (i === 0 && b.parent) {
+        // the shoulder leans with the body, the arm mostly stays as it is in the room
+        const lean = this.tmpQ2;
+        b.parent.updateWorldMatrix(true, false);
+        b.parent.getWorldQuaternion(lean).premultiply(this.object.getWorldQuaternion(this.ownRoot).invert());
+        q.slerp(lean.invert().multiply(own.shoulder).multiply(own.arm[0]), KEPT_LEVEL);
+      }
+      b.quaternion.slerp(q, this.ownW * CARRIED_STILL);
     }
     this.ownLifted = true;
   }

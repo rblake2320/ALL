@@ -82,8 +82,7 @@ export const HELD_PROP_RULES: Partial<Record<CastBodyId, readonly HeldPropRule[]
  * clip gate lists them as asset residuals, tests/unit/clip-audit/crawlFloor.test.ts). The style layer's scratch idle
  * never raises a prop hand (style.ts styleScratchArm).
  */
-export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({
-});
+export const WELDED_PROP_HANDS: Readonly<Partial<Record<CastBodyId, 'L' | 'R'>>> = Object.freeze({});
 
 /** Prepared stow data of one prop (immutable, template-owned). */
 export interface HeldPropBinding {

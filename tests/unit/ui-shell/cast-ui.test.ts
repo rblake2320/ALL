@@ -76,7 +76,7 @@ describe('i18n', () => {
       expect(dict[`cast.${b.id}.blurb`]).toBe(b.blurb);
     }
     for (const c of CAST_CATEGORY_ORDER) expect(dict[`cast.category.${c}`]).toBeTruthy();
-    for (const k of ['cast.classic', 'cast.classic.blurb', 'caz.bodyType', 'caz.bodyTypeHint', 'caz.castLocked', 'caz.castUseClassic', 'caz.castLockedShort', 'caz.castHeightHint', 'caz.castThumbMissing'])
+    for (const k of ['cast.classic', 'cast.classic.blurb', 'caz.bodyType', 'caz.bodyTypeHint', 'caz.castLocked', 'caz.castUseClassic', 'caz.castLockedShort', 'caz.heightHint', 'caz.castThumbMissing'])
       expect(dict[k]).toBeTruthy();
     expect(dict['caz.castLocked']).toContain('{name}');
   });

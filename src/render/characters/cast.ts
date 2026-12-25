@@ -23,6 +23,8 @@ import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
 import { fitClip, handSkin, measureFitBody, roomToCarry, withHands, type FitBody, type HandSkin } from './clipFit';
 import { stripClip } from './clips';
+import { fitAhead, SizedMoves } from './moves';
+export { fitAhead };
 import { bindBelonging, type BelongingBinding } from './belongings';
 import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
 import { handCarrying, handWork, type HandWork } from './handPoses';
@@ -232,6 +234,8 @@ export interface CastTemplate {
   readonly bar: ReadonlyMap<HandSide, Grip>;
   /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
   readonly belonging: BelongingBinding | null;
+  /** The body's movements at any size (moves.ts). */
+  readonly moves: SizedMoves;
   /** Whether there is such a clip, without preparing it. */
   has(name: AnyAnimState): boolean;
   /** Resolve a clip (baked, else retargeted from zombie.glb and fitted to this body when it is first asked for), or null. */
@@ -640,7 +644,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   /** The arm that carries has room beside this body as it stands and walks; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp, moves: null as unknown as SizedMoves,
     get carryPose(): Map<string, THREE.Quaternion> {
       return (carrying ??= fit ? roomToCarry(carryPose, fit, [tpl.clip('idle'), tpl.clip('walk')]) : carryPose);
     },
@@ -659,7 +663,21 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       return c;
     },
   };
-  return tpl;
+  const made = fit && classic ? animatorsBody(classic) : null;
+  const moves = new SizedMoves({
+    clip: (name) => tpl.clip(name),
+    mirrored,
+    get carryPose() {
+      return tpl.carryPose;
+    },
+    fit: (name) => fit && fitDuring(fit, name),
+    made,
+    refit: (name, body, seat, size) => {
+      const src = classic?.clips.get(name);
+      return src && made ? fitClip(retargetClip(src, { ...info, sitThighLift: 0, sitThighLiftByClip: null }, boneNames), body, { clip: src, body: made }, seat, size) : null;
+    },
+  });
+  return Object.assign(tpl, { moves });
 }
 
 /**
@@ -689,34 +707,6 @@ export function parsePremiumManifest(raw: unknown, detail: PremiumDetail): Map<C
   const out = new Map<CastBodyId, CastManifestEntry>();
   for (const id of PREMIUM_BODY_IDS) out.set(id, entryFrom(id, listed.get(id) ?? null, rule, detail));
   return out;
-}
-
-/** What a body does most, first. */
-const FIRST: readonly AnyAnimState[] = ['idle', 'walk', 'talk', 'listen', 'sit', 'sitTV', 'sitEat', 'sleep', 'cook', 'standEat', 'shower', 'washHands', 'pickup'];
-
-/**
- * Fit a body's movements before they are needed, one at a time, whenever the page has nothing better to do: fitting one
- * takes 5 to 50 ms, which would be seen as a stutter if it happened when a zombie sits down. One that is needed sooner is
- * fitted on the spot. Outside a browser nothing is done ahead.
- */
-export function fitAhead(tpl: { clip(name: AnyAnimState): unknown }, names: Iterable<string>, wanted: () => boolean): void {
-  if (typeof window === 'undefined') return;
-  const rest = new Set<AnyAnimState>([...FIRST, ...(names as Iterable<AnyAnimState>)]);
-  const soon = (work: (left: () => number) => void): void => {
-    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback((d) => work(() => d.timeRemaining()), { timeout: 4000 });
-    else window.setTimeout(() => work(() => 0), 120);
-  };
-  const next = (left: () => number): void => {
-    if (!wanted()) return;
-    do {
-      const name = rest.values().next().value;
-      if (name === undefined) return;
-      rest.delete(name);
-      tpl.clip(name);
-    } while (left() > 12);
-    soon(next);
-  };
-  soon(next);
 }
 
 type EntryState = 'loading' | 'ready' | 'failed';

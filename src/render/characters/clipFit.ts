@@ -145,6 +145,8 @@ export interface FitBody {
   ankle: Partial<Record<PartName, V>>;
   /** How far the trunk reaches round its own axis; null when it cannot be told. */
   girth: Girth | null;
+  /** How the hand under a plate turns so that its palm faces up, by clip (palms.ts). */
+  plates?: Readonly<Record<string, Q>>;
 }
 
 /** How far the trunk reaches from its own axis at even steps from the hips to the neck (m). */
@@ -320,10 +322,19 @@ function shapes(points: ReadonlyMap<string, V[]>, hull: FitBody['hull']): Pick<F
   return { arms, long, box };
 }
 
-/** The skin of the hands with fingers, as these stand now, each in the space of its hand bone; by `hand_L` and `hand_R`. */
-export function handSkin(root: THREE.Object3D): Map<string, V[]> {
+/** The skin of a hand, its fingers as they stand now, in the space of the hand bone. */
+export interface HandSkin {
+  all: V[];
+  /** What something can lie on: palm and fingers, without the thumb. */
+  palm: V[];
+  /** What of it moves with the hand alone; nearer the wrist it follows the forearm, too, when the hand bends. */
+  firm: V[];
+}
+
+/** The skin of the hands that have fingers, by `hand_L` and `hand_R`. */
+export function handSkin(root: THREE.Object3D): Map<string, HandSkin> {
   root.updateMatrixWorld(true);
-  const points = new Map<string, V[]>();
+  const skins = new Map<string, HandSkin>();
   root.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || !mesh.skeleton?.bones.some((b) => b && FINGER_BONE.test(b.name))) return;
@@ -335,17 +346,23 @@ export function handSkin(root: THREE.Object3D): Map<string, V[]> {
       const side = part[si.getComponent(i, k)];
       if (!side) continue;
       const name = `hand_${side}`;
-      const list = points.get(name) ?? [];
-      if (!list.length) points.set(name, list);
-      list.push(inHand(root, mesh, i, name));
+      let skin = skins.get(name);
+      if (!skin) skins.set(name, (skin = { all: [], palm: [], firm: [] }));
+      const at = inHand(root, mesh, i, name);
+      skin.all.push(at);
+      if (/^thumb[23]_/.test(mesh.skeleton.bones[si.getComponent(i, k)].name)) continue;
+      skin.palm.push(at);
+      let own = 0;
+      for (let j = 0; j < 4; j++) if (part[si.getComponent(i, j)] === side) own += sw.getComponent(i, j);
+      if (own > 0.95) skin.firm.push(at);
     }
   });
-  return points;
+  return skins;
 }
 
 /** The same body with its fingers as they stand now: only the hands are measured again. */
 export function withHands(fit: FitBody, root: THREE.Object3D): FitBody {
-  const points = handSkin(root);
+  const points = new Map([...handSkin(root)].map(([name, skin]) => [name, skin.all] as const));
   const hull = { ...fit.hull };
   for (const [name, list] of points) if (list.length >= 4) hull[name as PartName] = hullOf(list);
   const { arms, long, box } = shapes(points, hull);
@@ -371,6 +388,7 @@ export function atSize(body: FitBody, by: number): FitBody {
     solid: each(body.solid, (r): Room => ({ middle: v(r.middle), reach: r.reach * by, depth: (x, y, z) => by * r.depth(x / by, y / by, z / by) })),
     ankle: body.ankle,
     girth: g && { ...g, side: row(g.side), front: row(g.front), back: row(g.back), elbow: g.elbow * by },
+    plates: body.plates,
   };
 }
 
@@ -1619,7 +1637,7 @@ export function fitClip(clip: THREE.AnimationClip, body: FitBody, from: { clip: 
   learnBends(my, loops);
   const plate = PLATE[clip.name];
   const palm = my[0].id(`hand_${plate}`);
-  const held = plate && palm >= 0 ? my.map((p) => p.turn[palm].clone()) : [];
+  const held = plate && palm >= 0 ? my.map((p) => p.turn[palm].clone().multiply(body.plates?.[clip.name] ?? INV.identity())) : [];
   const ways = new Map<PartName, number>();
   for (const f of ['foot_L', 'foot_R'] as const) ways.set(f, waysOut(steps, (k) => my[k], f));
   if (seated) sit(my, seat, size !== null);

@@ -951,7 +951,7 @@ export const LIE_FIT: Readonly<Record<string, Readonly<Record<string, number>>>>
   "runner": { sleep: -0.002, beEmbalmed: -0.002 },
   "thief": { sleep: -0.002, beEmbalmed: -0.002 },
   "gold": { sleep: -0.004, beEmbalmed: -0.004 },
-  "bride": { sleep: 0.084, beEmbalmed: 0.084 },
+  "bride": { sleep: 0.084, beEmbalmed: 0.085 },
   "nurse": { sleep: -0.004, beEmbalmed: -0.004 },
   "granny": { sleep: -0.005, beEmbalmed: -0.005 },
   "screamer": { sleep: -0.008, beEmbalmed: -0.008 },

@@ -21,13 +21,14 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { DIM } from '../../shared/dimensions';
 import { parseCarryAnchors } from './anchors';
 import type { CarryAnchor } from './anchors';
-import { fitClip, handSkin, measureFitBody, roomToCarry, withHands, type FitBody } from './clipFit';
+import { fitClip, handSkin, measureFitBody, roomToCarry, withHands, type FitBody, type HandSkin } from './clipFit';
 import { stripClip } from './clips';
 import { SizedMoves } from './moves';
 import { bindBelonging, type BelongingBinding } from './belongings';
 import { HAND_POSES, gripOf, growFingers, poseHand, type Grip, type Hand, type HandSide } from './fingers';
 import { handCarrying, handWork, type HandWork } from './handPoses';
 import { PALM_OFFSET } from './carry';
+import { palmUnder, standsOn } from './palms';
 import { HELD_PROP_RULES, prepareHeldProps } from './heldProps';
 import type { HeldPropBinding } from './heldProps';
 import { BONE_NAMES } from './names';
@@ -224,8 +225,10 @@ export interface CastTemplate {
   readonly heldProps: readonly HeldPropBinding[];
   /** The hands in which fingers were found (fingers.ts): none, one or both. */
   readonly hands: readonly Hand[];
-  /** How much higher than its palm bone says something lies on the open hand (m), by `item side`. */
-  readonly palm: ReadonlyMap<string, number>;
+  /** Where something lies on the hand, in the space of the palm bone, by `item side`. */
+  readonly onPalm: ReadonlyMap<string, THREE.Matrix4>;
+  /** What is up on each hand that carries something, in the space of the hand bone. */
+  readonly palmUp: ReadonlyMap<HandSide, THREE.Vector3>;
   /** How the fingers of a hand close round a bar. */
   readonly bar: ReadonlyMap<HandSide, Grip>;
   /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
@@ -452,21 +455,6 @@ export function disposeCastScene(scene: THREE.Object3D | null | undefined): void
  * Build the immutable template for one cast body from its parsed glTF. Throws when the asset is structurally
  * unusable (no skinned mesh, no pelvis/head bones); the library then reports the body as failed.
  */
-/** A plate stands on this much of its bottom, from the middle (m). */
-const FOOT = 0.085;
-
-/**
- * How high the open hand is under something that stands at the origin of `frame` (in the space of the hand bone, y up):
- * there it rests. The sculpted hand, thumb up, had carried it on the thumb.
- */
-function palmTop(frame: THREE.Matrix4, skin: readonly THREE.Vector3[]): number {
-  const inv = frame.clone().invert();
-  const at = new THREE.Vector3();
-  let top = -Infinity;
-  for (const p of skin) if (Math.hypot(at.copy(p).applyMatrix4(inv).x, at.z) < FOOT) top = Math.max(top, at.y);
-  return Number.isFinite(top) ? top : 0;
-}
-
 export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManifestEntry, classic: RigTemplate | null): CastTemplate {
   const scene = gltf.scene;
   if (!scene) throw new Error(`cast ${id}: no scene`);
@@ -597,24 +585,45 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
       poseHand(h, at, HAND_POSES[work === 'bar' ? 'fist' : work], work === 'bar' ? bar.get(h.side)! : null);
     }
   };
-  const palm = new Map<string, number>();
+  // things lie on the palm, and the palm turns up under them (palms.ts)
+  const onPalm = new Map<string, THREE.Matrix4>();
+  const palmUp = new Map<HandSide, THREE.Vector3>();
+  const plates: Record<string, THREE.Quaternion> = {};
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (const side of ['L', 'R'] as const) {
+    const prop = scene.getObjectByName(`prop_${side}`);
+    if (prop?.parent?.name === `hand_${side}`) palmUp.set(side, UP.clone().applyQuaternion(prop.quaternion));
+  }
   if (hands.length) {
-    setHands('open', 'open');
-    const skin = handSkin(scene);
-    for (const [name, a] of anchors) {
-      const on = a.items.has('plate') ? skin.get(a.bone) : undefined;
-      if (on) anchors.set(name, { ...a, matrix: a.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(0, palmTop(a.matrix, on), 0)) });
-    }
-    for (const { side } of hands) {
-      const [prop, on] = [scene.getObjectByName(`prop_${side}`), skin.get(`hand_${side}`)];
-      if (!prop || !on || prop.parent?.name !== `hand_${side}`) continue;
+    const held = (how: HandWork): Map<string, HandSkin> => {
+      setHands(how, how);
+      return handSkin(scene);
+    };
+    const [open, cup] = [held('open'), held('cup')];
+    for (const h of hands) {
+      const name = `hand_${h.side}`;
+      const [prop, skin] = [scene.getObjectByName(`prop_${h.side}`), open.get(name)];
+      if (!skin) continue;
+      for (const [clip, a] of anchors) {
+        if (a.bone !== name || !a.items.has('plate')) continue;
+        const palm = palmUnder(h, UP.clone().transformDirection(a.matrix), skin.palm);
+        const far = PALM_OFFSET.plate[2];
+        plates[clip] = palm.turn;
+        anchors.set(clip, { ...a, matrix: standsOn(palm, skin.firm, far).multiply(new THREE.Matrix4().makeTranslation(0, 0, far)) });
+      }
+      if (prop?.parent?.name !== name) continue;
       prop.updateMatrix();
-      for (const item of CARRY_ITEMS) if (handCarrying(item) === 'open') palm.set(`${item} ${side}`, palmTop(prop.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(...PALM_OFFSET[item])), on));
+      const palm = palmUnder(h, UP.clone().applyQuaternion(prop.quaternion), skin.palm);
+      carryPose.get(name)?.multiply(palm.turn);
+      palmUp.set(h.side, palm.up);
+      const toProp = prop.matrix.clone().invert();
+      for (const item of CARRY_ITEMS) onPalm.set(`${item} ${h.side}`, toProp.clone().multiply(handCarrying(item) === 'open' ? standsOn(palm, skin.firm, PALM_OFFSET[item][2]) : standsOn(palm, cup.get(name)!.firm, PALM_OFFSET[item][2], true)));
     }
   }
   setHands('relaxed', 'relaxed');
   const mirrored = new Map<string, THREE.AnimationClip>();
-  const fit = measureFitBody(scene);
+  const measured = measureFitBody(scene);
+  const fit = measured && { ...measured, plates };
   /** The body as it is during a clip: a flat hand reaches further than a fist. */
   const fits = new Map<string, FitBody>();
   const fitDuring = (body: FitBody, name: AnyAnimState): FitBody => {
@@ -634,7 +643,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   /** The arm that carries has room beside this body as it stands and walks; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, palm, moves: null as unknown as SizedMoves,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp, moves: null as unknown as SizedMoves,
     get carryPose(): Map<string, THREE.Quaternion> {
       return (carrying ??= fit ? roomToCarry(carryPose, fit, [tpl.clip('idle'), tpl.clip('walk')]) : carryPose);
     },

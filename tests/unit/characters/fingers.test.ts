@@ -15,6 +15,7 @@ import { playingDuration, poseRig, rigFor, sampleRig, type LiveRig } from '../..
 import { parseCarryAnchors } from '../../../src/render/characters/anchors';
 import { belonging, BELONGINGS, HAND_IS_FREE } from '../../../src/render/characters/belongings';
 import { parseCastManifest } from '../../../src/render/characters/cast';
+import { palmUnder, standsOn } from '../../../src/render/characters/palms';
 import { FINGERS, FINGER_BONE, HAND_POSES, HandRig, fistFrame, gripOf, growFingers, poseHand, type Hand, type HandSide } from '../../../src/render/characters/fingers';
 import { handCarrying, handWork } from '../../../src/render/characters/handPoses';
 import { ANIM_STATES, CARRY_ITEMS, EXTRA_ANIM_STATES, intactLimbs } from '../../../src/shared/appearance';
@@ -311,12 +312,13 @@ describe("a player's own character", () => {
 });
 
 describe('something on the open hand', () => {
-  /** How far the underside of what lies on a hand is above the highest skin of that hand under its middle (mm; below 0: in it), and how far it leans (degrees). */
+  /** How far the underside of what lies on a hand is above the highest skin of the four fingers (mm; below 0: in it), and how far it leans (degrees). The palm may carry it a little higher; the thumb and its root come up beside it. */
   const rests = (live: LiveRig, frame: THREE.Matrix4, side: HandSide): { gap: number; lean: number } => {
     const hand = live.rig.root.getObjectByName(`hand_${side}`)!;
     const inv = frame.clone().invert();
     let top = -Infinity;
-    for (const { at } of drawn(live.rig.root, bodyMesh(live.rig.root), side)) {
+    for (const { bone, at } of drawn(live.rig.root, bodyMesh(live.rig.root), side)) {
+      if (!/^(index|middle|ring|pinky)/.test(bone)) continue;
       const q = hand.localToWorld(at.clone()).applyMatrix4(inv);
       if (Math.hypot(q.x, q.z) < 0.085) top = Math.max(top, q.y);
     }
@@ -339,7 +341,9 @@ describe('something on the open hand', () => {
       for (const [anim, carry] of [['sitEat', 'plate'], ['standEat', 'plate'], ['idle', 'plate'], ['walk', 'dish'], ['talk', 'book'], ['idle', 'pizza'], ['listen', 'ingredients']] as const) {
         poseRig(live, { anim, carry }, ORIGIN, 1.1);
         const { frame, side } = carried(live);
-        expect(Math.abs(rests(live, frame, side).gap), `${body}/${detail} ${anim}+${carry}`).toBeLessThan(6);
+        const { gap } = rests(live, frame, side);
+        expect(gap, `${body}/${detail} ${anim}+${carry}: above the fingers`).toBeLessThan(26);
+        expect(gap, `${body}/${detail} ${anim}+${carry}: through the fingers`).toBeGreaterThan(-8);
       }
     }
     // without: the king's plate as his model says it, on his raised thumb
@@ -348,6 +352,35 @@ describe('something on the open hand', () => {
     const listed = parseCastManifest(readJson('manifest.cast.json')).get('boss')!.high!;
     const raw = parseCarryAnchors(listed.carryAnchors).get('standEat')!.matrix;
     expect(rests(king, king.rig.root.getObjectByName('hand_L')!.matrixWorld.clone().multiply(raw), 'L').gap).toBeGreaterThan(30);
+  });
+
+  it('turns until its own palm faces up, and no further than a wrist can', () => {
+    const hand = { palm: new V(-1, 0, 0), along: new V(0, 1, 0), knuckles: new V(0, 0.1, 0) };
+    // a palm that slopes by 20 degrees towards the fingers, as thick hands do
+    const slope = Math.tan(THREE.MathUtils.degToRad(20));
+    const skin = Array.from({ length: 900 }, (_, i) => new V(-0.02 + slope * (Math.floor(i / 30) - 15) * 0.006, 0.095 + (Math.floor(i / 30) - 15) * 0.006, ((i % 30) - 15) * 0.006));
+    const straight = palmUnder(hand, new V(-1, 0, 0), skin);
+    expect(THREE.MathUtils.radToDeg(straight.up.angleTo(new V(-1, 0, 0)))).toBeCloseTo(20, 0);
+    expect(straight.up.clone().applyQuaternion(straight.turn).angleTo(new V(-1, 0, 0))).toBeLessThan(1e-6);
+    // what stands on it touches it everywhere: the plate and the palm have the same slope
+    const inv = standsOn(straight, skin, 0.04).invert();
+    const under = skin.map((p) => p.clone().applyMatrix4(inv)).filter((q) => Math.hypot(q.x, q.z - 0.04) < 0.05).map((q) => q.y);
+    expect(Math.max(...under)).toBeLessThan(1e-4);
+    expect(Math.min(...under)).toBeGreaterThan(-0.002);
+    // asked for the back of the hand, a wrist gives 46 degrees and no more
+    const over = palmUnder(hand, new V(1, 0.01, 0), skin);
+    expect(THREE.MathUtils.radToDeg(2 * Math.acos(Math.abs(over.turn.w)))).toBeLessThan(47);
+  });
+
+  it('stays level while its owner stands, walks and talks', async () => {
+    for (const [body, detail] of LOOKS) {
+      const live = await rigFor({ body, height: 0.5, detail });
+      for (const [anim, carry] of [['idle', 'plate'], ['walk', 'plate'], ['walk', 'pizza'], ['listen', 'book']] as const) for (const t of [0.2, 0.7]) {
+        poseRig(live, { anim, carry }, { ...ORIGIN, facing: 2 }, t);
+        const { frame, side } = carried(live);
+        expect(rests(live, frame, side).lean, `${body}/${detail} ${anim}+${carry} at ${t} s`).toBeLessThan(6);
+      }
+    }
   });
 
   it('a plate stays level through every bite, whatever its arm has to go round', async () => {

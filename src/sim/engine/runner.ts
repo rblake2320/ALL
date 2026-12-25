@@ -839,7 +839,7 @@ export function finishRun(eng: Engine, agent: AgentState, outcome: Outcome, reas
       agent.posY = 0;
     }
     if (outcome === 'complete' && run.source === 'auto') agent.status.autonomyFails = 0;
-    if (outcome === 'complete' && run.source === 'player' && isHouseholdAgent(eng, agent)) holdFreeWill(eng, agent, HOLD_AFTER_ORDER_MIN);
+    if (outcome === 'complete' && run.source === 'player' && run.params._stay === true && isHouseholdAgent(eng, agent)) holdFreeWill(eng, agent, HOLD_AFTER_ORDER_MIN);
     // partner: either ending ends both
     if (run.partnerId) {
       const p = eng.state.agents[run.partnerId];

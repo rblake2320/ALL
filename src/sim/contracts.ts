@@ -1042,8 +1042,13 @@ export type SimEvent =
 // ═════════════════════════════════════════ Commands (UI -> sim) ═════════════════════════════════════════
 
 export type Command =
-  | { type: 'queue'; actorId: AgentId; interactionId: InteractionId; target: TargetRef; params?: Record<string, string | number | boolean> }
-  | { type: 'cancel'; actorId: AgentId; uid: number }
+  /**
+   * `stay` (W-195): the player means it, so free will waits afterwards: after an order that was carried out, and after a
+   * cancel. The game says it with every click of the player (src/game/session.ts). Absent, the zombie decides for itself
+   * again at once, as in every world and recording from before.
+   */
+  | { type: 'queue'; actorId: AgentId; interactionId: InteractionId; target: TargetRef; params?: Record<string, string | number | boolean>; stay?: boolean }
+  | { type: 'cancel'; actorId: AgentId; uid: number; stay?: boolean }
   | { type: 'build'; cmd: BuildCommand }
   | { type: 'undo' }
   | { type: 'redo' }

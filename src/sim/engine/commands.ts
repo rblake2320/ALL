@@ -116,6 +116,7 @@ function queueIn(eng: Engine, actor: AgentState, cmd: Extract<Command, { type: '
   if (avail === false) return FAIL('Not available');
   if (avail !== null) return FAIL(avail);
   if (away !== null) params._wg = away;
+  if (cmd.stay === true) params._stay = true;
   const qi = queueItem(eng, actor, { interactionId: def.id, target, params, source: 'player' });
   if (!qi) return FAIL('Queue is full');
   // Player orders take over autonomous activity right away.
@@ -190,7 +191,7 @@ export function dispatchCommand(eng: Engine, cmd: Command): CommandResult {
         if (!isNum(cmd.uid)) return FAIL('Nothing to cancel');
         const r = cancelItem(eng, actor, cmd.uid, 'Canceled', true);
         if (r === true) {
-          holdFreeWill(eng, actor, HOLD_AFTER_CANCEL_MIN);
+          if (cmd.stay === true) holdFreeWill(eng, actor, HOLD_AFTER_CANCEL_MIN);
           return { ok: true };
         }
         return FAIL(typeof r === 'string' ? r : 'Nothing to cancel');

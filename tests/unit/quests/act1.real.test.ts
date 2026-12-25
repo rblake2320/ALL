@@ -10,6 +10,7 @@ import type { ObjectiveDef, QuestDef, SimEvent } from '../../../src/sim/contract
 import type { WorldState } from '../../../src/sim/types';
 import { TICKS_PER_DAY, TICKS_PER_HOUR } from '../../../src/sim/types';
 import { ACT1_FINALE_ID, ACT1_QUEST_IDS, ACT1_QUESTS, ALL_QUESTS, STORY_QUESTS } from '../../../src/sim/content/quests';
+import { DAILY_TASK_POOL } from '../../../src/sim/content/quests/daily';
 import { healQuestsState, QUESTS_SYSTEM_ID, startObjective, evaluateObjectiveState, validateQuests, type ObjectiveWorld } from '../../../src/sim/systems/quests';
 import { loadContent } from '../../../src/sim/index';
 import type { EngineSimulation } from '../../../src/sim/engine';
@@ -340,9 +341,12 @@ describe('walls objective (new kind)', () => {
 
   it('ticks a purchase within a second or two of play, and says what the spray step wants', () => {
     // building and buying stop the clock, so one game minute is enough to catch a purchase that is undone again
-    const waits = ACT1_QUESTS.flatMap((q) => q.steps.map((s) => [`${q.id}#${s.id}`, (s.objective as { holdMin?: number }).holdMin ?? 0] as const));
-    expect(waits.filter(([, min]) => min > 5)).toEqual([]);
-    expect(waits.filter(([k, min]) => /own|fridge|cooker|shower|walls|furnish|decor/.test(k) && min === 0)).toEqual([]);
+    const held = new Set(['own', 'walls', 'roomEnv']);
+    const waits = [...ALL_QUESTS.flatMap((q) => q.steps.map((s) => [`${q.id}#${s.id}`, s.objective] as const)), ...DAILY_TASK_POOL.map((d) => [d.id, d.objective] as const)]
+      .filter(([, o]) => held.has(o.kind))
+      .map(([k, o]) => [k, (o as { holdMin?: number }).holdMin ?? 15] as const);
+    expect(waits.length).toBeGreaterThan(9);
+    expect(waits.filter(([, min]) => min < 1 || min > 5)).toEqual([]);
     const spray = ACT1_QUESTS.find((q) => q.id === 'act1_scrub')!.steps.find((s) => s.id === 'preserve')!;
     expect(spray.label).toMatch(/Preservative Spray/);
     expect(spray.label).toMatch(/fridge/);
@@ -409,11 +413,11 @@ describe('a tired zombie in the shack does as it is told (first-time player\'s r
       return t / 4;
     };
     expect(minutesUntil(() => asleep() && a.active!.phase === 'run', 60)).toBeLessThan(60);
-    expect(sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true }).ok).toBe(true);
     minutesUntil(() => !asleep(), 5);
     expect(minutesUntil(asleep, 120)).toBeGreaterThan(20); // it was 1.3 minutes
-    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid });
-    expect(sim.dispatch({ type: 'queue', actorId: a.id, interactionId: 'engine_goHere', target: { kind: 'tile', x: 15, z: 27 } }).ok).toBe(true);
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true });
+    expect(sim.dispatch({ type: 'queue', actorId: a.id, interactionId: 'engine_goHere', target: { kind: 'tile', x: 15, z: 27 }, stay: true }).ok).toBe(true);
     const there = (): boolean => a.queue.length === 0 && a.active?.source !== 'player' && Math.hypot(a.pos.x - 15.5, a.pos.z - 27.5) < 1.5;
     expect(minutesUntil(there, 60)).toBeLessThan(60);
     expect(minutesUntil(asleep, 120)).toBeGreaterThan(10); // it was at once

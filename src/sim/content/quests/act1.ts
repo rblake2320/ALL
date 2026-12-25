@@ -15,6 +15,7 @@
  */
 import type { BubbleIcon, ObjectiveDef, QuestDef } from '../../contracts';
 import { en } from '../../../i18n/en';
+import { ROOM_SETTLED, SETTLED } from './settled';
 
 export const ACT1_ARC = 'act1';
 
@@ -36,12 +37,6 @@ interface BeatSpec {
 
 /** Furniture the "patch" beat accepts (any one tag): something to sit on, a surface, a light, a decoration or a bed. */
 export const FURNITURE_TAGS = ['seat', 'surface', 'table', 'light', 'decor', 'bed'];
-
-/**
- * Game minutes a purchase or a wall has to stand before it counts. The clock stands still while you buy and build, so one
- * minute is enough to catch something that is undone again; at 15 the step ticked long after the player had done it.
- */
-const SETTLED = 1;
 
 const BEATS: BeatSpec[] = [
   { key: 'claim', icon: 'mail', bones: 20, steps: [{ id: 'mail', objective: { kind: 'interaction', ids: ['home_checkMail'], count: 1 } }] },
@@ -85,7 +80,7 @@ const BEATS: BeatSpec[] = [
     supersedes: ['story_decorate'],
     steps: [
       { id: 'decor', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: SETTLED } },
-      { id: 'room', objective: { kind: 'roomEnv', atLeast: 4, holdMin: 5 } },
+      { id: 'room', objective: { kind: 'roomEnv', atLeast: 4, holdMin: ROOM_SETTLED } },
     ],
   },
   { key: 'neighbour', icon: 'chat', bones: 40, steps: [{ id: 'friendly', objective: { kind: 'interaction', tags: ['friendly'], count: 2 } }] },

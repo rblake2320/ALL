@@ -114,7 +114,8 @@ export const AUTONOMY_BACKOFF_MAX = 30;
 /**
  * Orders come first (game minutes). A zombie whose activity the player has cancelled waits this long for an order before
  * it decides for itself again, and one that has carried out an order stays with it for a while. Before, a cancelled
- * sleeper was back in its coffin a minute later, and one sent outside turned round the moment it got there.
+ * sleeper was back in its coffin a minute later, and one sent outside turned round the moment it got there. Only for
+ * commands that ask for it (`stay`, contracts.ts): the game's do, a recording from before does not.
  */
 export const HOLD_AFTER_CANCEL_MIN = 30;
 export const HOLD_AFTER_ORDER_MIN = 15;

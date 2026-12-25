@@ -4,6 +4,7 @@
  * Rewards are Bones + cosmetics only — never funds or needs.
  */
 import type { QuestDef } from '../../contracts';
+import { ROOM_SETTLED, SETTLED } from './settled';
 
 export const STORY_QUESTS: QuestDef[] = [
   {
@@ -81,8 +82,8 @@ export const STORY_QUESTS: QuestDef[] = [
     icon: 'house',
     requires: ['story_getJob'],
     steps: [
-      { id: 'decor', label: 'Buy and place a decoration', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: 15 } },
-      { id: 'room', label: 'Make a room cosy (environment 6)', objective: { kind: 'roomEnv', atLeast: 6, holdMin: 60 } },
+      { id: 'decor', label: 'Buy and place a decoration', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: SETTLED } },
+      { id: 'room', label: 'Make a room cosy (environment 6)', objective: { kind: 'roomEnv', atLeast: 6, holdMin: ROOM_SETTLED } },
     ],
     reward: { bones: 50 },
   },

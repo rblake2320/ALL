@@ -6,6 +6,7 @@
  * fresh `own` — never absolute levels/amounts that an old save would satisfy instantly.
  */
 import type { ObjectiveDef } from '../../contracts';
+import { SETTLED } from './settled';
 
 export interface DailyTaskDef {
   id: string;
@@ -54,5 +55,5 @@ export const DAILY_TASK_POOL: DailyTaskDef[] = [
   { id: 'd_nap', title: 'Take a nap', objective: { kind: 'interaction', ids: ['home_nap'], count: 1 }, bones: 6 },
   { id: 'd_coffinSleep', title: 'Sleep in a coffin', objective: { kind: 'interaction', ids: ['home_sleep'], targetTags: ['coffin'], count: 1 }, bones: 8 },
   { id: 'd_speech', title: 'Practise a speech', objective: { kind: 'interaction', ids: ['home_practiceSpeech'], count: 1 }, bones: 8 },
-  { id: 'd_buyDecor', title: 'Place a new decoration', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: 15 }, bones: 10 },
+  { id: 'd_buyDecor', title: 'Place a new decoration', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: SETTLED }, bones: 10 },
 ];

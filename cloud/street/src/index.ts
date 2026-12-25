@@ -144,8 +144,16 @@ async function ownerCall(name: string, req: Request, url: URL, env: Env, ctx: Ex
 const ownerCsp = (url: URL): string =>
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${ownSocket(url)}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
+/** The machine a test runs on, which has no certificate. Everywhere else the street speaks https only. */
+const THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
+  if (url.protocol === 'http:' && !THIS_MACHINE.test(url.hostname)) {
+    // workers.dev answers plain http too, and a page loaded that way would send its invite where others can read it
+    url.protocol = 'https:';
+    return text(308, 'This street speaks https only.', { location: url.href });
+  }
   switch (url.pathname) {
     case '/':
       return page('/street.html', buildCsp({ connect: [ownSocket(url)] }), 'no-cache', req, env);

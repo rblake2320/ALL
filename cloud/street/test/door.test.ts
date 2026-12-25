@@ -3,6 +3,7 @@
  * real HTTP and real WebSockets. Every "refused" has its control: the same thing done right gets in.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSealer, INVITE, newCodeId, OWNER_KEY, randomCode } from '../../../src/shared/townNet/seal';
 import type { OwnerState } from '../src/api';
@@ -53,6 +54,36 @@ describe('the pages', () => {
     expect(app).toContain('same-origin');
     const all = app + readFileSync(new URL('bundle/index.js', dir), 'utf8') + readFileSync(new URL('worker.config.json', dir), 'utf8');
     expect(all).not.toMatch(/workers\.dev|local-only|account_?id"\s*:/i);
+  });
+  it('on the internet everything asked for without https is sent on to https, the invite and the owner\'s key included', async () => {
+    const plain = (path: string, host: string, more: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<[number, string | undefined, string]> =>
+      new Promise((done, fail) => {
+        const r = request({ host: s.url.hostname, port: s.url.port, path, method: more.method ?? 'GET', headers: { host, ...more.headers } }, (res) => {
+          let text = '';
+          res.on('data', (d: Buffer) => (text += d.toString()));
+          res.on('end', () => done([res.statusCode ?? 0, res.headers.location, text]));
+        });
+        r.on('error', fail);
+        r.on('upgrade', (res, socket) => {
+          socket.destroy();
+          done([res.statusCode ?? 0, res.headers.location, 'upgraded']);
+        });
+        r.end(more.body);
+      });
+    const host = 'afterlife-street.someone.workers.dev';
+    const upgrade = { origin: `http://${host}`, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', 'sec-websocket-protocol': `street.v2, invite.${'A'.repeat(34)}` };
+    for (const [path, more] of [['/', {}], ['/owner', {}], ['/healthz', {}], ['/robots.txt', {}], ['/nothing?a=1', {}],
+      ['/api/owner/state', { method: 'POST', headers: { origin: `http://${host}`, 'content-type': 'application/json', 'content-length': '2' }, body: '{}' }],
+      ['/ws', { headers: upgrade }]] as [string, Parameters<typeof plain>[2]][]) {
+      const [status, to, text] = await plain(path, host, more);
+      expect([path, status, to], path).toEqual([path, 308, `https://${host}${path}`]);
+      expect(text, path).not.toMatch(/<script|"ok"|upgraded/);
+    }
+    // the test machine itself has no certificate: there it goes on as it is (101: let in, to be told that the invite is made up)
+    expect((await plain('/healthz', s.url.host))[0]).toBe(200);
+    expect((await plain('/ws', s.url.host, { headers: { ...upgrade, origin: s.url.origin } }))[0]).toBe(101);
+    // a name that only looks like this machine is not this machine
+    for (const h of ['localhost.evil.example', '127.0.0.1.evil.example']) expect((await plain('/', h))[0], h).toBe(308);
   });
   it('nothing else is served', async () => {
     for (const p of ['/street.html', '/owner.html', '/index.html', '/_headers', '/worker.config.json', '/.dev.vars', '/.env', '/api', '/api/owner', '/app', '/app/none.js', '/assets/../owner.html', '/%2e%2e/worker.config.json', '/Owner', '/owner/', '/ws/']) {

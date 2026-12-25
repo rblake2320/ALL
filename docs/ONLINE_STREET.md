@@ -164,7 +164,11 @@ other places.
 
 ## Measured so far
 
-On Cloudflare's own server software, running on a 4-core Linux machine, not yet on Cloudflare's network (2026-12-24):
+On Cloudflare's network, the day it first went online (2026-12-25), by the street's own **Check now**: two test zombies
+got in through the front door, one saw the other walk 0.80 of 0.80 m, and the street made 30.1 of 30 steps a second. No
+people yet.
+
+On Cloudflare's own server software, running on a 4-core Linux machine (2026-12-24):
 
 | Test | Result |
 |---|---|
@@ -188,7 +192,8 @@ On Cloudflare's own server software, running on a 4-core Linux machine, not yet 
 
 Not stored anywhere: who came, when, from where, how long, or what anybody did. Internet addresses are used in memory
 for the "too many tries" limits and are never written down, also not in the log; Cloudflare itself sees them, as every
-web host does. The log holds the street's own short lines (woke up, a run started, an error) and no invite.
+web host does. The log holds the street's own short lines (woke up, a run started, an error) and no invite. The street
+speaks https only: whatever is asked for over plain http is sent on to https, so no invite travels where others can read it.
 
 What is deleted is gone from the street at once. Cloudflare can put a room's storage back to any moment of
 [the past 30 days](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), so its own copies last that
@@ -255,7 +260,7 @@ Linux and Windows, the browser checks on Linux. It has no account and no secrets
 
 | Tests | Count | What they show |
 |---|---|---|
-| `door`, `attack` | 86 | Forged, altered, switched-off and deleted invites are refused; other web sites, floods, broken and oversized messages, stolen cookies, used setup links and a program that ignores being shown out get nowhere |
+| `door`, `attack` | 87 | Nothing is served over plain http; forged, altered, switched-off and deleted invites are refused; other web sites, floods, broken and oversized messages, stolen cookies, used setup links and a program that ignores being shown out get nowhere |
 | `crowd`, `slow` | 7 | A full street keeps its pace; a slow or stuck connection holds up nobody else |
 | `book`, `runs`, `results` | 45 | Lists and results survive restarts and crashes; a run records only the listed numbers; the results judge them rightly and name screens that never reported or went missing |
 | `deploy` | 33 | An update never replaces the signing key; an unclear answer stops it; no secret is shown or left behind, also when the terminal is closed in the middle |

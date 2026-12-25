@@ -63,7 +63,10 @@ export function Segmented<T extends string | number>({ value, options, onChange,
     const measure = () => {
       const el = root.querySelector<HTMLElement>('[aria-checked="true"]');
       if (!el) return setThumb(null);
-      const next = thumbBox(el, root);
+      const box = thumbBox(el, root);
+      // shares of the bar, not pixels: when the window shrinks the thumb shrinks with it, before anything is measured again
+      const share = (px: number) => (px / Math.max(root.clientWidth, 1)) * 100;
+      const next = { left: share(box.left), width: share(box.width) };
       setThumb((p) => (p && p.left === next.left && p.width === next.width ? p : next));
     };
     measure();
@@ -108,7 +111,7 @@ export function Segmented<T extends string | number>({ value, options, onChange,
       aria-describedby={describedBy}
       onKeyDown={onKeyDown}
     >
-      {thumb ? <span class="ui-seg__thumb" style={{ left: `${thumb.left}px`, width: `${thumb.width}px` }} aria-hidden="true" /> : null}
+      {thumb ? <span class="ui-seg__thumb" style={{ left: `${thumb.left}%`, width: `${thumb.width}%` }} aria-hidden="true" /> : null}
       {options.map((o, i) => {
         const checked = o.value === value;
         const btn = (

@@ -238,7 +238,8 @@ export function focusIsLost(doc: Pick<Document, 'activeElement' | 'body' | 'docu
  * ring: browsers only show :focus-visible for programmatic focus after keyboard interaction.
  */
 export function useInitialFocus(ref: RefObject<HTMLElement>, selector = '[data-autofocus]', enabled = true): void {
-  useEffect(() => {
+  // before the first picture: a key pressed the moment the screen shows must reach it
+  useLayoutEffect(() => {
     if (!enabled) return;
     const root = ref.current;
     if (!root || !focusIsLost()) return;

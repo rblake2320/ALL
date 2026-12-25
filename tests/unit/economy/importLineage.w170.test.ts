@@ -148,6 +148,27 @@ describe('W-170: an imported copy never downgrades the native world it copies', 
     expect(svc.wallet.bones).toBe(0);
   });
 
+  it('a cheat in an imported copy survives exporting that copy and importing it again (new lineage), without tainting the native world', async () => {
+    const svc = econ();
+    await svc.init();
+    svc.registerNewWorld(worldOf('mine'));
+    const [a, b] = [ONE_OFF[6], ONE_OFF[7]];
+    svc.noteImportedWorld(importedCopy('mine', L1));
+    svc.onSimEvents({ state: importedCopy('mine', L1, { flags: { cheated: true } }) }, [qc('mine', a.id, a.reward.bones)]);
+    await svc.idle();
+    // Export the cheating copy, set `cheated` back to false, import it: the importer stamps a NEW lineage (L2).
+    const reimport = importedCopy('mine', L2, { flags: { cheated: false } });
+    svc.noteImportedWorld(reimport);
+    svc.onSimEvents({ state: reimport }, [qc('mine', a.id, a.reward.bones)]);
+    await svc.idle();
+    expect(svc.wallet.bones).toBe(0);
+    // The native world never cheated: it still earns.
+    expect(svc.worldRegistry.worlds.mine).toMatchObject({ origin: 'native', cheated: false });
+    svc.onSimEvents({ state: worldOf('mine') }, [qc('mine', b.id, b.reward.bones)]);
+    await svc.idle();
+    expect(svc.wallet.bones).toBe(b.reward.bones);
+  });
+
   it('a copy imported before this fix (lineage, but recorded under the plain world key) keeps its "already in the file" list', async () => {
     const svc = econ();
     await svc.init();

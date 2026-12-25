@@ -16,7 +16,8 @@
  * world made in-game, `<worldKey>.<lineage>` for an imported world (the importer stamps a fresh lineage on every
  * import, D-090, persistence/lineage.ts). So an imported copy of a native world, which carries the native world's
  * worldId, gets its OWN imported record and the native one is untouched. The EconomyService still lets the record of
- * the world key take eligibility away from the copy (a sticky cheat flag, an older import's `pre`), never grant it.
+ * the world key take eligibility away from the copy (a sticky cheat flag, an older import's `pre`), never grant it,
+ * and a cheat seen in any copy is also kept under `copiesWorldId(worldKey)`, so it follows every later copy.
  * An import without a valid lineage (imported before D-090, or edited) is keyed by the world key alone and still
  * downgrades a native world it matches (fail closed). World GRANT ids keep using the world key
  * (`<worldKey>:<questId>:<instance>`, grants.ts): only the registry key changes.
@@ -93,6 +94,16 @@ export function registryWorldId(world: WorldLike | null | undefined): string | n
   if (!wk) return null;
   const lineage = worldLineage(world as Pick<WorldState, 'lineage'> | null | undefined);
   return lineage ? `${wk.slice(0, 96 - lineage.length - 1)}.${lineage}` : wk;
+}
+
+/**
+ * The record that remembers "a copy of this world was seen cheating" (W-170): `<worldKey>._copies`. Every imported
+ * copy gets a fresh lineage, so a cheat recorded on one copy's own record would not follow it through another export
+ * and import; this record does, and only imported copies consult it (the native world is not tainted). `_` never
+ * occurs in a lineage, so it cannot collide with an import's own key.
+ */
+export function copiesWorldId(wk: string): string {
+  return `${wk.slice(0, 96 - '._copies'.length)}._copies`;
 }
 
 /** A world this profile created. Never overrides an 'imported' or 'cheated' record (fail closed). */

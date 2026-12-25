@@ -48,7 +48,7 @@ import { BODY_PREFIX, BODY_UNLOCKS_LIVE, PET_VARIANTS_LIVE, buyLockFor, isUsable
 import { evaluateState, freshDailyState, observeEvents, rollover, sanitizeDailyState, viewTasks, dueGrants, type DailyState, type GrantDue } from './daily';
 import { grantsFromEvents, reconcileGrants, worldCheated, worldKey, type WorldLike } from './grants';
 import { alreadyPaid, profileGrantOf, withinDailyCap, type ProfileGrant } from './grantPolicy';
-import { emptyRegistry, grantIdsInWorld, isCheated, isPreexisting, markCheated, mayReconcile, registerImported, registerNative, registryWorldId, sanitizeRegistry, type WorldRegistry } from './worldRegistry';
+import { emptyRegistry, grantIdsInWorld, isCheated, isPreexisting, markCheated, mayReconcile, copiesWorldId, registerImported, registerNative, registryWorldId, sanitizeRegistry, type WorldRegistry } from './worldRegistry';
 import { LedgerStore, type LedgerState } from './ledgerStore';
 import { ENTITLEMENT_RE } from './ledger';
 import { isServerOnlyEntitlement, localEntitlements } from './entitlements';
@@ -734,24 +734,27 @@ export class EconomyService implements EconomyFacade {
 
   /**
    * Registry records that speak for this world (W-170, D-091): its own (`registryWorldId`) and, for an imported world,
-   * the record of the world key it was copied from. The extra record only ever takes eligibility away (fail closed): a
-   * copy of a world the profile saw cheating stays ineligible even with `cheated: false` in the file, and the "already
-   * in the file" list of an import recorded under the plain world key (before W-170) still applies. Reconciliation
-   * uses the own record alone, which is never native for an imported world.
+   * the record of the world key it was copied from and the "a copy cheated" record of that key (`copiesWorldId`). The
+   * extra records only ever take eligibility away (fail closed): a copy of a world the profile saw cheating stays
+   * ineligible even with `cheated: false` in the file, also after the copy itself is exported and imported again (a new
+   * lineage), and the "already in the file" list of an import recorded under the plain world key (before W-170) still
+   * applies. Reconciliation uses the own record alone, which is never native for an imported world.
    */
   private registryIds(state: WorldLike | null | undefined): string[] {
     const id = registryWorldId(state);
     if (!id) return [];
     const wk = worldKey(state);
-    return wk && wk !== id ? [id, wk] : [id];
+    return wk && wk !== id ? [id, wk, copiesWorldId(wk)] : [id];
   }
 
   /** Cheated per the save (a `true` is believed and remembered) OR per the profile's sticky record(s). */
   private ineligible(state: WorldLike | null | undefined): boolean {
     const ids = this.registryIds(state);
-    const own = ids[0] ?? null;
     if (worldCheated(state)) {
-      if (own && !isCheated(this.registry, own)) this.worldOp((r) => markCheated(r, own, this.now()));
+      // Remember it on the world's own record and, for an imported copy, on its key's "a copy cheated" record — never on
+      // the native world's record (ids[1]), which did not cheat.
+      const mark = ids.length > 1 ? [ids[0], ids[2]] : ids.slice(0, 1);
+      for (const id of mark) if (!isCheated(this.registry, id)) this.worldOp((r) => markCheated(r, id, this.now()));
       return true;
     }
     return ids.some((id) => isCheated(this.registry, id));

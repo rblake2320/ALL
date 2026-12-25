@@ -171,7 +171,9 @@ exception):
    The profile economy keys its world registry the same way (`registryWorldId`, W-170 / D-091): an imported copy of
    a world this profile created gets its own `imported` record, so it is still never reconciled (H-1) and never
    downgrades the original. The original's record can only take eligibility away from the copy: a copy of a world
-   the profile saw cheating stays ineligible, whatever `cheated` says in the file.
+   the profile saw cheating stays ineligible, whatever `cheated` says in the file. A cheat seen in a copy is also
+   kept under `<worldKey>._copies`, so exporting that copy and importing it again (a new lineage) does not clear it;
+   the original world is not tainted.
 10. An import is then saved like any other save (verify-before-write, atomic write, backup rotation), so what
    lands on disk is canonical, re-verifiable data.
 

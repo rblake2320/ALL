@@ -1,11 +1,12 @@
 /** Queue management: insertion order, cancel, interrupt, suspension (README §7). */
 import type { AgentState, QueueItem, QueueSource, TargetRef } from '../types';
 import { ENGINE_INTERACTIONS, PRIORITY } from '../vocabulary';
-import { HARD_QUEUE_CAP } from './constants';
+import { HARD_QUEUE_CAP, HOLD_URGENT_MIN, HOLD_URGENT_NEED } from './constants';
 import { isIdleInteraction } from './content';
 import { recordFault } from './faults';
 import type { Engine } from './types';
-import { cleanParams, isNum, isTargetRef } from './util';
+import { minutesToTicks } from '../time';
+import { cleanParams, isNum, isTargetRef, num } from './util';
 import { finishRun, requestCancel } from './runner';
 import { dropOrder } from './orders';
 
@@ -80,6 +81,13 @@ export function playerCancellable(eng: Engine, run: { interactionId: string; pha
   const def = eng.content.interactions[run.interactionId];
   if (!def || run.interactionId === ENGINE_INTERACTIONS.exitLot || run.phase === 'exit') return false;
   return def.interruptible !== false || run.phase !== 'run';
+}
+
+/** The player has spoken: free will waits this long (game minutes), or a few minutes when the zombie is starving or about to collapse. A longer wait that already runs stays. */
+export function holdFreeWill(eng: Engine, agent: AgentState, minutes: number): void {
+  const urgent = agent.status.feral || num(agent.needs.hunger, 50) <= HOLD_URGENT_NEED || num(agent.needs.energy, 50) <= HOLD_URGENT_NEED;
+  const until = eng.state.tick + minutesToTicks(urgent ? Math.min(minutes, HOLD_URGENT_MIN) : minutes);
+  agent.status.autonomyCooldownUntil = Math.max(num(agent.status.autonomyCooldownUntil, 0), until);
 }
 
 /** Cancel a queued or active item. `player` respects the interruptible flag. */

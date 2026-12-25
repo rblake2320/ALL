@@ -3,13 +3,13 @@ import { parseAutoBuy, setAutoBuy } from '../../shared/autoBuy';
 import type { Command, CommandResult } from '../contracts';
 import type { AgentState, SimSettings, TargetRef } from '../types';
 import { NEED_IDS } from '../types';
-import { MAX_PLAYER_QUEUE } from './constants';
+import { HOLD_AFTER_CANCEL_MIN, MAX_PLAYER_QUEUE } from './constants';
 import { isHouseholdAgent } from './agents';
 import { recordFault } from './faults';
 import { availability } from './menu';
 import { needCap } from './needs';
 import { tryObjectDef } from './objects';
-import { cancelItem, queueItem } from './queue';
+import { cancelItem, holdFreeWill, queueItem } from './queue';
 import { beginNext, preempt } from './runner';
 import type { Engine } from './types';
 import { cleanParams, errorMessage, isNum, isTargetRef } from './util';
@@ -189,7 +189,10 @@ export function dispatchCommand(eng: Engine, cmd: Command): CommandResult {
         if (!actor || !isHouseholdAgent(eng, actor)) return FAIL('Not in your household');
         if (!isNum(cmd.uid)) return FAIL('Nothing to cancel');
         const r = cancelItem(eng, actor, cmd.uid, 'Canceled', true);
-        if (r === true) return { ok: true };
+        if (r === true) {
+          holdFreeWill(eng, actor, HOLD_AFTER_CANCEL_MIN);
+          return { ok: true };
+        }
         return FAIL(typeof r === 'string' ? r : 'Nothing to cancel');
       }
       case 'build': {

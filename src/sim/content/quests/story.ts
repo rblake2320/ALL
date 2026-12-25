@@ -28,7 +28,7 @@ export const STORY_QUESTS: QuestDef[] = [
     icon: 'soap',
     requires: ['story_firstMeal'],
     steps: [
-      { id: 'preserve', label: 'Restore Freshness once', objective: { kind: 'interaction', tags: ['preserve'], count: 1 } },
+      { id: 'preserve', label: 'Restore Freshness once (spray from the fridge)', objective: { kind: 'interaction', tags: ['preserve'], count: 1 } },
       { id: 'wash', label: 'Wash up', objective: { kind: 'interaction', tags: ['hygiene'], count: 1 } },
     ],
     reward: { bones: 30 },

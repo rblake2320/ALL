@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ObjectiveDef, QuestDef, SimEvent } from '../../../src/sim/contracts';
 import type { WorldState } from '../../../src/sim/types';
-import { TICKS_PER_DAY } from '../../../src/sim/types';
+import { TICKS_PER_DAY, TICKS_PER_HOUR } from '../../../src/sim/types';
 import { ACT1_FINALE_ID, ACT1_QUEST_IDS, ACT1_QUESTS, ALL_QUESTS, STORY_QUESTS } from '../../../src/sim/content/quests';
 import { healQuestsState, QUESTS_SYSTEM_ID, startObjective, evaluateObjectiveState, validateQuests, type ObjectiveWorld } from '../../../src/sim/systems/quests';
 import { loadContent } from '../../../src/sim/index';
@@ -338,6 +338,16 @@ describe('walls objective (new kind)', () => {
     for (const k of keys) s.lot.walls[k] = { paint: ['wall_exterior_siding', 'wall_exterior_siding'], openingId: null };
   };
 
+  it('ticks a purchase within a second or two of play, and says what the spray step wants', () => {
+    // building and buying stop the clock, so one game minute is enough to catch a purchase that is undone again
+    const waits = ACT1_QUESTS.flatMap((q) => q.steps.map((s) => [`${q.id}#${s.id}`, (s.objective as { holdMin?: number }).holdMin ?? 0] as const));
+    expect(waits.filter(([, min]) => min > 5)).toEqual([]);
+    expect(waits.filter(([k, min]) => /own|fridge|cooker|shower|walls|furnish|decor/.test(k) && min === 0)).toEqual([]);
+    const spray = ACT1_QUESTS.find((q) => q.id === 'act1_scrub')!.steps.find((s) => s.id === 'preserve')!;
+    expect(spray.label).toMatch(/Preservative Spray/);
+    expect(spray.label).toMatch(/fridge/);
+  });
+
   it('counts only segments added after the step started, and only once they have stood for holdMin', () => {
     const s = jsonClone(w0.state);
     const p = startObjective(o, world(s));
@@ -379,4 +389,33 @@ describe('walls objective (new kind)', () => {
     for (let m = 0; m < 30; m++) evaluateObjectiveState(o, p, world(s), 1);
     expect(p).toMatchObject({ progress: 0, done: false });
   });
+});
+
+describe('a tired zombie in the shack does as it is told (first-time player\'s review, 2026-12-24)', () => {
+  it('a cancelled sleep stays cancelled for half an hour, and one sent outside stays there for a while', () => {
+    const { sim } = derelict();
+    const s = sim.state;
+    const a = s.agents[s.household.memberIds[0]];
+    s.settings.autonomy = 'full';
+    s.tick = 20 * TICKS_PER_HOUR;
+    Object.assign(a.needs, { hunger: 85, energy: 30, preservation: 85, social: 80, fun: 80, hygiene: 85 });
+    const asleep = (): boolean => a.active?.interactionId === 'home_sleep' && a.active.source === 'auto';
+    const minutesUntil = (is: () => boolean, most: number): number => {
+      let t = 0;
+      while (!is() && t < most * 4) {
+        sim.step();
+        t++;
+      }
+      return t / 4;
+    };
+    expect(minutesUntil(() => asleep() && a.active!.phase === 'run', 60)).toBeLessThan(60);
+    expect(sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid }).ok).toBe(true);
+    minutesUntil(() => !asleep(), 5);
+    expect(minutesUntil(asleep, 120)).toBeGreaterThan(20); // it was 1.3 minutes
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid });
+    expect(sim.dispatch({ type: 'queue', actorId: a.id, interactionId: 'engine_goHere', target: { kind: 'tile', x: 15, z: 27 } }).ok).toBe(true);
+    const there = (): boolean => a.queue.length === 0 && a.active?.source !== 'player' && Math.hypot(a.pos.x - 15.5, a.pos.z - 27.5) < 1.5;
+    expect(minutesUntil(there, 60)).toBeLessThan(60);
+    expect(minutesUntil(asleep, 120)).toBeGreaterThan(10); // it was at once
+  }, 60_000);
 });

@@ -86,6 +86,8 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 - Vitest 3.2.7 → 4.1.12 (development only; never shipped to players). Clears the two critical `tinypool` advisories and the `@vitest/mocker` advisories (issue #5). `npm audit fix` also took in-range patch updates of `cross-spawn`, `tar` and `semver`. `npm audit` falls from 17 findings (3 critical, 1 high, 13 moderate) to 13 (0 critical, 1 high, 12 moderate); the rest are inside electron-builder, which has no stable fixed release yet (docs/SECURITY.md §7). The Vitest pin in docs/CONTRACTS.md and its test move to 4.1.12. Vitest 4 no longer installs `vite-node`, which the clipping CLI and its test run through `npx`, so `vite-node` 3.2.4 (the version installed before) is now a direct, pinned development package; without it `npx` would fetch an unpinned copy from the registry during `npm test`.
 
 ### Fixed
+- The highlight of a tab bar no longer sticks out of its frame while the window gets narrower.
+- A key pressed the moment a menu screen opens is no longer lost on a slow computer: the screen has the keyboard before it is drawn.
 - **Zombies no longer sink into themselves, the floor and their furniture as they did (W-194).** Every movement is fitted to the body that performs it before it is
   played: feet stand on the floor, hands rest on hips and tables instead of in them, a kneeling zombie moves up to what it kneels at, elbows stay inside armrests. It works
   for every body, a player's own character included. Measured in 301 scenes a body, the cases deeper than 15 mm fell from 2,005 to 599 for the five premium bodies, and from 203 to 40 for the Walker.

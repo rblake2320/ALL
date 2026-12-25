@@ -131,7 +131,13 @@ async function child() {
 
 async function keyboard() {
   const { ctx, page } = await open(30);
+  // looked at the moment the screen enters the page, before it is drawn: a key pressed right away must not be lost
+  const first = page.evaluate(() => new Promise((r) => new MutationObserver((_, o) => {
+    const el = document.querySelector('[data-testid="modes"]');
+    if (el) (o.disconnect(), r(el.contains(document.activeElement)));
+  }).observe(document.body, { childList: true, subtree: true })));
   await page.locator('[data-testid="menu-modes"]').click();
+  check('Game Modes has the keyboard as soon as it is there', await first);
   await page.waitForSelector('[data-testid="modes"]');
   await shot(page, 'modes');
   await page.keyboard.press('Enter'); // Arcade Fight has the focus

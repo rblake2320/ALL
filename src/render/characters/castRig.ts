@@ -31,6 +31,7 @@ import { HeldPropStow, WELDED_PROP_HANDS } from './heldProps';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import type { RigUniforms } from './materials';
 import { ARM_CHAIN } from './names';
+import { holdLevel } from './palms';
 import { PostureLayer, postureGain } from './posture';
 import { StyleLayer, isStyleWalkClip, styleScratchArm, styleStandGain } from './style';
 import { DEFAULT_STYLE, type FullZombieStyle, type WalkStyleId } from '../../shared/zombieStyle';
@@ -633,8 +634,8 @@ export class CastRig implements RigImpl {
     const parent = next.kind === 'extra' ? null : this.carryBone(next.bone);
     if (parent) {
       const obj = this.carryLib.create(this.carryItem, next.variant);
-      if (next.matrix) next.matrix.decompose(obj.position, obj.quaternion, obj.scale);
-      else obj.position.y = this.tpl.palm.get(`${this.carryItem} ${this.hand}`) ?? 0;
+      const at = next.matrix ?? this.tpl.onPalm.get(`${this.carryItem} ${this.hand}`);
+      at?.decompose(obj.position, obj.quaternion, obj.scale);
       parent.add(obj);
       this.carryObj = obj;
     }
@@ -761,6 +762,8 @@ export class CastRig implements RigImpl {
         if (q) b.quaternion.slerp(q, this.holdW);
       }
       this.heldSide = this.hand;
+      const up = this.tpl.palmUp.get(this.hand);
+      if (up && bones[2] && this.carryItem && handCarrying(this.carryItem) === 'open') holdLevel(bones[2], up, this.holdW);
     }
     this.propClips.length = 0;
     for (const f of this.fades) this.propClips.push({ clip: f.clip, weight: f.action.getEffectiveWeight() });

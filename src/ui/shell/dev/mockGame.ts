@@ -3,6 +3,7 @@
  * transitions (menu → new game → CAZ → loading → game → pause/settings/saves …), in-memory saves, mock
  * renderer/audio. Not shipped.
  */
+import { cleanProgress, type ArcadeProgress } from '../../../arcade/progress';
 import { noopArcadeStage } from '../../../game/fallbacks';
 import { DEFAULT_SETTINGS, type BuildTool, type BuyState, type CazState, type DialogId, type GameController, type OpenMenu, type Screen, type Settings, type Toast } from '../../../game/contracts';
 import type { SaveResult, LoadResult, SaveSlotInfo } from '../../../persistence/contracts';
@@ -308,6 +309,10 @@ export class MockGame implements GameController {
   }
 
   readonly arcadeAllowed = true;
+  arcadeProgress = cleanProgress(null);
+  updateArcade(change: (p: ArcadeProgress) => ArcadeProgress): void {
+    this.arcadeProgress = cleanProgress(change(this.arcadeProgress));
+  }
   createArcadeStage(): ArcadeStage {
     return noopArcadeStage();
   }

@@ -45,6 +45,7 @@ import { updateMusic } from './media';
 import { frame, onRenderError } from './frame';
 import * as life from './lifecycle';
 import * as cazFlow from './cazFlow';
+import type { ArcadeProgress } from '../arcade/progress';
 import * as modes from './modes';
 import type { EconomyService } from '../economy/service';
 import { FeedbackService } from './feedback';
@@ -588,6 +589,12 @@ class Controller implements GameControllerImpl {
   }
   get arcadeAllowed(): boolean {
     return modes.arcadeAllowed(this.c);
+  }
+  get arcadeProgress(): ArcadeProgress {
+    return this.c.arcade;
+  }
+  updateArcade(change: (p: ArcadeProgress) => ArcadeProgress): void {
+    modes.updateArcade(this.c, change);
   }
   createArcadeStage(canvas: HTMLCanvasElement): ArcadeStage {
     return modes.createArcadeStage(this.c, canvas);

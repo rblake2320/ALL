@@ -145,9 +145,11 @@ describe('the fight picture', () => {
     const real: ArcadeStage = {
       setFighters: () => { throw new Error('boom'); },
       bodyStatus: () => { throw new Error('boom'); },
+      setBlood: () => { throw new Error('boom'); },
+      setExtreme: () => { throw new Error('boom'); },
       frame: () => { throw new Error('boom'); },
       resize: () => undefined,
-      stats: () => ({ calls: 7, triangles: 8 }),
+      stats: () => ({ calls: 7, triangles: 8, drops: 0, stains: 0 }),
       dispose: () => void gone++,
     };
     (h.renderer as { createArcadeStage?: unknown }).createArcadeStage = () => (made++, real);
@@ -157,6 +159,7 @@ describe('the fight picture', () => {
     const s = h.game.createArcadeStage(canvas());
     expect(() => s.setFighters({} as never, {} as never)).not.toThrow();
     expect(s.bodyStatus(0)).toBe('ready');
+    expect(() => s.setExtreme(true)).not.toThrow();
     expect(s.stats().calls).toBe(7);
     h.game.goto('modes');
     expect(gone).toBe(1);

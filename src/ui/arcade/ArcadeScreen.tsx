@@ -17,6 +17,9 @@ import { useOwnBodies } from '../shell/screens/caz/OwnCharactersPanel';
 import { CONTROL_ROWS } from './controls';
 import { connectedPads, PAD_LABELS, padStyle } from './gamepad';
 import { bodyFighter, fighterBodies, homeFighters, surpriseFighter, tellApart, type FighterChoice } from './fighters';
+import { rivalPoints } from '../../arcade/progress';
+import type { StatPoints } from '../../arcade/powers';
+import { PowerPanel } from './PowerPanel';
 import { FightView } from './FightView';
 import './arcade.css';
 
@@ -25,6 +28,7 @@ export interface Card {
   foe: FighterChoice;
   level: Level;
   seed: number;
+  stats: readonly [StatPoints, StatPoints];
 }
 
 /** The last choices of this session, so "Change fighters" and a second visit start from them. */
@@ -75,16 +79,21 @@ export function ArcadeScreen() {
   const mine = usable(me) ? me : bodyFighter('classic');
   const theirs = usable(foe) ? foe : null;
 
+  const progress = game.arcadeProgress;
+  const power = progress.power ?? mine.power;
+  // read at the moment a fight begins: a rematch uses points spent since
+  const deal = (a: FighterChoice, b: FighterChoice): Card => ({ me: a, foe: b, level, seed: seedNow(), stats: [game.arcadeProgress.points, rivalPoints(game.arcadeProgress, level)] });
+
   const start = () => {
     last.me = mine;
     last.foe = theirs;
     last.level = level;
     const rival = theirs ?? surpriseFighter(bodies, mine.id, Math.random());
-    setCard({ me: mine, foe: tellApart(mine, rival), level, seed: seedNow() });
+    setCard(deal({ ...mine, power }, tellApart(mine, rival)));
   };
 
   if (card) {
-    return <FightView key={card.seed} card={card} onRematch={() => setCard({ ...card, seed: seedNow() })} onChange={() => setCard(null)} onLeave={leave} />;
+    return <FightView key={card.seed} card={card} onRematch={() => setCard(deal(card.me, card.foe))} onChange={() => setCard(null)} onLeave={leave} />;
   }
 
   const editing = side === 'me' ? mine : theirs;
@@ -95,6 +104,7 @@ export function ArcadeScreen() {
       <span class="ar-corner__pic">{f ? <Portrait appearance={f.appearance} size="5.5rem" ring={null} /> : <Icon name="question" size="2.75rem" />}</span>
       <span class="ar-corner__who">{t(which === 'me' ? 'arcade.you' : 'arcade.computer')}</span>
       <span class="ar-corner__name">{f ? f.name : t('arcade.surprise')}</span>
+      {f ? <span class="ar-corner__power">{t(`build.power.${which === 'me' ? power : f.power}`)}</span> : null}
     </button>
   );
 
@@ -137,6 +147,8 @@ export function ArcadeScreen() {
             <CazBodyPicker value={bodyValue} onChange={(b) => choose(bodyFighter(b))} labelledBy="ar-pick-label" economy={economy} />
           </div>
         </section>
+
+        <PowerPanel power={power} />
 
         <section class="sh-difficulty" aria-labelledby="ar-level-label">
           <div class="sh-difficulty__row">

@@ -22,6 +22,7 @@ export const CONTROL_ROWS: readonly { id: string; keys: readonly string[] }[] = 
   { id: 'heavy', keys: ['L'] },
   { id: 'grab', keys: ['U'] },
   { id: 'power', keys: ['I'] },
+  { id: 'power2', keys: ['S', 'I'] },
 ];
 
 /** Collects what is held from every source, so letting go on the screen never lets go of a key. */

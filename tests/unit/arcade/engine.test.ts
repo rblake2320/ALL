@@ -224,11 +224,11 @@ describe('arcade engine', () => {
     s.fighters[1].health = 5;
     s.fighters[0].meter = RULES.meterMax;
     const ev = run(s, 60, tap(BTN.power), BTN.block);
-    expect(ev.some((e) => e.type === 'block' && e.move === 'power')).toBe(true);
+    expect(ev.some((e) => e.type === 'block' && e.move === 'super')).toBe(true);
     expect(s.fighters[1].health).toBe(1);
     expect(s.fighters[0].meter).toBeLessThan(100);
     const empty = ready();
-    empty.fighters[0].meter = RULES.meterMax - 1;
+    empty.fighters[0].meter = 299;
     expect(run(empty, 60, tap(BTN.power), 0).some((e) => e.type === 'swing')).toBe(false);
   });
 

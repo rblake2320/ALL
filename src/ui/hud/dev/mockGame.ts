@@ -2,6 +2,7 @@
  * DEV ONLY — mock GameController + renderer + audio for the UI-HUD harness. Every controller method mutates
  * local state and notifies subscribers, so the HUD can be clicked through end to end without a real game.
  */
+import { cleanProgress, type ArcadeProgress } from '../../../arcade/progress';
 import { DEFAULT_SETTINGS, type BuildTool, type BuyState, type DialogId, type GameController, type OpenMenu, type Settings, type Toast } from '../../../game/contracts';
 import { noopArcadeStage } from '../../../game/fallbacks';
 import type { BubbleAnchor, CameraState, Perspective, RendererAPI, ViewMode, WallMode, PreviewStage } from '../../../render/contracts';
@@ -284,6 +285,10 @@ export class MockController implements GameController {
     return this.renderer.createPreview(canvas);
   }
   readonly arcadeAllowed = false;
+  arcadeProgress = cleanProgress(null);
+  updateArcade(change: (p: ArcadeProgress) => ArcadeProgress): void {
+    this.arcadeProgress = cleanProgress(change(this.arcadeProgress));
+  }
   createArcadeStage() {
     return noopArcadeStage();
   }

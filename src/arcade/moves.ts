@@ -1,6 +1,7 @@
 /**
  * Arcade Fight move table (docs/ARCADE_FIGHT.md). Lengths are millimetres and times are frames at 60 per second. Every
- * fighter uses this one table: a body, a premium look or an imported character never changes a number here.
+ * fighter uses this one table: a body, a premium look or an imported character never changes a number here. The powers
+ * are in powers.ts.
  */
 export const FPS = 60;
 
@@ -21,7 +22,7 @@ export const BTN_MASK = 1023;
 /** Buttons that start a move (a press is remembered for a few frames). */
 export const ACTION_BUTTONS = ['power', 'grab', 'heavy', 'kick', 'punch'] as const;
 
-export const MOVE_IDS = ['jab', 'cross', 'hook', 'kick', 'sweep', 'heavy', 'uppercut', 'airKick', 'grab', 'power'] as const;
+export const MOVE_IDS = ['jab', 'cross', 'hook', 'kick', 'sweep', 'heavy', 'uppercut', 'airKick', 'grab'] as const;
 export type MoveId = (typeof MOVE_IDS)[number];
 
 export interface MoveDef {
@@ -63,7 +64,6 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
   uppercut: { startup: 9, active: 5, recovery: 27, damage: 95, reach: 900, low: 500, high: 2400, hitstun: 26, blockstun: 14, push: 34, lunge: 10, knockdown: true, launch: 104, hitstop: 10, rank: 7 },
   airKick: { startup: 5, active: 14, recovery: 0, damage: 65, reach: 960, low: -250, high: 800, hitstun: 19, blockstun: 12, push: 40, lunge: 0, hitstop: 7, rank: 1 },
   grab: { startup: 9, active: 3, recovery: 24, damage: 120, reach: 860, low: 1050, high: 1500, hitstun: 0, blockstun: 0, push: 0, lunge: 14, knockdown: true, hitstop: 4, rank: 1 },
-  power: { startup: 18, active: 9, recovery: 32, damage: 230, reach: 1080, low: 300, high: 1900, hitstun: 34, blockstun: 20, push: 110, lunge: 74, knockdown: true, launch: 70, hitstop: 18, rank: 8 },
 };
 
 export const RULES = {
@@ -101,7 +101,3 @@ export const RULES = {
   powerChip: 25,
 } as const;
 
-export function moveLength(id: MoveId): number {
-  const m = MOVES[id];
-  return m.startup + m.active + m.recovery;
-}

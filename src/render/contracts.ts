@@ -254,12 +254,17 @@ export interface ArcadeFrame {
 
 /** The Arcade Fight picture on its own canvas. Every method is safe to call at any time, also after dispose(). */
 export interface ArcadeStage {
+  /** Blood in the ring on or off (off until set). */
+  setBlood(on: boolean): void;
+  /** Extreme violence on or off (off until set): harder impacts and, with blood on, far more of it. */
+  setExtreme(on: boolean): void;
   setFighters(a: ZombieAppearance, b: ZombieAppearance): void;
   /** Whether the fighter shows the body it asked for (same meanings as PreviewStage.bodyStatus). */
   bodyStatus(side: 0 | 1): PreviewBodyStatus;
   frame(frame: ArcadeFrame, dtSec: number): void;
   resize(w: number, h: number): void;
-  stats(): { calls: number; triangles: number };
+  /** Work of the last frame, and the drops of blood in the air and stains on the floor. */
+  stats(): { calls: number; triangles: number; drops: number; stains: number };
   dispose(): void;
 }
 

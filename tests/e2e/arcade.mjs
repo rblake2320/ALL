@@ -380,10 +380,96 @@ async function controller() {
   await ctx.close();
 }
 
+async function powers() {
+  const { ctx, page } = await open(30);
+  const toSelect = async () => {
+    await page.locator('[data-testid="menu-modes"]').click();
+    await page.locator('[data-mode="arcade"]').click();
+    await page.waitForSelector('[data-testid="arcade-select"]');
+  };
+  await toSelect();
+  const add = page.locator('[data-stat="might"] button');
+  check('levels: a new fighter has no point to spend', await add.isDisabled());
+  await page.evaluate(() => window.__afterlife.game.updateArcade((p) => ({ ...p, xp: 400 })));
+  await until(page, () => !document.querySelector('[data-stat="might"] button').disabled);
+  await add.click();
+  await page.locator('[data-power="voltage"]').click();
+  await until(page, () => /Zap/.test(document.querySelector('.ar-moves').textContent));
+  check('powers: the chosen one is explained and marked', (await page.locator('[data-power="voltage"]').getAttribute('aria-pressed')) === 'true');
+  await shot(page, 'powers-select');
+  await page.locator('[data-testid="arcade-start"]').click();
+  await inRing(page);
+  const me = await page.evaluate(() => { const m = window.__arcade.match; m.rival = () => 0; const f = m.state.fighters[0]; return { power: f.power, might: f.stats.might }; });
+  check('powers: the fight uses the chosen power and the spent point', me.power === 'voltage' && me.might === 1, JSON.stringify(me));
+  for (const [name, keys, meter] of [['first', ['KeyI'], 300], ['second', ['KeyS', 'KeyI'], 350], ['super', ['KeyI'], 1000]]) {
+    await page.evaluate((v) => { const s = window.__arcade.match.state; Object.assign(s.fighters[0], { meter: v, x: -700 }); Object.assign(s.fighters[1], { x: 700, health: 1000 }); s.items.length = 0; }, meter);
+    for (const k of keys) await page.keyboard.down(k);
+    await until(page, (n) => window.__arcade.match.state.fighters[0].move === n, name);
+    for (const k of keys) await page.keyboard.up(k);
+    check(`powers: ${keys.join('+')} at ${meter} is the ${name}`, true);
+    if (name === 'super') await until(page, () => window.__arcade.match.state.fighters[1].health < 1000);
+    await until(page, () => window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
+  }
+  await shot(page, 'powers-fight');
+  await page.keyboard.press('Escape');
+  const look = (k) => page.locator(`[role="dialog"] [data-look="${k}"] [role="switch"]`);
+  const isOn = async (k) => (await look(k).getAttribute('aria-checked')) === 'true';
+  check('violence: blood is on and extreme violence off until chosen', (await isOn('blood')) && !(await isOn('extreme')));
+  await page.setViewportSize({ width: 360, height: 640 });
+  const fits = await page.evaluate(() => { const d = document.querySelector('[role="dialog"]').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[role="dialog"] [data-look] *')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1; }); });
+  check('violence: both switches fit a small phone', fits);
+  await look('extreme').scrollIntoViewIfNeeded();
+  await shot(page, 'violence-switches');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  /** Set both choices, throw one heavy blow, and give the most drops of blood seen. */
+  const bleed = async (blood, extreme) => {
+    if (!(await page.locator('[role="dialog"]').count())) await page.keyboard.press('Escape');
+    await page.waitForSelector('[role="dialog"]');
+    for (const [k, on] of [['blood', blood], ['extreme', extreme]]) if ((await isOn(k)) !== on) await look(k).click();
+    await until(page, ([b, x]) => { const p = window.__afterlife.game.arcadeProgress; return p.blood === b && p.extreme === x; }, [blood, extreme]);
+    await page.keyboard.press('Escape');
+    await until(page, () => window.__arcade.match.state.phase === 'fight' && !document.querySelector('[role="dialog"]') && window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
+    await page.evaluate(() => {
+      const { match, stage } = window.__arcade;
+      const [a, b] = match.state.fighters;
+      a.x = b.x - 750;
+      b.health = 1000;
+      match.state.items.length = 0;
+      window.__most = 0;
+      const id = setInterval(() => { window.__most = Math.max(window.__most, stage.stats().drops); }, 10);
+      setTimeout(() => clearInterval(id), 60_000);
+    });
+    await page.keyboard.down('KeyL');
+    await until(page, () => window.__arcade.match.state.fighters[1].health < 1000);
+    await page.keyboard.up('KeyL');
+    await until(page, () => window.__arcade.match.state.fighters.every((f) => f.act === 'free'));
+    return page.evaluate(() => window.__most);
+  };
+  const [plain, wild, dry] = [await bleed(true, false), await bleed(true, true), await bleed(false, true)];
+  check('violence: extreme shows far more blood, and none with Blood off', plain > 0 && wild > plain * 1.5 && dry === 0, `${plain} ${wild} ${dry}`);
+  const before = await page.evaluate(() => window.__afterlife.game.arcadeProgress.xp);
+  // getting up after the knockdown, a fighter cannot be hit for a moment: a punch thrown then rightly misses
+  await until(page, () => window.__arcade.match.state.fighters.every((f) => f.safe === 0));
+  await page.evaluate(() => { const [a, b] = window.__arcade.match.state.fighters; a.wins = 1; b.health = 1; a.x = b.x - 750; });
+  await page.keyboard.down('KeyJ');
+  await page.waitForSelector('[data-testid="arcade-prize"]', { timeout: 90_000 });
+  await page.keyboard.up('KeyJ');
+  await page.waitForTimeout(400);
+  const now = await page.evaluate(() => window.__afterlife.game.arcadeProgress);
+  const text = await page.locator('[data-testid="arcade-prize"]').innerText();
+  check('levels: a won match pays once and says how much', text.includes(`+${now.xp - before} `) && [60, 110, 180].includes(now.xp - before), `${text} ${now.xp - before}`);
+  await page.reload();
+  await page.waitForSelector('[data-testid="menu-modes"]', { timeout: 120_000 });
+  const kept = await page.evaluate(() => window.__afterlife.game.arcadeProgress);
+  check('levels: level, point, power and both violence choices are kept on the device', JSON.stringify(kept) === JSON.stringify(now) && kept.power === 'voltage' && !kept.blood && kept.extreme, JSON.stringify(kept));
+  await ctx.close();
+}
+
 try {
   // independent profiles: two at a time keeps the software renderer honest
   await Promise.all([child().then(fingers), keyboard()]);
   await Promise.all([home(), controller()]);
+  await powers();
   check('nothing was sent', sent.length === 0, sent.slice(0, 3).join());
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

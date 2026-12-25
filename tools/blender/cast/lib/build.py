@@ -101,7 +101,7 @@ def build_body(bdef: dict, src_path: str, profile: dict, zref, ztargets: dict, l
     ob.data.vertices.foreach_get('co', co)
     co = co.reshape(-1, 3)
     zstats = None
-    if bdef['category'] == 'turned':
+    if bdef['category'] == 'turned' and not profile.get('undead'):
         marks = {k: list(v) for k, v in nm['marks'].items()}
         z = TX.zombify(base, ob, co, marks, weights, profile, seed_of(bid))
         base = z['pixels']

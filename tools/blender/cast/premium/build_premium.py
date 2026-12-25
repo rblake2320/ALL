@@ -108,6 +108,10 @@ PROFILES = {
     'maw': {'arm_abduction': 10.0},
     'walker': {'palm_turn': 74.0, 'flat_feet': True},
     'boss': {'palm_turn': 18.0, 'flat_feet': True},
+    'ringmaster': {'palm_turn': 30.0, 'flat_feet': True},
+    'tourist': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True},
+    'gamer': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True},
+    'streamer': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True},
 }
 
 

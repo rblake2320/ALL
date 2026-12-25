@@ -59,7 +59,12 @@ const BONES: Record<string, number> = {
   pew_salvaged: 260,
 };
 
-/** Premium (Grave Gold) items — cosmetic only. GG bands per §8 (small decor 150–300, furniture 300–600). */
+/**
+ * Premium (Grave Gold) items — cosmetic only. GG bands per §8 (small decor 150–300, furniture 300–600). Buy mode hides
+ * them without the entitlement; a save that holds more of one on a lot than the start templates place there (some place
+ * a lantern post and a headstone) is refused when opened, after journal replay and at a new world, unless the profile
+ * owns it (src/game/premiumAccess.ts `unownedPremiumObject`).
+ */
 const PREMIUM: Record<string, number> = {
   rug_funeral: 250,
   headstone_decor: 200,

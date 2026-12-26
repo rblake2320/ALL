@@ -121,6 +121,7 @@ step cannot strand the next one behind a dialog.
   per-click "stable for two animation frames" check would then cost seconds per click, so DOM clicks go through
   `tap()`: wait (DOM polling) until the control is visible, enabled and actually hit-testable at its centre, then click
   with real mouse events. Every click is followed by an assertion on its effect.
+  The shared one is `lib/tap.mjs` (it fails when the control stays covered or disabled); `tapCheck.mjs` tests it.
 - Tutorial tips are a HUD layer that owns Esc while shown (by design) and can pop up over the lot at any time; the
   flow dismisses them with their "Got it" button before Esc-driven actions and canvas drags (`clearHints`/`escUntil`),
   and retries a wall drag whose preview never appeared. `Digit0`/Space/` are pause TOGGLES (KEYMAP.pause), so the flow

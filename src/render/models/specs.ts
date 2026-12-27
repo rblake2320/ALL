@@ -30,7 +30,7 @@ export const ENV_DIMS: Readonly<Record<string, readonly [number, number, number]
   ),
 );
 
-const WALL_CENTRES: Readonly<Record<string, number>> = { painting_greatgrand: 1.6, sconce_candle: 1.7 };
+const WALL_CENTRES: Readonly<Record<string, number>> = { painting_greatgrand: 1.6, painting_homestead: 1.6, sconce_candle: 1.7 };
 
 const ENV_IDS: ReadonlySet<string> = new Set(ENV_MODELS.map((e) => e.id));
 

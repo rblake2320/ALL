@@ -280,6 +280,79 @@ def sofa_velvet(m: Model, spec: Spec) -> None:
     m.add(S.box(0.3, 0.2, 0.006, 0.002, 1, loc=(-0.6, py + 0.02, 1.03), rot=(-12, 0, 6)), 'Lace')
 
 
+def _crest_z(x: float) -> float:
+    """Top of the camelback: a high middle hump, a dip on each side, then a rise into the back corners."""
+    t = abs(x) / 0.84
+    return 0.86 + 0.095 * math.cos(t * math.pi * 1.55) * (1.0 - 0.45 * t) + 0.03 * S.smoothstep(0.7, 1.0, t)
+
+
+@builder('settee_camelback')
+def settee_camelback(m: Model, spec: Spec) -> None:
+    """Carved two-seat settee; slot roots at Blender y = 0. Seat lip, base kick and backrest face per the seat frame."""
+    j = m.rng
+    hw = 0.84                      # half width of the back between the corner posts
+    back_y = 0.40
+    lip_y, kick_y = -SEAT_LIP, -SEAT_KICK
+    arm_front = lip_y - 0.05
+    # upholstered deck + two cushions
+    m.add(S.box(2 * hw, back_y - kick_y - 0.02, 0.14, 0.02, 1, loc=(0, (back_y + kick_y) / 2, 0.31)))
+    seat_back_y = SEAT_BACK + 0.08
+    for sx in (-1, 1):
+        m.add(S.cushion(0.79, seat_back_y - lip_y, CUSHION_T, sag=0.014, roundness=0.28, puff=0.025, segs=12, rings=6,
+                        loc=(sx * 0.4, (seat_back_y + lip_y) / 2, SH - CUSHION_T / 2 + 0.005), rot=(0, 0, j.sym(1.2))))
+    # back: one padded panel cut to the camelback line
+    xs = [-hw + 2 * hw * k / 16 for k in range(17)]
+    panel = [(-hw, 0.30), (hw, 0.30)] + [(x, _crest_z(x)) for x in reversed(xs)]
+    m.add(S.translate(S.prism(panel, 0.15, 0.03, 1, plane='XZ'), (0, SEAT_BACK + 0.075, 0)))
+    m.add(S.translate(S.prism([(x * 0.985, z if z < 0.4 else z - 0.02) for x, z in panel], 0.12, 0.0, 0, plane='XZ'),
+                      (0, SEAT_BACK + 0.19, 0)))
+    # deep buttons follow the crest line
+    for row, n in ((0, 6), (1, 5), (2, 6)):
+        for c in range(n):
+            x = (c - (n - 1) / 2) * 0.26
+            z = 0.575 + row * 0.095 + (0.4 * (_crest_z(x) - 0.86) if row == 2 else 0.0)
+            m.add(S.sphere(0.015, 5, 3, loc=(x, SEAT_BACK - 0.003, z)), 'BlackVelvetButton')
+    # carved crest rail, one sweep from arm front over the back to the other arm front
+    ry = SEAT_BACK + 0.10
+    rail = [(x, ry, _crest_z(x) + 0.012) for x in xs]
+    m.add(S.tube(rail, 0.034, 6), 'WoodEbony')
+    for sx in (-1, 1):
+        ax = sx * (hw + 0.03)
+        top = _crest_z(hw) + 0.012
+        arm = S.catmull([(sx * hw, ry, top), (ax + sx * 0.012, ry - 0.07, top - 0.09), (ax + sx * 0.02, 0.02, 0.665),
+                         (ax + sx * 0.02, arm_front + 0.03, 0.66), (ax + sx * 0.02, arm_front - 0.02, 0.62),
+                         (ax + sx * 0.02, arm_front + 0.012, 0.575)], 3)
+        m.add(S.tube(arm, 0.03, 6), 'WoodEbony')
+        m.add(S.sphere(0.036, 7, 4, loc=(ax + sx * 0.02, arm_front + 0.012, 0.6), scale=(0.95, 1, 1)), 'WoodEbony')
+        # padded side below the arm rail, and the carved front post that carries it
+        m.add(S.box(0.085, back_y - arm_front - 0.09, 0.34, 0.03, 2, loc=(ax, (back_y + arm_front) / 2 - 0.01, 0.46)))
+        post = S.lathe([(0.034, 0.0), (0.04, 0.03), (0.026, 0.07), (0.03, 0.14), (0.04, 0.2), (0.028, 0.25), (0.03, 0.3)], 6,
+                       base=(ax, arm_front + 0.03, 0.29))
+        m.add(post, 'WoodEbony')
+        # curved legs: knee out, ankle in, a ball foot
+        for y, dy in ((arm_front + 0.05, -1), (back_y - 0.05, 1)):
+            pts = S.catmull([(ax, y, 0.31), (ax + sx * 0.02, y + dy * 0.022, 0.22), (ax, y + dy * 0.004, 0.11),
+                             (ax + sx * 0.012, y + dy * 0.018, 0.03)], 2)
+            n = len(pts)
+            m.add(S.tube(pts, radii=[0.045 - 0.024 * min(1.0, 1.35 * k / (n - 1)) for k in range(n)], segs=6), 'WoodEbony')
+            m.add(S.sphere(0.03, 6, 4, loc=(ax + sx * 0.012, y + dy * 0.018, 0.024), scale=(1, 1, 0.8)), 'WoodEbony')
+        m.add(S.box(0.05, back_y - arm_front - 0.06, 0.06, 0.014, 1, loc=(ax, (back_y + arm_front) / 2, 0.265)), 'WoodEbony')
+    # scalloped apron under the deck, set back behind the sitter's shins
+    low = [(x, 0.205 + 0.035 * math.cos(x / hw * math.pi * 2)) for x in xs]
+    m.add(S.translate(S.prism(low + [(hw, 0.285), (-hw, 0.285)], 0.035, 0.0, 0, plane='XZ'), (0, kick_y + 0.005, 0)), 'WoodEbony')
+    m.add(S.box(2 * hw, 0.04, 0.06, 0.012, 1, loc=(0, back_y - 0.02, 0.265)), 'WoodEbony')
+    # the skull on the crest, between two carved leaves
+    sk, so = S.skull(0.05, loc=(0, ry - 0.022, _crest_z(0) + 0.055), rot=(-6, 0, j.sym(4)), segs=8)
+    m.add(sk, 'Bone')
+    m.add(so, 'Black')
+    for sx in (-1, 1):
+        leaf = S.superellipsoid(0.085, 0.022, 0.026, 0.9, 1.3, 8, 4, loc=(sx * 0.115, ry - 0.02, _crest_z(0.115) + 0.035),
+                                rot=(0, sx * 14, 0))
+        m.add(leaf, 'WoodEbony')
+    # one mourner sat down too hard: a stitched mend and its stuffing
+    m.add(S.stitches((0.52, SEAT_BACK - 0.004, 0.60), (0.63, SEAT_BACK - 0.004, 0.66), 4, 0.012, (0, -1, 0)), 'Ink')
+
+
 @builder('pew_salvaged')
 def pew_salvaged(m: Model, spec: Spec) -> None:
     j = m.rng

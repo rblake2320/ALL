@@ -6,6 +6,17 @@ import { buildMatrix } from '../../../tools/clip-audit/scenarios';
 import { factoryLoadedPaths, factoryWarnings, internals, poseRig, rigFor, sampleRig } from '../../../tools/clip-audit/rigs';
 import { GATE_LOOKS, GATE_OPTIONS, REBUILT_BODY_IDS, judgeEvaluation } from '../../../tools/clip-audit/gate';
 
+type Rig = Awaited<ReturnType<typeof rigFor>>['rig'];
+type Carry = Parameters<Rig['setCarry']>[0];
+/** Break `setCarry` for every rig: each scene is measured on new bodies, so breaking one body would break nothing. */
+async function breakCarry(broken: (rig: Rig, item: Carry, original: (item: Carry) => void) => void) {
+  const proto = Object.getPrototypeOf((await rigFor({ body: 'waitress', height: 0.5 })).rig) as Rig;
+  const original = proto.setCarry;
+  return vi.spyOn(proto, 'setCarry').mockImplementation(function (this: Rig, item: Carry) {
+    broken(this, item, (i) => original.call(this, i));
+  });
+}
+
 describe('premium gate coverage on the shipped runtime', () => {
   it('loads all five premium bodies and every rebuilt one at high and low through the real quality selector, never a fallback', async () => {
     expect(GATE_LOOKS).toHaveLength(2 + 2 * (PREMIUM_BODY_IDS.length + REBUILT_BODY_IDS.length));
@@ -34,13 +45,11 @@ describe('premium gate coverage on the shipped runtime', () => {
     const clean = current.checks.find((c) => c.name === 'pen:item-body');
     expect(clean, sc.key).toBeDefined();
     expect(clean!.value, sc.key).toBeLessThanOrEqual(15);
-    const lr = await rigFor(look);
-    const setCarry = lr.rig.setCarry.bind(lr.rig);
-    const spy = vi.spyOn(lr.rig, 'setCarry').mockImplementation((item) => {
-      setCarry(item);
+    const spy = await breakCarry((rig, item, original) => {
+      original(item);
       if (item !== 'plate') return;
-      const carried = internals(lr.rig).carryObj!;
-      const chest = lr.rig.root.getObjectByName('chest')!;
+      const carried = internals(rig).carryObj!;
+      const chest = rig.root.getObjectByName('chest')!;
       // Test-only anchor displacement: centre the actual plate in the chest in its actual parent frame.
       const centre = chest.getWorldPosition(new THREE.Vector3());
       carried.position.copy(carried.parent!.worldToLocal(centre));
@@ -54,8 +63,6 @@ describe('premium gate coverage on the shipped runtime', () => {
       expect(bad!.mm).toBeGreaterThan(15);
     } finally {
       spy.mockRestore();
-      // Retire the mutated carry object before another test uses this pooled rig.
-      lr.rig.setCarry(null);
     }
     const restored = await evaluate(sc, look, GATE_OPTIONS);
     expect(restored.checks.find((c) => c.name === 'pen:item-body')!.value).toBe(clean!.value);
@@ -64,19 +71,17 @@ describe('premium gate coverage on the shipped runtime', () => {
   it.each(['missing', 'late-missing', 'invisible', 'separated'])('rejects the actual-rig %s carry control', async (mode) => {
     const sc = buildMatrix().find((s) => s.key === 'floor:standEat+plate')!;
     const look = { body: 'waitress' as const, height: 0.5 };
-    const lr = await rigFor(look);
-    const original = lr.rig.setCarry.bind(lr.rig);
     let calls = 0;
-    const spy = vi.spyOn(lr.rig, 'setCarry').mockImplementation((item) => {
+    const spy = await breakCarry((rig, item, original) => {
       calls++;
       if (mode === 'missing' || mode === 'late-missing' && calls === 3) { original(null); return; }
       original(item);
       if (item !== 'plate') return;
-      const obj = internals(lr.rig).carryObj!;
+      const obj = internals(rig).carryObj!;
       // every node, not only the root: the rig sets the root's own visibility each update (pickup reveal, PR #98)
       if (mode === 'invisible') obj.traverse((o) => { o.visible = false; });
       if (mode === 'separated') {
-        const target = lr.rig.root.getObjectByName('chest')!.getWorldPosition(new THREE.Vector3());
+        const target = rig.root.getObjectByName('chest')!.getWorldPosition(new THREE.Vector3());
         target.z += 0.65;
         obj.position.copy(obj.parent!.worldToLocal(target));
       }
@@ -86,18 +91,16 @@ describe('premium gate coverage on the shipped runtime', () => {
       const failures = judgeEvaluation(e).failures;
       expect(failures.some((f) => mode === 'separated' ? f.check === 'gap:hand-item' && f.mm > 25 : f.check.startsWith('error:missing-carry'))).toBe(true);
       if (mode === 'late-missing') expect(e.checks.some((c) => c.name === 'pen:item-body')).toBe(true);
-    } finally { spy.mockRestore(); lr.rig.setCarry(null); }
+    } finally { spy.mockRestore(); }
   }, 180_000);
 
   it('requires the requested carry on pair participant B as well', async () => {
     const look = { body: 'waitress' as const, height: 0.5 };
-    const lr = await rigFor(look, 'B');
-    const original = lr.rig.setCarry.bind(lr.rig);
-    const spy = vi.spyOn(lr.rig, 'setCarry').mockImplementation(() => original(null));
+    const spy = await breakCarry((_rig, _item, original) => original(null)); // A is asked to carry nothing
     try {
       const e = await evaluate({ kind: 'pair', key: 'pair:idle~standEat+plate@1', spacing: 1, via: ['control'],
         a: { anim: 'idle', carry: null, expression: 'neutral' }, b: { anim: 'standEat', carry: 'plate', expression: 'neutral' } }, look, GATE_OPTIONS);
       expect(judgeEvaluation(e).failures.some((f) => f.check === 'error:missing-carry:B')).toBe(true);
-    } finally { spy.mockRestore(); lr.rig.setCarry(null); }
+    } finally { spy.mockRestore(); }
   }, 180_000);
 });

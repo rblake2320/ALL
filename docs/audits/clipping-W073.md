@@ -243,6 +243,10 @@ idle sway and finger motion went on from where they were. `evaluate()` now start
 on average; no body, movement or old model changed. New objects: the camelback settee has 51 rows (moldy loveseat 60, velvet sofa 130), the
 landscape 36 (the portrait beside it 42; wide bodies in a niche one tile wide), the clock 10.
 
+The fridge-door test had outgrown its ten minutes (24 looks) and ended without a result; it is one test per fridge now. It then showed the rebuilt Big
+Lug's hand 25 to 43 mm in the open leaf while he scrubs the fridge. Opening the door to 130 degrees takes off only 1 to 5 mm, so the contact is
+capped in the test and his `clean` movement is open work (W-205).
+
 ## 2026-12-25: movements fitted to the body (W-194, D-104)
 
 `src/render/characters/clipFit.ts` solves every clip for the body that plays it. Recorded on 1a94efc, cases over 15 mm that are accepted, before and after:

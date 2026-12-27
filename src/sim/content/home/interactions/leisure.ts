@@ -418,6 +418,18 @@ export const LEISURE_INTERACTIONS: InteractionDef[] = [
     menuOrder: 1,
   },
   {
+    id: IX.admireClock,
+    label: 'Admire the Clock',
+    icon: 'star',
+    targetKind: 'object',
+    behavior: BEH.activity,
+    stage: { target: at.target(['admire']), duration: 10, anim: 'admire', expression: 'happy', bubble: 'star', needsPerHour: { fun: 10 }, power: false },
+    advertise: { fun: 3 },
+    visitorAllowed: true,
+    tags: ['admire'],
+    menuOrder: 1,
+  },
+  {
     id: IX.admireRug,
     label: 'Admire the Rug',
     icon: 'sparkle',

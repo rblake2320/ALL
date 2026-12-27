@@ -244,7 +244,7 @@ export function buildMatrix(opts: MatrixOptions = {}): Scenario[] {
 
 /** Tables a seat stage with preferTable picks when they stand in the seat's front tile. */
 export const DINING_TABLES = ['table_rickety', 'table_wake', 'table_coffinlid', 'table_urnstand'];
-const DINING_SEATS = ['chair_creaky', 'chair_ribcage', 'armchair_tattered', 'sofa_moldy', 'sofa_velvet', 'pew_salvaged'];
+const DINING_SEATS = ['chair_creaky', 'chair_ribcage', 'armchair_tattered', 'sofa_moldy', 'sofa_velvet', 'settee_camelback', 'pew_salvaged'];
 
 function addDining(act: Act, via: string, add: (objectId: string, slot: number, approach: number, act: Act, via: string, companions: Companion[]) => void): void {
   for (const seat of DINING_SEATS) {

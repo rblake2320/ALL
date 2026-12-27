@@ -7,6 +7,8 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **A grandfather clock, a moonlit landscape and a carved settee (W-204).** The Late Grandfather Clock ($380) stopped at one minute to midnight, with a skull for a pendulum behind a coffin-shaped door.
+  The Old Homestead, by Moonlight ($160) hangs in a carved frame. The Camelback Mourning Settee ($540) seats two and is good for a nap. All three come in several colours and are open to everyone.
 - **Ringmaster, Tourist, Gamer and Streamer are new (W-190).** Rebuilt from scratch as adults with real skin and cloth, empty hands and fingers that move.
 - **Zombies from three feet to seven (W-191).** Create-a-Zombie has a height slider in feet and inches with a measuring post beside the zombie. Small ones cook on a stool and eat on cushions,
   tall ones duck under doors and draw up their knees in bed. Every zombie's feet now cover the ground they walk; before, most glided half of the way.

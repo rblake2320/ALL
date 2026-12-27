@@ -206,5 +206,5 @@ checkFreshness · Limbs: pickUpLimb, limbStitch, limbReattachOther, throwAwayLim
 · Kit: kitReanimate, readKitManual · Urn: mournUrn, payRespects · TV: watchTv (choices) · Stereo: stereoToggle,
 dance, listenMusic · PC: browseWeb, playVideoGames, program, payBillsOnline · playChess · read (choices) · paint ·
 Painting: sellPainting, admirePainting · workout · playArcade · Plants: feedPlant ($3), mournFern, waterFern ·
-readEpitaph · admirePortrait · admireRug · broodTree · watchZapper · sniffDiffuser · gazeWindow · slamDoor ·
+readEpitaph · admirePortrait · admireClock · admireRug · broodTree · watchZapper · sniffDiffuser · gazeWindow · slamDoor ·
 Mailbox: payBills, checkMail · Lights: toggleLight · Fire: fightFire · Hidden: deliverPizza, repossess.

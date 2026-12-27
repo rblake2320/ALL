@@ -15,7 +15,7 @@ from common.glb import GlbInfo
 TOL_FOOTPRINT = 0.15
 TOL_HEIGHT = 0.20
 
-WALL_CENTRE = {'painting_greatgrand': 1.6, 'sconce_candle': 1.7}
+WALL_CENTRE = {'painting_greatgrand': 1.6, 'painting_homestead': 1.6, 'sconce_candle': 1.7}
 SCREEN_FRONT = ('tv_crt', 'tv_seance', 'arcade_tombstone', 'desk_hauntedpc', 'microwave_nuke')
 CANVAS_FRONT = ('easel_morbid', 'item_painting')
 BACKREST = {
@@ -24,6 +24,7 @@ BACKREST = {
     'armchair_tattered': dims.SEAT_HEIGHT + 0.2,
     'sofa_moldy': dims.SEAT_HEIGHT + 0.2,
     'sofa_velvet': dims.SEAT_HEIGHT + 0.2,
+    'settee_camelback': dims.SEAT_HEIGHT + 0.2,
     'pew_salvaged': dims.SEAT_HEIGHT + 0.15,
     'bed_normal': 0.8,
 }

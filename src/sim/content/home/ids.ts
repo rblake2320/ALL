@@ -222,6 +222,7 @@ export const IX = {
   waterFern: 'home_waterFern',
   readEpitaph: 'home_readEpitaph',
   admirePortrait: 'home_admirePortrait',
+  admireClock: 'home_admireClock',
   admireRug: 'home_admireRug',
   broodTree: 'home_broodTree',
   watchZapper: 'home_watchZapper',

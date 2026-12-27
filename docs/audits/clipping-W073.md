@@ -219,7 +219,7 @@ journals are unaffected; object GLB changes are visual only.
 
 ## Gate
 
-`tests/unit/clip-audit/gate-{slotsA,slotsB,social,floor}.test.ts` (`npm run clip:gate`: 301 scenes × 14 looks = 4,214 evaluations: the classic, the
+`tests/unit/clip-audit/gate-{slotsA,slotsB,social,floor}.test.ts` (`npm run clip:gate`: 312 scenes × 24 looks = 7,488 evaluations: the classic, the
 mascot, and the five premium and every rebuilt body at both levels of detail; 2 clip times, renderer fits) and `gate-static.test.ts` (static checks +
 doorways for all 26 bodies, ≈ 5 s). A penetration over 15 mm fails unless `tools/clip-audit/premiumBaseline.json` has a row for exactly this check, in
 this scene, on this look, capped at what was measured × 1.1 + 3 mm and pointing at a cause (finding, class, owner, reason). So a scene / body that is
@@ -234,6 +234,18 @@ npx vite-node tools/clip-audit/admitBaseline.ts fresh.json slotsA.json slotsB.js
 ```
 
 Compare `fresh.json` with the committed file before replacing it: a row that is new or deeper is a change to look at, not a number to accept.
+
+## 2026-12-27: every scene on new bodies, and three new objects (W-204)
+
+A scene's numbers depended on the scene measured before it: bodies were shared, so a book could still be in the hand from a reading scene, and
+idle sway and finger motion went on from where they were. `evaluate()` now starts every scene with new bodies (`freshRigs`);
+`tests/unit/clip-audit/sceneOrder.test.ts` failed before. On the objects that were already there this added 21 rows and removed 4, 0.4 mm deeper
+on average; no body, movement or old model changed. New objects: the camelback settee has 51 rows (moldy loveseat 60, velvet sofa 130), the
+landscape 36 (the portrait beside it 42; wide bodies in a niche one tile wide), the clock 10.
+
+The fridge-door test had outgrown its ten minutes (24 looks) and ended without a result; it is one test per fridge now. It then showed the rebuilt Big
+Lug's hand 25 to 43 mm in the open leaf while he scrubs the fridge. Opening the door to 130 degrees takes off only 1 to 5 mm, so the contact is
+capped in the test and his `clean` movement is open work (W-205).
 
 ## 2026-12-25: movements fitted to the body (W-194, D-104)
 

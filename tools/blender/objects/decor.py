@@ -238,6 +238,160 @@ def painting_greatgrand(m: Model, spec: Spec) -> None:
                  0.0025, 3), 'Iron')
 
 
+def _flat(poly, y: float, t: float = 0.006) -> bmesh.types.BMesh:
+    """A layer of a picture in low relief: silhouette ``poly`` (x, z) whose front face is at ``-y``."""
+    return S.translate(S.prism(poly, t, 0.0, 0, plane='XZ'), (0, -y + t / 2, 0))
+
+
+@builder('painting_homestead')
+def painting_homestead(m: Model, spec: Spec) -> None:
+    """Wall item, a landscape in low relief in a wide carved frame; back flat at y = 0, centred at z = 1.6."""
+    j = m.rng
+    cz = 1.6
+    W, H, fw = 0.86, 0.70, 0.105
+    iw, ih = W / 2 - fw, H / 2 - fw          # half size of the picture opening
+    # carved frame: three stepped mouldings, leaf corners, a shell on top
+    for (o, d, w) in ((0.0, 0.05, 0.05), (0.035, 0.075, 0.045), (0.07, 0.05, 0.035)):
+        a, b = W / 2 - o, H / 2 - o
+        for sz in (-1, 1):
+            m.add(S.box(2 * a, d, w, 0.012, 1, loc=(0, -d / 2, cz + sz * (b - w / 2))))
+        for sx in (-1, 1):
+            m.add(S.box(w, d, 2 * (b - w) + 0.004, 0.012, 1, loc=(sx * (a - w / 2), -d / 2, cz)))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x, z = sx * (W / 2 - 0.045), cz + sz * (H / 2 - 0.045)
+            for a in (-38, 0, 38):
+                r = math.radians(a) + math.atan2(-sz, -sx)
+                leaf = S.superellipsoid(0.062, 0.016, 0.022, 0.9, 1.3, 8, 4, rot=(0, -math.degrees(r), 0))
+                m.add(S.translate(leaf, (x + 0.045 * math.cos(r), -0.074, z + 0.045 * math.sin(r))))
+            m.add(S.sphere(0.024, 10, 6, loc=(x, -0.082, z), scale=(1, 0.7, 1)))
+    for k in range(5):
+        a = math.radians(90 + (k - 2) * 30)
+        lobe = S.superellipsoid(0.05, 0.02, 0.019, 0.9, 1.2, 8, 5, rot=(0, -math.degrees(a), 0))
+        m.add(S.translate(lobe, (0.05 * math.cos(a), -0.045, cz + H / 2 - 0.01 + 0.05 * math.sin(a))))
+    m.add(S.sphere(0.024, 10, 6, loc=(0, -0.062, cz + H / 2 - 0.004), scale=(1, 0.7, 1)))
+    # night sky, a lighter band over the horizon, the moon with its halo
+    w, h = iw + 0.006, ih + 0.006
+    P = lambda pts: [(x, cz + z) for x, z in pts]
+    m.add(_flat(P([(-w, -h), (w, -h), (w, h), (-w, h)]), 0.016, 0.012), 'Plum')
+    m.add(_flat(P([(-w, -h), (w, -h), (w, 0.05), (0.18, 0.085), (0.02, 0.05), (-0.16, 0.08), (-w, 0.04)]), 0.019), 'Velvet')
+    moon = (0.17, 0.125)
+    m.add(_flat(P([(moon[0] + 0.078 * math.cos(math.tau * k / 20), moon[1] + 0.078 * math.sin(math.tau * k / 20)) for k in range(20)]), 0.021), 'SidingC')
+    m.add(_flat(P([(moon[0] + 0.056 * math.cos(math.tau * k / 20), moon[1] + 0.056 * math.sin(math.tau * k / 20)) for k in range(20)]), 0.024), 'PaintMoon')
+    # far hills, the hill with the house, the near bank
+    def hill(y0, amp, ph, f):
+        xs = [w - 2 * w * k / 16 for k in range(17)]
+        return P([(-w, -h), (w, -h)] + [(x, y0 + amp * math.sin(x * f + ph)) for x in xs])
+    m.add(_flat(hill(-0.02, 0.028, 0.6, 11), 0.022), 'Slate')
+    m.add(_flat(hill(-0.055, 0.05, 2.35, 6.2), 0.027), 'MoldDark')
+    # crooked house: walls, steep roof, tower, chimney, lit windows
+    hx, hz = -0.12, -0.03
+    m.add(_flat(P([(hx - 0.065, hz - 0.03), (hx + 0.06, hz - 0.03), (hx + 0.066, hz + 0.065), (hx - 0.06, hz + 0.068)]), 0.033), 'Black')
+    m.add(_flat(P([(hx - 0.08, hz + 0.06), (hx + 0.085, hz + 0.056), (hx + 0.012, hz + 0.125)]), 0.036), 'Shingle')
+    m.add(_flat(P([(hx + 0.035, hz - 0.03), (hx + 0.085, hz - 0.03), (hx + 0.092, hz + 0.115), (hx + 0.042, hz + 0.115)]), 0.038), 'Black')
+    m.add(_flat(P([(hx + 0.03, hz + 0.11), (hx + 0.104, hz + 0.11), (hx + 0.074, hz + 0.20)]), 0.041), 'Shingle')
+    m.add(_flat(P([(hx - 0.045, hz + 0.08), (hx - 0.024, hz + 0.08), (hx - 0.026, hz + 0.135), (hx - 0.047, hz + 0.135)]), 0.034), 'Black')
+    for x, z in ((hx - 0.03, hz + 0.02), (hx + 0.065, hz + 0.075)):
+        m.add(_flat(P([(x - 0.011, z - 0.014), (x + 0.011, z - 0.014), (x + 0.011, z + 0.008), (x, z + 0.02), (x - 0.011, z + 0.008)]), 0.043), 'PaintMoon')
+    # pale path from the door to the front, then the near bank with gravestones
+    m.add(_flat(P([(-0.02, -h), (0.09, -h), (0.0, -0.13), (0.01, -0.09), (hx + 0.005, hz - 0.032), (hx - 0.018, hz - 0.032), (-0.03, -0.095), (-0.045, -0.135)]), 0.030), 'Parchment')
+    m.add(_flat(hill(-0.185, 0.022, 0.2, 8), 0.034), 'Moss')
+    for x, z, s, a in ((-0.24, -0.165, 1.0, 5), (-0.155, -0.185, 0.8, -7), (0.235, -0.175, 0.95, -4)):
+        pts = [(-0.026, -0.03), (0.026, -0.03)] + [(0.026 * math.cos(math.radians(t)), 0.022 + 0.024 * math.sin(math.radians(t))) for t in range(0, 181, 30)]
+        c, si = math.cos(math.radians(a)), math.sin(math.radians(a))
+        m.add(_flat(P([(x + s * (u * c - v * si), z + s * (u * si + v * c)) for u, v in pts]), 0.040), 'StoneLight')
+    # someone on the way home, one hand up to wave
+    fx, fz = 0.075, -0.135
+    m.add(_flat(P([(fx - 0.018, fz - 0.03), (fx + 0.018, fz - 0.03), (fx + 0.013, fz + 0.03), (fx - 0.013, fz + 0.03)]), 0.040), 'BloodWine')
+    m.add(S.sphere(0.016, 10, 6, loc=(fx + 0.002, -0.038, cz + fz + 0.043), scale=(1, 0.35, 1.05)), 'Skin')
+    m.add(S.tube([(fx - 0.011, -0.041, cz + fz + 0.018), (fx - 0.032, -0.041, cz + fz + 0.03), (fx - 0.037, -0.041, cz + fz + 0.056)], 0.0055, 5), 'Skin')
+    # bare tree against the moon
+    tb = Vector((0.255, -0.036, cz - 0.12))
+    branches = [([(0, 0), (-0.012, 0.07), (0.004, 0.14), (-0.018, 0.21)], 0.013), ([(-0.004, 0.10), (-0.06, 0.15), (-0.105, 0.155)], 0.008),
+                ([(0.0, 0.13), (0.03, 0.18), (0.028, 0.23)], 0.007), ([(-0.045, 0.14), (-0.066, 0.185)], 0.005), ([(-0.012, 0.18), (-0.05, 0.225)], 0.005)]
+    for pts, r in branches:
+        n = len(pts)
+        m.add(S.tube([tb + Vector((x, 0, z)) for x, z in pts], radii=[r * (1 - 0.6 * k / (n - 1)) for k in range(n)], segs=5), 'Bark')
+
+
+@builder('clock_grandfather')
+def clock_grandfather(m: Model, spec: Spec) -> None:
+    """Longcase clock standing against the wall (back at y = +0.44), leaning a little to one side."""
+    back = 0.44
+    parts: List[Tuple[bmesh.types.BMesh, str]] = []
+    add = lambda bm, mat='Paint': parts.append((bm, mat))
+    def block(w, d, z0, z1, bev=0.014, mat='Paint'):
+        add(S.box(w, d, z1 - z0, bev, 1, base=(0, back - d / 2, z0)), mat)
+    # stepped plinth and base with a raised panel
+    block(0.60, 0.38, 0.0, 0.07)
+    block(0.56, 0.355, 0.06, 0.12)
+    block(0.50, 0.32, 0.11, 0.50)
+    add(S.box(0.34, 0.03, 0.25, 0.012, 1, loc=(0, back - 0.325, 0.305)), 'WoodDark')
+    add(S.box(0.27, 0.03, 0.18, 0.012, 1, loc=(0, back - 0.335, 0.305)))
+    for w, d, z in ((0.54, 0.345, 0.49), (0.47, 0.31, 0.525)):
+        block(w, d, z, z + 0.045)
+    # trunk: a box open at the front, closed by a coffin-shaped door with glass
+    tw, td, z0, z1 = 0.40, 0.27, 0.56, 1.34
+    tf = back - td
+    for sx in (-1, 1):
+        add(S.box(0.045, td, z1 - z0, 0.01, 1, base=(sx * (tw / 2 - 0.0225), back - td / 2, z0)))
+    add(S.box(tw - 0.06, 0.02, z1 - z0, 0.0, 0, base=(0, back - 0.02, z0)), 'Black')
+    zc = (z0 + z1) / 2
+    def coffin(k):
+        return [(-0.085 + k * 0.6, -0.375 + k), (0.085 - k * 0.6, -0.375 + k), (0.155 - k, 0.17), (0.095 - k * 0.7, 0.375 - k),
+                (-0.095 + k * 0.7, 0.375 - k), (-0.155 + k, 0.17)]
+    face = [(-tw / 2 + 0.03, -0.39), (tw / 2 - 0.03, -0.39), (tw / 2 - 0.03, 0.17), (tw / 2 - 0.03, 0.39), (-tw / 2 + 0.03, 0.39), (-tw / 2 + 0.03, 0.17)]
+    stand = lambda bm, y: S.translate(S.rotate(bm, (90, 0, 0)), (0, y, zc))
+    add(stand(S.outline_ring(face, coffin(0.012), 0.0, 0.02), tf + 0.02))
+    add(stand(S.outline_ring(coffin(0.0), coffin(0.032), 0.0, 0.03), tf), 'WoodDark')
+    glass = S.translate(S.prism(coffin(0.028), 0.006, 0.0, 0, plane='XZ'), (0, tf - 0.012, zc))
+    add(glass, 'Glass')
+    add(S.sphere(0.014, 8, 6, loc=(0.137, tf - 0.036, zc + 0.10)), 'Gold')
+    # pendulum: a brass rod with a skull for a bob, stopped off centre
+    pend = [(S.cylinder(0.008, 0.5, 6, 0.0, base=(0, 0, -0.5)), 'Brass'), (S.torus(0.084, 0.01, 12, 4, loc=(0, 0, -0.52), rot=(90, 0, 0)), 'Gold')]
+    sk, so = S.skull(0.066, loc=(0, -0.012, -0.50), segs=8)
+    pend += [(sk, 'Bone'), (so, 'Black')]
+    for bm, mat in pend:
+        add(S.translate(S.rotate(bm, (0, 5, 0)), (0, tf + 0.085, z1 - 0.06)), mat)
+    # hood: stepped shelf, arched case, moulded arch, columns
+    block(0.46, 0.31, 1.325, 1.365)
+    block(0.54, 0.35, 1.355, 1.40)
+    hw, zs, hd = 0.235, 1.755, 0.30
+    arch = lambda r, k=12: [(r * math.cos(math.pi * t / k), zs + r * 0.92 * math.sin(math.pi * t / k)) for t in range(k + 1)]
+    add(S.translate(S.prism([(-hw, 1.39), (hw, 1.39)] + arch(hw), hd, 0.01, 1, plane='XZ'), (0, back - hd / 2, 0)))
+    for r0, r1, d, y in ((hw - 0.005, hw + 0.05, 0.05, back - hd + 0.0), (hw - 0.005, hw + 0.028, hd, back - hd / 2)):
+        add(S.translate(S.prism(arch(r1) + arch(r0)[::-1], d, 0.008, 1, plane='XZ'), (0, y, 0)))
+    for sx in (-1, 1):
+        add(S.box(0.06, hd + 0.03, 0.04, 0.01, 1, loc=(sx * (hw + 0.018), back - hd / 2 - 0.015, zs - 0.012)))
+        add(S.lathe([(0.026, 0.0), (0.03, 0.02), (0.017, 0.045), (0.02, 0.17), (0.017, 0.30), (0.03, 0.325), (0.026, 0.345)], 8,
+                    base=(sx * (hw + 0.012), back - hd - 0.008, 1.395)))
+        add(S.lathe([(0.0, 0.0), (0.02, 0.0), (0.024, 0.02), (0.01, 0.035), (0.022, 0.06), (0.0, 0.10)], 6,
+                    base=(sx * (hw + 0.018), back - hd + 0.03, zs + 0.004)), 'Gold')
+    # finial on a small block
+    top = zs + (hw + 0.05) * 0.92
+    add(S.box(0.13, 0.06, 0.05, 0.01, 1, loc=(0, back - hd + 0.01, top + 0.005)))
+    add(S.lathe([(0.018, 0.0), (0.024, 0.01), (0.01, 0.026), (0.026, 0.052), (0.022, 0.07), (0.006, 0.088), (0.0, 0.12)], 8,
+                base=(0, back - hd + 0.01, top + 0.028)), 'Gold')
+    # dial: parchment face, gold bezel, twelve marks, hands at one minute to midnight, a moon in the arch
+    fy, dz, R = back - hd, 1.64, 0.168
+    front = lambda bm, x, y, z: S.translate(S.rotate(bm, (90, 0, 0)), (x, y, z))
+    add(front(S.cylinder(R, 0.02, 24, 0.0), 0, fy + 0.004, dz), 'Parchment')
+    add(S.torus(R, 0.014, 20, 5, loc=(0, fy - 0.016, dz), rot=(90, 0, 0)), 'Gold')
+    for k in range(12):
+        a = math.tau * k / 12
+        L = 0.04 if k % 3 == 0 else 0.024
+        mark = S.rotate(S.box(0.013 if k % 3 == 0 else 0.008, 0.006, L, 0.0, 0), (0, math.degrees(a), 0))
+        add(S.translate(mark, ((R - 0.036) * math.sin(a), fy - 0.018, dz + (R - 0.036) * math.cos(a))), 'Ink')
+    for L, w, a, y in ((0.088, 0.017, -0.5, 0.023), (0.132, 0.011, -6.0, 0.029)):
+        hand = S.prism([(-w * 0.35, -0.025), (w * 0.35, -0.025), (w * 0.5, L * 0.6), (w * 1.05, L * 0.72), (0.0, L), (-w * 1.05, L * 0.72), (-w * 0.5, L * 0.6)],
+                       0.005, 0.0, 0, plane='XZ')
+        add(S.translate(S.rotate(hand, (0, a, 0)), (0, fy - y, dz)), 'Black')
+    add(S.sphere(0.013, 8, 6, loc=(0, fy - 0.031, dz), scale=(1, 0.6, 1)), 'Gold')
+    add(S.sphere(0.036, 12, 5, loc=(0, fy - 0.004, 1.872), scale=(1, 0.35, 1)), 'PaintMoon')
+    for bm, mat in parts:  # the whole case leans: one plinth corner has rotted lower
+        m.add(S.rotate(bm, (0, -1.3, 0), pivot=(0, 0, 0)), mat)
+
+
 @builder('headstone_decor')
 def headstone_decor(m: Model, spec: Spec) -> None:
     """Ivy-grown headstone on a stepped base (sculpted source) with the lettering set on its recessed face."""

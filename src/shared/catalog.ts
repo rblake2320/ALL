@@ -181,6 +181,7 @@ const DINING_RIBCAGE: SeatGeometry = { height: 0.467, back: 0.21, front: 0.23 };
 const ARMCHAIR: SeatGeometry = { height: 0.455, back: 0.09, front: 0.175 };
 const SOFA_MOLDY: SeatGeometry = { height: 0.455, back: 0.1, front: 0.17 };
 const SOFA_VELVET: SeatGeometry = { height: 0.455, back: 0.11, front: 0.17 };
+const SETTEE_CAMELBACK: SeatGeometry = { height: 0.455, back: 0.11, front: 0.17 };
 const PEW: SeatGeometry = { height: 0.46, back: 0.19, front: 0.17 };
 /** Round stools (desk, chess table): backless. */
 const STOOL: SeatGeometry = { height: 0.453, back: null, front: 0.18 };
@@ -272,6 +273,24 @@ export const PHYSICAL_SPECS: PhysicalSpec[] = [
     ],
     variants: ['#4b1f3a', '#2c2346', '#1f3a33', '#5a1c1c'],
     modelNotes: 'Elegant tufted chesterfield-style three-seater, rolled arms, button tufting, carved dark wood feet. Seat top at SEAT_HEIGHT.',
+  },
+  {
+    id: 'settee_camelback',
+    name: 'Camelback Mourning Settee',
+    description: 'A carved ebony frame around two very formal seats. The skull on the crest has sat through every condolence visit since 1871.',
+    category: 'seating',
+    price: 540,
+    buyable: true,
+    placement: 'floor',
+    footprint: { w: 2, d: 1 },
+    height: 1.05,
+    tags: ['seat', 'sofa', 'comfy', 'napSpot', 'fancy'],
+    slots: [
+      seat('sit0', 0.55, 0.5, SETTEE_CAMELBACK, [{ x: 0, z: 1 }, { x: -1, z: 0 }]),
+      seat('sit1', 1.45, 0.5, SETTEE_CAMELBACK, [{ x: 1, z: 1 }, { x: 2, z: 0 }]),
+    ],
+    variants: ['#b7a98f', '#5b3f6e', '#3f5a4a', '#6e3b3b', '#2c3a5a'],
+    modelNotes: 'Two-seat settee: serpentine (camelback) back with a carved dark wood crest rail, swept arms, curved legs, tufted fabric (Paint), a small skull on the crest. Same seat frame as the other sofas (src/shared/seating.ts).',
   },
   {
     id: 'pew_salvaged',
@@ -972,6 +991,36 @@ export const PHYSICAL_SPECS: PhysicalSpec[] = [
     tags: ['painting', 'decor', 'wallDecor'],
     slots: [{ id: 'admire', kind: 'stand', approach: [{ x: 0, z: 0 }], pose: { x: 0.5, z: 0.62, y: 0 }, facing: PI }],
     modelNotes: 'Gilded frame portrait (0.7 wide x 0.9 tall) of a stern zombie ancestor, hung with centre at y=1.6, back flat at z=0 projecting +Z by 0.06.',
+  },
+  {
+    id: 'painting_homestead',
+    name: 'The Old Homestead, by Moonlight',
+    description: 'Oil on shroud. Somebody has left a light on, and somebody is on their way back to it.',
+    category: 'decor',
+    price: 160,
+    buyable: true,
+    placement: 'wall',
+    footprint: { w: 1, d: 1 },
+    height: 0.8,
+    tags: ['painting', 'decor', 'wallDecor'],
+    slots: [{ id: 'look', kind: 'stand', approach: [{ x: 0, z: 0 }], pose: { x: 0.5, z: 0.62, y: 0 }, facing: PI }],
+    variants: ['#b8923c', '#3a2f3c', '#6b4a35', '#cfc3a4'],
+    modelNotes: 'Landscape in a wide carved frame (0.88 x 0.72, frame = Paint): a crooked house on a hill, moon, bare tree, gravestones, in low relief. Hung with centre at y=1.6, back flat at z=0.',
+  },
+  {
+    id: 'clock_grandfather',
+    name: 'Late Grandfather Clock',
+    description: 'It stopped at one minute to midnight, and so did Grandfather. Both are considered resting.',
+    category: 'decor',
+    price: 380,
+    buyable: true,
+    placement: 'floor',
+    footprint: { w: 1, d: 1 },
+    height: 2.1,
+    tags: ['decor'],
+    slots: frontStands(1, 1, 'admire'),
+    variants: WOOD,
+    modelNotes: 'Longcase clock, slightly crooked: arched hood with a parchment dial and gold hands at 11:59, a coffin-shaped glass door with a skull pendulum behind it, stepped plinth. Wood = Paint. Back near -Z.',
   },
   {
     id: 'headstone_decor',

@@ -49,7 +49,7 @@ describe('objects manifest', () => {
   it('is a versioned manifest listing every PHYSICAL_SPECS and ENV_MODELS id (and nothing else)', () => {
     expect(manifest.version).toBeGreaterThanOrEqual(1);
     expect(Object.keys(manifest.objects).sort()).toEqual([...ALL_IDS].sort());
-    expect(ALL_IDS.length).toBe(92);
+    expect(ALL_IDS.length).toBe(95);
   });
 
   it('records bytes + sha256 that match the files on disk', () => {
@@ -175,6 +175,7 @@ describe('front orientation sanity (+Z is the front)', () => {
     armchair_tattered: DIM.SEAT_HEIGHT + 0.2,
     sofa_moldy: DIM.SEAT_HEIGHT + 0.2,
     sofa_velvet: DIM.SEAT_HEIGHT + 0.2,
+    settee_camelback: DIM.SEAT_HEIGHT + 0.2,
     pew_salvaged: DIM.SEAT_HEIGHT + 0.15,
     bed_normal: 0.8,
   };
@@ -256,6 +257,8 @@ describe('front orientation sanity (+Z is the front)', () => {
   it('wall items hang at their documented heights', () => {
     const p = boundsOf(glb('painting_greatgrand'));
     expect(Math.abs((p.min[1] + p.max[1]) / 2 - 1.6)).toBeLessThan(0.15);
+    const h = boundsOf(glb('painting_homestead'));
+    expect(Math.abs((h.min[1] + h.max[1]) / 2 - 1.6)).toBeLessThan(0.15);
     const s = boundsOf(glb('sconce_candle'));
     expect(Math.abs((s.min[1] + s.max[1]) / 2 - 1.7)).toBeLessThan(0.15);
   });

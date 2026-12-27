@@ -101,6 +101,7 @@ export async function rigFor(look: Look, slot = 'A'): Promise<LiveRig> {
   await f.ready;
   const key = `${look.body}|${look.detail ?? 'high'}|${slot}`;
   let lr = pool.get(key);
+  const created = !lr;
   const app = appearanceFor(look);
   const limbs = { ...intactLimbs(), ...(look.limbs ?? {}) };
   if (!lr) {
@@ -111,6 +112,7 @@ export async function rigFor(look: Look, slot = 'A'): Promise<LiveRig> {
   }
   lr.rig.setAppearance(app);
   lr.rig.setLimbs(limbs);
+  if (created) alter?.(lr.rig);
   if (lr.rig.body !== look.body) throw new Error(`rig for ${look.body} came up as ${lr.rig.body} (${lr.rig.kind})`);
   return lr;
 }
@@ -231,6 +233,16 @@ export function sampleRig(lr: LiveRig): RigSample {
 export function freshRigs(): void {
   for (const lr of pool.values()) lr.rig.dispose();
   pool.clear();
+}
+
+let alter: ((rig: ZombieRigDebug) => void) | null = null;
+
+/** Controls: run `fn` with `change` made to every body it measures. Changing one body has no effect: evaluate() makes new ones. */
+export async function withAlteredRigs<T>(change: (rig: ZombieRigDebug) => void, fn: () => Promise<T>): Promise<T> {
+  if (alter) throw new Error('withAlteredRigs does not nest');
+  freshRigs();
+  alter = change;
+  try { return await fn(); } finally { alter = null; freshRigs(); }
 }
 
 export function disposeRigs(): void {

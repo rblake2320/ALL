@@ -1,21 +1,16 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { PREMIUM_BODY_IDS, premiumGlbPath } from '../../../src/shared/premiumBodies';
 import { evaluate, lookName } from '../../../tools/clip-audit/audit';
 import { buildMatrix } from '../../../tools/clip-audit/scenarios';
-import { factoryLoadedPaths, factoryWarnings, internals, poseRig, rigFor, sampleRig } from '../../../tools/clip-audit/rigs';
+import { factoryLoadedPaths, factoryWarnings, internals, poseRig, rigFor, sampleRig, withAlteredRigs } from '../../../tools/clip-audit/rigs';
 import { GATE_LOOKS, GATE_OPTIONS, REBUILT_BODY_IDS, judgeEvaluation } from '../../../tools/clip-audit/gate';
 
 type Rig = Awaited<ReturnType<typeof rigFor>>['rig'];
 type Carry = Parameters<Rig['setCarry']>[0];
-/** Break `setCarry` for every rig: each scene is measured on new bodies, so breaking one body would break nothing. */
-async function breakCarry(broken: (rig: Rig, item: Carry, original: (item: Carry) => void) => void) {
-  const proto = Object.getPrototypeOf((await rigFor({ body: 'waitress', height: 0.5 })).rig) as Rig;
-  const original = proto.setCarry;
-  return vi.spyOn(proto, 'setCarry').mockImplementation(function (this: Rig, item: Carry) {
-    broken(this, item, (i) => original.call(this, i));
-  });
-}
+/** Measure with `setCarry` broken on every body. */
+const withCarry = <T>(broken: (rig: Rig, item: Carry, original: (item: Carry) => void) => void, fn: () => Promise<T>): Promise<T> =>
+  withAlteredRigs((rig) => { const original = rig.setCarry.bind(rig); rig.setCarry = (item) => broken(rig, item, original); }, fn);
 
 describe('premium gate coverage on the shipped runtime', () => {
   it('loads all five premium bodies and every rebuilt one at high and low through the real quality selector, never a fallback', async () => {
@@ -45,7 +40,7 @@ describe('premium gate coverage on the shipped runtime', () => {
     const clean = current.checks.find((c) => c.name === 'pen:item-body');
     expect(clean, sc.key).toBeDefined();
     expect(clean!.value, sc.key).toBeLessThanOrEqual(15);
-    const spy = await breakCarry((rig, item, original) => {
+    const broken = (rig: Rig, item: Carry, original: (item: Carry) => void): void => {
       original(item);
       if (item !== 'plate') return;
       const carried = internals(rig).carryObj!;
@@ -53,17 +48,13 @@ describe('premium gate coverage on the shipped runtime', () => {
       // Test-only anchor displacement: centre the actual plate in the chest in its actual parent frame.
       const centre = chest.getWorldPosition(new THREE.Vector3());
       carried.position.copy(carried.parent!.worldToLocal(centre));
-    });
-    try {
-      const shifted = await evaluate(sc, look, GATE_OPTIONS);
-      const bad = judgeEvaluation(shifted).failures.find((f) => f.check === 'pen:item-body');
-      console.log(`[plate-control] current ${clean!.value} mm; shifted ${shifted.checks.find(c => c.name === 'pen:item-body')?.value} mm; ${sc.key}`);
-      expect(bad, sc.key).toBeDefined();
-      expect(bad!.key).toBe('floor:standEat+plate');
-      expect(bad!.mm).toBeGreaterThan(15);
-    } finally {
-      spy.mockRestore();
-    }
+    };
+    const shifted = await withCarry(broken, () => evaluate(sc, look, GATE_OPTIONS));
+    const bad = judgeEvaluation(shifted).failures.find((f) => f.check === 'pen:item-body');
+    console.log(`[plate-control] current ${clean!.value} mm; shifted ${shifted.checks.find(c => c.name === 'pen:item-body')?.value} mm; ${sc.key}`);
+    expect(bad, sc.key).toBeDefined();
+    expect(bad!.key).toBe('floor:standEat+plate');
+    expect(bad!.mm).toBeGreaterThan(15);
     const restored = await evaluate(sc, look, GATE_OPTIONS);
     expect(restored.checks.find((c) => c.name === 'pen:item-body')!.value).toBe(clean!.value);
   }, 180_000);
@@ -72,7 +63,7 @@ describe('premium gate coverage on the shipped runtime', () => {
     const sc = buildMatrix().find((s) => s.key === 'floor:standEat+plate')!;
     const look = { body: 'waitress' as const, height: 0.5 };
     let calls = 0;
-    const spy = await breakCarry((rig, item, original) => {
+    const broken = (rig: Rig, item: Carry, original: (item: Carry) => void): void => {
       calls++;
       if (mode === 'missing' || mode === 'late-missing' && calls === 3) { original(null); return; }
       original(item);
@@ -85,22 +76,18 @@ describe('premium gate coverage on the shipped runtime', () => {
         target.z += 0.65;
         obj.position.copy(obj.parent!.worldToLocal(target));
       }
-    });
-    try {
-      const e = await evaluate(sc, look, GATE_OPTIONS);
-      const failures = judgeEvaluation(e).failures;
-      expect(failures.some((f) => mode === 'separated' ? f.check === 'gap:hand-item' && f.mm > 25 : f.check.startsWith('error:missing-carry'))).toBe(true);
-      if (mode === 'late-missing') expect(e.checks.some((c) => c.name === 'pen:item-body')).toBe(true);
-    } finally { spy.mockRestore(); }
+    };
+    const e = await withCarry(broken, () => evaluate(sc, look, GATE_OPTIONS));
+    const failures = judgeEvaluation(e).failures;
+    expect(failures.some((f) => mode === 'separated' ? f.check === 'gap:hand-item' && f.mm > 25 : f.check.startsWith('error:missing-carry'))).toBe(true);
+    if (mode === 'late-missing') expect(e.checks.some((c) => c.name === 'pen:item-body')).toBe(true);
   }, 180_000);
 
   it('requires the requested carry on pair participant B as well', async () => {
     const look = { body: 'waitress' as const, height: 0.5 };
-    const spy = await breakCarry((_rig, _item, original) => original(null)); // A is asked to carry nothing
-    try {
-      const e = await evaluate({ kind: 'pair', key: 'pair:idle~standEat+plate@1', spacing: 1, via: ['control'],
-        a: { anim: 'idle', carry: null, expression: 'neutral' }, b: { anim: 'standEat', carry: 'plate', expression: 'neutral' } }, look, GATE_OPTIONS);
-      expect(judgeEvaluation(e).failures.some((f) => f.check === 'error:missing-carry:B')).toBe(true);
-    } finally { spy.mockRestore(); }
+    // A is asked to carry nothing, so only B can be missing something
+    const e = await withCarry((_rig, _item, original) => original(null), () => evaluate({ kind: 'pair', key: 'pair:idle~standEat+plate@1', spacing: 1, via: ['control'],
+      a: { anim: 'idle', carry: null, expression: 'neutral' }, b: { anim: 'standEat', carry: 'plate', expression: 'neutral' } }, look, GATE_OPTIONS));
+    expect(judgeEvaluation(e).failures.some((f) => f.check === 'error:missing-carry:B')).toBe(true);
   }, 180_000);
 });

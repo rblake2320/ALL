@@ -223,6 +223,16 @@ export function sampleRig(lr: LiveRig): RigSample {
   return { body, carryAttached: carry !== null, item: item && item.tri.length ? item : null, extra: ex && ex.tri.length ? ex : null, bones, clip: r.stats().clip };
 }
 
+/**
+ * Drop the pooled bodies, keep the loaded assets. evaluate() calls this first, so a scene is measured on new bodies: a
+ * used one still holds the item of the scene before, and its idle sway and finger motion run on a clock of its own
+ * (tests/unit/clip-audit/sceneOrder.test.ts).
+ */
+export function freshRigs(): void {
+  for (const lr of pool.values()) lr.rig.dispose();
+  pool.clear();
+}
+
 export function disposeRigs(): void {
   for (const lr of pool.values()) lr.rig.dispose();
   pool.clear();

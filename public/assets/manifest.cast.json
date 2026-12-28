@@ -51,16 +51,16 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 16592620,
-  "highBytes": 13285964,
+  "totalBytes": 16682572,
+  "highBytes": 13613820,
   "bodies": [
     {
       "id": "walker",
       "file": "models/characters/cast/walker.glb",
-      "bytes": 570276,
-      "sha256": "1da1e3f37fc346dcedea484a6544e89ec228664c201cc31a4bf775d5503138c1",
+      "bytes": 660228,
+      "sha256": "ec0b33b4753eae3ace05c3bccaa223c376bcc5ff12b19b806fd38e13c2cb0c2b",
       "sourceSha256": "28597673f2966c4f2804e50909a64992d4a3ecfaa1bbd24e9a1627e38f9e19aa",
-      "triangles": 8800,
+      "triangles": 8968,
       "height": 1.72,
       "headTop": 1.72,
       "pelvisRest": [
@@ -438,10 +438,10 @@
       },
       "high": {
         "file": "models/characters/cast/walker_high.glb",
-        "bytes": 2742308,
-        "sha256": "c3a3e2314213ca65e23cb1028ff300fd85ffb9a59ef0595fdc667271dc54cd9e",
+        "bytes": 3070164,
+        "sha256": "752b1dab98b50d02e8e6ff9fc28066badaa011222dd97505834d77b01463340f",
         "sourceSha256": "3845729c441d3059c6c955dbea5256f34a9cda9a4b13ec4a4ceb907c34174305",
-        "triangles": 30000,
+        "triangles": 30440,
         "headTop": 1.72,
         "pelvisRest": [
           0.0,

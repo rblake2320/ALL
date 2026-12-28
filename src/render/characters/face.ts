@@ -103,6 +103,8 @@ export const RESTING_FACES: Readonly<Record<FaceStyleId, RestingFace | null>> = 
 export class FaceController {
   /** Current morph weights, indexed like FACE_MORPHS. */
   readonly weights = new Float32Array(FACE_MORPHS.length);
+  /** How far the lids are shut, 0..1: the expression's part and the blink together (bodies with lids of their own). */
+  lids = 0;
   private readonly target = new Float32Array(FACE_MORPHS.length);
   private expr: Expression = 'neutral';
   private hint: Hint = NO_HINT;
@@ -230,6 +232,7 @@ export class FaceController {
     this.eyesClosedW += (closedTarget - this.eyesClosedW) * (1 - Math.exp(-dt * 6));
     const b = Math.max(blink, this.eyesClosedW);
     this.weights[FACE_INDEX.blink] = Math.min(1, b * (1 - closure));
+    this.lids = Math.min(1, closure + this.weights[FACE_INDEX.blink]);
     return this.weights;
   }
 }

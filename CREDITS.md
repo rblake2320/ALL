@@ -34,6 +34,10 @@ pages, not a legal opinion.
 Every third-party package, with its version, licence and copyright line, is listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The game ships no third-party fonts, images or audio samples.
 
+| What | Terms | Where |
+|---|---|---|
+| How a face moves: the blend shapes of **GNM Head** by Google LLC ([github.com/google/gnm](https://github.com/google/gnm), model `google/gnm-v4`) | Apache License 2.0 | We changed them: the movements are bent onto our own zombies' faces and mixed into the game's expressions (`tools/blender/cast/premium/add_face.py`). The result is in the bodies that have a `faces/<id>.json`; the list of 68 face points, `faces/head_sparse_68.txt`, is GNM's own file. The model itself is not in this repository |
+
 ## Contributors
 
 Each playtest drop's release notes credit everyone whose work is in it.

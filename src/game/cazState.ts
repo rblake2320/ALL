@@ -20,6 +20,7 @@ import {
   type ZombieAppearance,
 } from '../shared/appearance';
 import { isCastBodyId } from '../shared/cast';
+import { cleanStature } from '../shared/stature';
 import { readOwnData } from './settings';
 import { traitsConflict, type CazCatalog } from './gddCatalog';
 import { NAME_MAX, nameKey, nameLength, nameProblem } from './names';
@@ -91,6 +92,8 @@ export function sanitizeAppearance(raw: unknown, base: ZombieAppearance): Zombie
   const body = get('body');
   const nextBody = isCastBodyId(body) ? body : body === 'classic' ? undefined : isCastBodyId(base.body) ? base.body : undefined;
   if (nextBody) out.body = nextBody;
+  const stature = cleanStature(get('stature')) ?? cleanStature(base.stature);
+  if (stature !== undefined) out.stature = stature;
   return out;
 }
 
@@ -109,6 +112,7 @@ export function appearanceProblems(a: ZombieAppearance): string[] {
   if (typeof a.stitches !== 'boolean') p.push('stitches');
   if (unit(a.voicePitch) !== a.voicePitch) p.push('voicePitch');
   if (a.body !== undefined && a.body !== 'classic' && !isCastBodyId(a.body)) p.push('body');
+  if (a.stature !== undefined && cleanStature(a.stature) !== a.stature) p.push('stature');
   return p;
 }
 

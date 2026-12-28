@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
+import { FINGER_BONE } from '../../src/render/characters/fingers';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { TriMesh } from './geometry';
@@ -171,7 +172,8 @@ export function extractMeshes(root: THREE.Object3D, opts: ExtractOptions = {}): 
           }
         }
         const bone = skinned.skeleton.bones[bi];
-        vLabel.push(labelId(bone ? bone.name : 'bone?'));
+        const finger = bone && FINGER_BONE.exec(bone.name); // a finger is part of its hand
+        vLabel.push(labelId(finger ? `hand_${finger[2]}` : bone ? bone.name : 'bone?'));
       } else vLabel.push(fixed);
     }
     const idx = g.index;

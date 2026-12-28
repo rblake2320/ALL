@@ -548,7 +548,7 @@ describe('GameController contract: in game', () => {
     expect(menu).toMatchObject({ actorId: 'a1', target: { kind: 'object', id: 'o1' }, x: 100, y: 120, title: expect.any(String) });
     expect(menu.entries.map((e) => e.interactionId)).toEqual(['home_fridge_snack']);
     game.chooseMenuEntry(menu.entries[0]);
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'home_fridge_snack', target: { kind: 'object', id: 'o1' }, params: {} });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'home_fridge_snack', target: { kind: 'object', id: 'o1' }, params: {}, stay: true });
     expect(game.menu).toBeNull();
     sim.menuEntries = [];
     game.openMenuFor({ kind: 'tile', x: 3, z: 4 }, 10, 10);
@@ -574,7 +574,7 @@ describe('GameController contract: in game', () => {
     game.chooseMenuEntry(game.menu!.entries[0]); // no child yet: the UI shows the child list
     expect(sim.dispatched.length).toBe(n);
     game.chooseMenuEntry(game.menu!.entries[0], child);
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'phone_findJob', target: { kind: 'self' }, params: { via: 'menu', careerId: 'necroTech' } });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'phone_findJob', target: { kind: 'self' }, params: { via: 'menu', careerId: 'necroTech' }, stay: true });
   });
 
   it('walkTo (W-025 S3): plans, dispatches Go Here with the region, and always returns a WorldRouteResult (refusals toast)', async () => {
@@ -597,7 +597,7 @@ describe('GameController contract: in game', () => {
     const route = { ok: true, target, portals: ['crosswalk:mildew_n2', 'gate:old_graveyard'], lengthTiles: 80, etaGameMin: 61.5 };
     sim.worldRoute = () => route;
     expect(game.walkTo!('a1', target)).toEqual(route);
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'engine_goHere', target: { kind: 'tile', x: 14, z: 20 }, params: { regionId: target.regionId } });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'engine_goHere', target: { kind: 'tile', x: 14, z: 20 }, params: { regionId: target.regionId }, stay: true });
   });
 
   it('cancelQueueItem cancels on the owning zombie; phone() resolves HUD vocabulary to phone_* interactions', async () => {
@@ -606,9 +606,9 @@ describe('GameController contract: in game', () => {
     const sim = h.gameSim();
     sim.state.agents.a2.queue = [{ uid: 77, interactionId: 'home_fridge_snack', target: { kind: 'object', id: 'o1' }, params: {}, source: 'player', priority: 200, queuedTick: 0 }];
     game.cancelQueueItem(77);
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'cancel', actorId: 'a2', uid: 77 });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'cancel', actorId: 'a2', uid: 77, stay: true });
     game.phone('pizza');
-    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'phone_orderPizza', target: { kind: 'self' }, params: {} });
+    expect(sim.dispatched.at(-1)).toEqual({ type: 'queue', actorId: 'a1', interactionId: 'phone_orderPizza', target: { kind: 'self' }, params: {}, stay: true });
     game.phone('findJob', { careerId: 'necroTech', __proto__: 'x' } as never);
     expect(sim.dispatched.at(-1)).toMatchObject({ interactionId: 'phone_findJob', params: { careerId: 'necroTech' } });
     const n = sim.dispatched.length;

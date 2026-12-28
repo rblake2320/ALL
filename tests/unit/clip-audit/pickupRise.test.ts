@@ -6,7 +6,7 @@ import { lookName } from '../../../tools/clip-audit/audit';
 import { fullGate } from './gate';
 
 describe('pickup rise phase (Opus2 temporal finding)', () => {
-  it('records every current pickup carry and all 12 looks at 60 Hz over the missed window', () => {
+  it('records every current pickup carry and all looks of the gate at 60 Hz over the missed window', () => {
     expect(BASELINE.times).toEqual(PICKUP_RISE_TIMES);
     expect(PICKUP_RISE_TIMES).toHaveLength(13);
     expect(PICKUP_RISE_TIMES[0]).toBe(0.65);

@@ -177,15 +177,43 @@ export function isUiOwnedTarget(t: unknown): boolean {
   }
 }
 
-/** Buttons/links activate on Space/Enter; let them. */
-export function isActivationTarget(t: unknown, code: string): boolean {
+/**
+ * Buttons/links activate on Space/Enter; let them. But a button that was clicked with the mouse keeps the focus without
+ * showing it, and Space then has to pause the game, as it always does: only a button reached with the keyboard owns it.
+ */
+export function isActivationTarget(t: unknown, code: string, pointerFocused: unknown = null): boolean {
   if (code !== 'Space' && code !== 'Enter' && code !== 'NumpadEnter') return false;
   if (!t || typeof t !== 'object') return false;
   const el = t as ElementLike;
+  if (code === 'Space' && t === pointerFocused) return false;
   const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
   if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
   const role = typeof el.getAttribute === 'function' ? el.getAttribute('role') : null;
   return role === 'button' || role === 'menuitem' || role === 'tab' || role === 'checkbox' || role === 'switch' || role === 'option';
+}
+
+/**
+ * Which element got the focus from a pointer. `:focus-visible` cannot tell: Chromium turns it on at the very key press that
+ * is being decided about (src/ui/hud/parts/keynav.ts).
+ */
+export class PointerFocus {
+  private byPointer = false;
+  /** The element that a pointer focused, null when the keyboard did. */
+  target: unknown = null;
+
+  pointer(): void {
+    this.byPointer = true;
+  }
+  key(): void {
+    this.byPointer = false;
+  }
+  focusIn(t: unknown): void {
+    this.target = this.byPointer ? t : null;
+  }
+  /** A click on what already had the focus moves none. */
+  clicked(active: unknown): void {
+    if (this.byPointer) this.target = active ?? null;
+  }
 }
 
 /** Browser defaults we must suppress in game (F5 reload, ctrl+S save page, F1 help, F3 find, Tab focus, ...). */

@@ -8,6 +8,7 @@
  * exhaustiveness checks (`Exact<...>`): if the contract adds a member, this file stops compiling.
  */
 import { isCastBodyId, type BodyId } from '../../shared/cast';
+import { cleanStature } from '../../shared/stature';
 import type {
   ActiveInteraction,
   AgentRole,
@@ -278,9 +279,18 @@ const bodyCheck: Check<BodyId | undefined> = (v, ctx) => {
   return undefined;
 };
 
+/** Optional chosen height (W-191): missing stays missing; out of range is brought back in, what is no number is dropped. */
+const statureCheck: Check<number | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  const clean = cleanStature(v);
+  if (clean !== v) ctx.report('repaired', clean === undefined ? 'a chosen height was no number; using the body\'s own height' : `chosen height ${v} brought to ${clean} m`);
+  return clean;
+};
+
 const appearanceSchema: Check<ZombieAppearance> = obj<ZombieAppearance>(
   {
     body: bodyCheck,
+    stature: statureCheck,
     height: num({ min: 0, max: 1, def: DEF_APPEARANCE.height }),
     build: num({ min: 0, max: 1, def: DEF_APPEARANCE.build }),
     skinTone: num({ int: true, min: 0, max: SKIN_TONES.length - 1, def: DEF_APPEARANCE.skinTone }),
@@ -303,6 +313,7 @@ const appearanceSchema: Check<ZombieAppearance> = obj<ZombieAppearance>(
     // (canonical JSON rejects undefined, and old saves must round-trip byte-identically)
     post: (a) => {
       if (a.body === undefined) delete a.body;
+      if (a.stature === undefined) delete a.stature;
       return a;
     },
   },

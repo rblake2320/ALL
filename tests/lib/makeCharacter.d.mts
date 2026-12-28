@@ -8,6 +8,10 @@ export interface CharacterOptions {
   text?: string;
   faceted?: boolean;
   picture?: boolean;
+  /** How many times as big as a person's. */
+  head?: number;
+  /** How many times as long as a person's. */
+  arms?: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   edit?: (json: any) => void;
 }

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluate, SEL } from '../../../tools/clip-audit/audit';
 import { makeSolid, penetration } from '../../../tools/clip-audit/detect';
 import { buildMatrix } from '../../../tools/clip-audit/scenarios';
-import { poseRig, rigFor, sampleRig, type LiveRig } from '../../../tools/clip-audit/rigs';
+import { poseRig, rigFor, sampleRig, withAlteredRigs, type LiveRig } from '../../../tools/clip-audit/rigs';
 import { hasAsset } from '../../../tools/clip-audit/assets';
 import { ClearanceLayer, headRadius, measureClearance, spread } from '../../../src/render/characters/clearance';
 import { intactLimbs } from '../../../src/shared/appearance';
@@ -29,6 +29,10 @@ async function worst(key: string, check: RegExp): Promise<number> {
   return Math.max(0, ...e.checks.filter((c) => check.test(c.name)).map((c) => c.value));
 }
 
+/** The layer off on every body a scene is measured on. */
+const bareScene = <T>(fn: () => Promise<T>): Promise<T> => withAlteredRigs((rig) => { (rig.impl as unknown as Inner).clearance = null; }, fn);
+
+/** The layer off on the shared body a test poses itself. */
 async function off<T>(fn: () => Promise<T>): Promise<T> {
   const r = inner(await rigFor(LOOK));
   const layer = r.clearance;
@@ -44,18 +48,16 @@ describe.skipIf(!hasAsset('models/characters/zombie.glb'))('clearance layer on t
     let bare = 0;
     for (const k of FACE) {
       expect(await worst(k, /^pen:(self-arm|item-body)$/), k).toBeLessThanOrEqual(15);
-      bare = Math.max(bare, await off(() => worst(k, /^pen:(self-arm|item-body)$/)));
+      bare = Math.max(bare, await bareScene(() => worst(k, /^pen:(self-arm|item-body)$/)));
     }
     expect(bare).toBeGreaterThan(50); // control
   }, 120000);
 
-  it('soles stay out of the floor in standing gestures; without the layer they go through it', async () => {
-    let bare = 0;
+  it('soles stay out of the floor in standing gestures, with the layer and without it: the clips are fitted to the body now (clipFit.test.ts has the control)', async () => {
     for (const k of SOLE) {
       expect(await worst(k, /^pen:floor$/), k).toBeLessThanOrEqual(10);
-      bare = Math.max(bare, await off(() => worst(k, /^pen:floor$/)));
+      expect(await bareScene(() => worst(k, /^pen:floor$/)), `${k} without the layer`).toBeLessThanOrEqual(10);
     }
-    expect(bare).toBeGreaterThan(40); // control
   }, 60000);
 
   it('an item lifted off the ground is not dragged through a leg or the chin (it starts below the floor)', async () => {
@@ -73,14 +75,14 @@ describe.skipIf(!hasAsset('models/characters/zombie.glb'))('clearance layer on t
 
   it('never makes a floor contact worse (pickup: toe up drives the heel down)', async () => {
     const on = await worst('floor:pickup', /^pen:floor$/);
-    expect(on).toBeLessThanOrEqual((await off(() => worst('floor:pickup', /^pen:floor$/))) + 1);
+    expect(on).toBeLessThanOrEqual((await bareScene(() => worst('floor:pickup', /^pen:floor$/))) + 1);
   }, 60000);
 
   it('a hug goes round the partner: hands rest on them at both spacings the sim uses', async () => {
     let bare = 0;
     for (const k of ['pair:hug~hug@0.55', 'pair:hug~hug@1']) {
       expect(await worst(k, /^pen:partner$/), k).toBeLessThanOrEqual(44); // the clip-audit limit of the old Classic
-      bare = Math.max(bare, await off(() => worst(k, /^pen:partner$/)));
+      bare = Math.max(bare, await bareScene(() => worst(k, /^pen:partner$/)));
     }
     expect(bare).toBeGreaterThan(55); // control
   }, 90000);

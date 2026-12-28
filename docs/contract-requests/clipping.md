@@ -17,6 +17,11 @@ mattress 5.5 cm above its lie pose, four furniture models overhanging their foot
 
 Clips are shared by every body (cast bodies retarget zombie.glb), so each fix below lands for all 26 bodies.
 
+**Since 2026-12-25 (D-104) the rows A1 to A6, A9 and A10 are answered at run time:** `src/render/characters/clipFit.ts` puts feet, knees and palms on the floor,
+keeps hands out of head, trunk and thighs and elbows inside armrests, for every body. The clips themselves are unchanged. Still open for the
+animator: **A7** (a wiping clip at counter height; `clean` mops the floor), **A8** (a `pickup` that takes something off a table or shelf at its own height),
+**A11** and **A12** where a big head or a plate meets the monitor of the PC desk, and **A13** (two bodies that touch).
+
 | # | clip(s) | what goes through what | measured | request / acceptance |
 |---|---|---|---|---|
 | A1 | `crawl` | feet / shins 0.15–0.23 m below the floor (all bodies; classic −210 mm) | worst 227 mm (thief) | Keep the dragged legs on the floor plane: lowest foot/shin vertex ≥ −10 mm over the clip. Gate: `pen:floor` on `floor:crawl` ≤ 15 mm. **Request F (W-120), resolved at runtime:** the shield lid (−422 mm) is stowed on the back, missing-leg stumps are raised, a per-look contact lift (mm) applies; legless crawl ≥ −5 mm for every look except dress / robe hems (bride, granny, fortune), hand props welded into the hand (boss, ringmaster, gamer, tourist, streamer) and the ringmaster tailcoat — those need sculpt / GLB work (audit §W-120). The intact-leg feet drag here is unchanged. |

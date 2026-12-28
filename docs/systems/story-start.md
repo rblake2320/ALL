@@ -73,10 +73,10 @@ A strict line; each beat requires the previous one and starts the moment it is c
 |---|---|---|---|---|---|---|
 | 1 | `act1_claim` | Squatter's Rights | the mailbox is stuffed with CONDEMNED notices — practically a lease | check the mailbox (`interaction ids home_checkMail`) | 20 | — |
 | 2 | `act1_rest` | A Coffin of One's Own | a busted pine coffin: one hinge, zero complaints | sleep in a coffin (`interaction tags sleep, targetTags coffin`) | 20 | — |
-| 3 | `act1_hunger` | The Hunger | no fridge, no stove — buy them, eat something hot | own a fridge · own a stove or microwave (`own`, hold 15 min) · eat a hot meal (`interaction tags eat, targetTags meal/microwave` — not cold jerky) | 40 | `story_firstMeal` |
-| 4 | `act1_scrub` | Grave Dirt | you smell like a freshly dug flowerbed | own a shower · take a shower · restore Freshness (`preserve`) | 40 | `story_freshen` |
-| 5 | `act1_patch` | Patch the Place | the wind and the raccoons whistle through the walls | build 4 wall segments (**new `walls` kind**, hold 15 min) · place 3 new pieces of furniture (`own fresh`, tags seat/surface/table/light/decor/bed) | 50 | — |
-| 6 | `act1_curb` | Curb Appeal | make one room nice enough that the rats wipe their feet | place a new decoration · a room at environment ≥ 4 for 60 min | 50 | `story_decorate` |
+| 3 | `act1_hunger` | The Hunger | no fridge, no stove — buy them, eat something hot | own a fridge · own a stove or microwave (`own`, hold 1 min) · eat a hot meal (`interaction tags eat, targetTags meal/microwave` — not cold jerky) | 40 | `story_firstMeal` |
+| 4 | `act1_scrub` | Grave Dirt | you smell like a freshly dug flowerbed | own a shower · take a shower · use the Preservative Spray from the fridge (`preserve`: anything that restores Freshness counts) | 40 | `story_freshen` |
+| 5 | `act1_patch` | Patch the Place | the wind and the raccoons whistle through the walls | build 4 wall segments (**new `walls` kind**, hold 1 min) · place 3 new pieces of furniture (`own fresh`, tags seat/surface/table/light/decor/bed) | 50 | — |
+| 6 | `act1_curb` | Curb Appeal | make one room nice enough that the rats wipe their feet | place a new decoration · a room at environment ≥ 4 for 5 min | 50 | `story_decorate` |
 | 7 | `act1_neighbour` | Knock, Knock | say hello before the neighbours say it with torches | be friendly twice (`interaction tags friendly`) | 40 | — |
 | 8 | `act1_lease` | Paid in Full (Mostly) | pay a bill on time and the shack is legally yours | pay a bill on time (`billsOnTime`) | 80 | `story_bills` |
 
@@ -114,8 +114,9 @@ On entering a **brand-new** derelict world (not loaded from a save, `tick < 1 ga
    starts** ("Already done — nice", §9.3): the arc log counts qualifying actions since this world's Act 1 began, and
    `own fresh` / `walls` steps count what was built since the arc began (their hold still runs from the step start).
 4. **New objective kind `walls`** (STATE, hold kind): at least `count` more wall segments than when the step started,
-   held `holdMin` game minutes (default 15). Build mode pauses time, so walls built and undone in one session never
-   count; walls removed before the hold resets it.
+   held `holdMin` game minutes. Build mode pauses time, so walls built and undone in one session never count; walls
+   removed before the hold resets it. Every quest list holds a purchase or a wall for one minute and a room's score for
+   five (`src/sim/content/quests/settled.ts`, W-195): at 15 the step ticked long after the player had done it.
 5. **Rewards** are Bones only. Quests never move household funds (the quests system's isolation guarantee); the money
    side of the story is the player's own spending. Every Act 1 quest is one-off: the profile ledger keys it
    `profile:act1_<beat>:1`, so a replay, a reload, a second world or a copied save never pays twice (grantPolicy.ts).

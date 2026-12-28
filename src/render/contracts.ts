@@ -81,6 +81,8 @@ export interface ZombieRig {
   setCarry(item: CarryItem | null): void;
   /** Root-to-root distance (m) of the partner this zombie stands face to face with, null = none: a hug's hands rest on them. */
   setPartner?(distance: number | null): void;
+  /** Height (m) that is free above the zombie's feet, null = more than enough: a tall one ducks under a door. */
+  setHeadroom?(room: number | null): void;
   /** Draw this body with fewer triangles (phones). Same shape, outfit and animation. */
   setLite?(on: boolean): void;
   /** Ghostly highlight for selection/hover (rim tint). */

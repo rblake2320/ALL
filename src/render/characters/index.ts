@@ -15,7 +15,7 @@ import { isOwnBodyId, type OwnBodyId } from '../../shared/ownBodies';
 import { isLocalAssetUrl } from '../../shared/assetOrigin';
 import { parseCarryAnchors } from './anchors';
 import { CarryLibrary } from './carry';
-import { CastLibrary } from './cast';
+import { CastLibrary, fitAhead } from './cast';
 import type { CastLibraryStats } from './cast';
 import { CastParts, CastRig } from './castRig';
 import { prepareClips } from './clips';
@@ -27,7 +27,7 @@ import {
   bodyOf, sanitizeAnyAnim, sanitizeAppearance, sanitizeCarry, sanitizeExpression, sanitizeLimbs, sanitizeSpeed,
 } from './plan';
 import { madeLite } from './lite';
-import { GltfRig } from './rig';
+import { GltfRig, ownClip } from './rig';
 import { resolveStyle, type FullZombieStyle } from '../../shared/zombieStyle';
 import type { HighlightMode, RigImpl, RigStats, RigTemplate } from './rig';
 
@@ -169,6 +169,7 @@ class ZombieRigHandle implements ZombieRigDebug {
   private talking = false;
   private carry: CarryItem | null = null;
   private partner: number | null = null;
+  private headroom: number | null = null;
   private lite = false;
   private highlight: HighlightMode = 'none';
   private speed = 1;
@@ -239,6 +240,7 @@ class ZombieRigHandle implements ZombieRigDebug {
       i.setTalking(this.talking);
       i.setCarry(this.carry);
       i.setPartner?.(this.partner);
+      i.setHeadroom?.(this.headroom);
       i.setLite?.(this.lite);
       i.setHighlight(this.highlight);
       i.setMoveSpeed(this.speed);
@@ -300,6 +302,11 @@ class ZombieRigHandle implements ZombieRigDebug {
   setLite(on: boolean): void {
     this.lite = on === true;
     this.safe('setLite', () => this._impl.setLite?.(this.lite));
+  }
+
+  setHeadroom(room: number | null): void {
+    this.headroom = room;
+    this.safe('setHeadroom', () => this._impl.setHeadroom?.(room));
   }
 
   setPartner(distance: number | null): void {
@@ -416,6 +423,8 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
         return;
       }
       tpl = prepareTemplate(gltf, carry);
+      const own = tpl;
+      fitAhead({ clip: (name) => ownClip(own, name) }, own.clips.keys(), () => !disposed);
       for (const h of [...live]) if (h.kind === 'fallback') resolveBody(h);
     } catch (e) {
       failed = true;

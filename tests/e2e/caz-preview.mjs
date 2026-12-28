@@ -14,6 +14,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureBuild, startPreview } from './lib/server.mjs';
+import { tap } from './lib/tap.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -167,7 +168,7 @@ try {
   await p.until(() => !!document.querySelector('[data-testid="caz-tryon-stage"]'));
   const before = await p.household();
   await p.until(() => window.__afterlife.game.validateCaz().length === 0);
-  await p.page.locator('.sh-editor__start').click();
+  await tap(p.page.locator('.sh-editor__start'));
   await p.until(() => window.__afterlife.game.screen === 'game' && !!window.__afterlife.game.sim, undefined, 300_000);
   const started = await p.page.evaluate(() => Object.values(window.__afterlife.game.sim.state.agents).map((a) => ({ name: a.name ?? a.firstName ?? '', body: a.appearance?.body ?? 'classic' })));
   check('a game started during a preview holds no premium body', started.length >= 2 && started.every((a) => !PREMIUM.includes(a.body)), JSON.stringify(started.map((a) => a.body)));

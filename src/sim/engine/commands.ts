@@ -3,13 +3,13 @@ import { parseAutoBuy, setAutoBuy } from '../../shared/autoBuy';
 import type { Command, CommandResult } from '../contracts';
 import type { AgentState, SimSettings, TargetRef } from '../types';
 import { NEED_IDS } from '../types';
-import { MAX_PLAYER_QUEUE } from './constants';
+import { HOLD_AFTER_CANCEL_MIN, MAX_PLAYER_QUEUE } from './constants';
 import { isHouseholdAgent } from './agents';
 import { recordFault } from './faults';
 import { availability } from './menu';
 import { needCap } from './needs';
 import { tryObjectDef } from './objects';
-import { cancelItem, queueItem } from './queue';
+import { cancelItem, holdFreeWill, queueItem } from './queue';
 import { beginNext, preempt } from './runner';
 import type { Engine } from './types';
 import { cleanParams, errorMessage, isNum, isTargetRef } from './util';
@@ -116,6 +116,7 @@ function queueIn(eng: Engine, actor: AgentState, cmd: Extract<Command, { type: '
   if (avail === false) return FAIL('Not available');
   if (avail !== null) return FAIL(avail);
   if (away !== null) params._wg = away;
+  if (cmd.stay === true) params._stay = true;
   const qi = queueItem(eng, actor, { interactionId: def.id, target, params, source: 'player' });
   if (!qi) return FAIL('Queue is full');
   // Player orders take over autonomous activity right away.
@@ -189,7 +190,10 @@ export function dispatchCommand(eng: Engine, cmd: Command): CommandResult {
         if (!actor || !isHouseholdAgent(eng, actor)) return FAIL('Not in your household');
         if (!isNum(cmd.uid)) return FAIL('Nothing to cancel');
         const r = cancelItem(eng, actor, cmd.uid, 'Canceled', true);
-        if (r === true) return { ok: true };
+        if (r === true) {
+          if (cmd.stay === true) holdFreeWill(eng, actor, HOLD_AFTER_CANCEL_MIN);
+          return { ok: true };
+        }
         return FAIL(typeof r === 'string' ? r : 'Nothing to cancel');
       }
       case 'build': {

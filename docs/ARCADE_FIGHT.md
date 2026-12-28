@@ -104,7 +104,7 @@ the shake, the camera jump and the lens splashes.
 
 Whatever is on, no limbs come off and no bone or organs are shown.
 
-These are owner decisions (D-101, D-092) and go past the E10+ target of D-085. A switch does not lower a rating (D-077), so
+These are owner decisions (D-101, D-109) and go past the E10+ target of D-085. A switch does not lower a rating (D-077), so
 the rating must be settled again before a release that contains it.
 
 ## The computer

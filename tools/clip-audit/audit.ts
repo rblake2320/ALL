@@ -30,7 +30,7 @@ import type { AnimState } from '../../src/shared/appearance';
 import { contactGap, lowestY, makeSolid, penetration, round1, type Penetration, type Solid } from './detect';
 import { TriBvh, filterTriangles, mergeMeshes } from './geometry';
 import { placeFloorObject, slotPose, SPEC_BY_ID, type PlacedObject } from './objects';
-import { playingDuration, poseRig, rigFor, sampleRig, type Look, type Pose, type RigSample } from './rigs';
+import { freshRigs, playingDuration, poseRig, rigFor, sampleRig, type Look, type Pose, type RigSample } from './rigs';
 import type { Act, PairScenario, Scenario, SlotScenario } from './scenarios';
 import { THRESHOLDS, floatVerdict, penVerdict, worst, type Verdict } from './thresholds';
 
@@ -316,6 +316,7 @@ function clipDuration(lr: Awaited<ReturnType<typeof rigFor>>, anim: AnimState): 
 const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 export async function evaluate(sc: Scenario, look: Look, opt: EvalOptions, lookB?: Look): Promise<Evaluation> {
+  freshRigs();
   const c: Ctx = { checks: [] };
   let clip = '';
   let times: number[] = [];

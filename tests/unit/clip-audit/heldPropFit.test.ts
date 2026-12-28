@@ -7,9 +7,10 @@
  *   UPDATE_HELD_PROP_FIT=1 npx vitest run tests/unit/clip-audit/heldPropFit.test.ts
  * The full sweep runs in `npm run clip:gate`; `npm test` always runs the table/rule check and the owner-report case.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BELONGINGS } from '../../../src/render/characters/belongings';
 import { HELD_PROP_RULES, stowFor } from '../../../src/render/characters/heldProps';
 import { HELD_PROP_FIT } from '../../../src/render/characters/heldPropFit';
 import type { BodyId } from '../../../src/shared/cast';
@@ -18,12 +19,13 @@ import type { AnimState } from '../../../src/shared/appearance';
 import { fullGate, published } from './gate';
 
 const ROOT = resolve(__dirname, '../../..');
-const BODIES = Object.keys(HELD_PROP_RULES).sort() as BodyId[];
+const BODIES = [...Object.keys(HELD_PROP_RULES), ...Object.keys(BELONGINGS)].sort() as BodyId[];
 const ident = (k: string): string => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));
 
 describe.skipIf(!published)('held prop fit table (generated from the rigs, W-151)', () => {
   it('every held-prop body has a row, and the rules read their stow from it', () => {
-    expect(BODIES.length).toBeGreaterThanOrEqual(3);
+    // the rebuilt bodies have empty hands; what is left is the sculpted lid and the king's own sceptre
+    expect(BODIES).toEqual(['boss', 'shield']);
     for (const b of BODIES) {
       expect(Object.keys(HELD_PROP_FIT), b).toContain(b);
       expect(Object.fromEntries(stowFor(b)), b).toEqual(HELD_PROP_FIT[b]);
@@ -60,6 +62,7 @@ export const HELD_PROP_FIT: Readonly<Record<string, Readonly<Record<string, 'bac
 ${rows.join('\n')}
 };
 `);
+      mkdirSync(resolve(ROOT, 'dev/out'), { recursive: true }); // not there in a fresh clone
       writeFileSync(resolve(ROOT, 'dev/out/heldPropFit-report.txt'), report.join('\n') + '\n');
     } else expect(table).toEqual(HELD_PROP_FIT);
   }, 600_000);

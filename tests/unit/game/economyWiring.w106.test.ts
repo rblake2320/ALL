@@ -28,7 +28,8 @@ describe('controller → economy world registry (H-1)', () => {
     const r = await h.game.importSave(new File([JSON.stringify(forged)], 'free-bones.alsave'));
     expect(r.ok).toBe(true);
     expect(econ.worldRegistry.worlds['forged-by-someone']?.origin).toBe('imported');
-    // Re-importing a copy of the player's own native world downgrades it too (fail closed).
+    // Re-importing a copy of the player's own native world through an importer that stamps no lineage (this fake) downgrades
+    // it too (fail closed). The real importer stamps one, and the original then stays native: economyImportLineage.w170.test.ts.
     await h.game.importSave(new File([JSON.stringify(h.game.sim!.state)], 'mine.alsave'));
     expect(econ.worldRegistry.worlds[id!]?.origin).toBe('imported');
   });

@@ -143,7 +143,7 @@ describe('the save check', () => {
   it('an honest brain comes back exactly, with no issue', () => {
     const b = full({ day: 3, today: 20 });
     earnDeed(b, 4, 'home_read', 4, 'Read'); rememberOrder(b, 4, 9, 'home_read'); learnHabit(b, content, 'tidy');
-    const v = world((id: string) => ({ version: 1, played: 4, agents: { [id]: b } }));
+    const v = world((id: string) => ({ version: 1, played: 4, tasks: ['daily:2026-12-30:d_cook'], agents: { [id]: b } }));
     expect(v.issues).toEqual([]);
     expect(v.world.brain!.agents[v.id]).toEqual(b);
   });
@@ -157,6 +157,13 @@ describe('the save check', () => {
     expect(b).not.toHaveProperty('extra');
     expect(b.spent).toBeLessThanOrEqual(MAX_HABITS);
     expect(v.issues.length).toBeGreaterThan(0);
+  });
+  it('keeps only real task keys, each once, and not without end', () => {
+    const v = world((id: string) => ({ version: 1, played: 1, tasks: ['daily:2026-12-30:a', 'daily:2026-12-30:a', 5, '<b>', 'daily::', ...Array.from({ length: 60 }, (_, i) => `weekly:w${i}:x`)], agents: { [id]: newBrain() } }));
+    const t = v.world.brain!.tasks;
+    expect(t.length).toBeLessThanOrEqual(24);
+    expect(new Set(t).size).toBe(t.length);
+    for (const k of t) expect(k).toMatch(/^(daily|weekly):[\w-]+:[\w-]+$/);
   });
   it.each([5, 'x', [], { version: 2, agents: {} }, null])('%j is dropped with a note', (x) => {
     const v = world(x);

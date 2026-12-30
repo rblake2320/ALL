@@ -157,6 +157,8 @@ export function rollover(prev: DailyState, now: Date): Rollover {
 
 export interface GrantDue {
   key: string;
+  /** The task's own title (absent for the streak bonus). */
+  title?: string;
   bones: number;
   reason: string;
   source: 'daily' | 'weekly' | 'streak';
@@ -171,12 +173,12 @@ export function dueGrants(s: DailyState): GrantDue[] {
   const out: GrantDue[] = [];
   if (s.day) {
     const tasks = tasksForDay(s.seed, s.day);
-    for (const t of tasks) if (s.claimed.includes(t.id)) out.push({ key: `daily:${s.day}:${t.id}`, bones: t.bones, reason: `Daily task: ${t.title}`, source: 'daily' });
+    for (const t of tasks) if (s.claimed.includes(t.id)) out.push({ key: `daily:${s.day}:${t.id}`, bones: t.bones, reason: `Daily task: ${t.title}`, title: t.title, source: 'daily' });
     if (s.lastFullDay === s.day && s.streak > 0) out.push({ key: `daily-streak:${s.day}`, bones: STREAK_STEP * Math.min(s.streak, STREAK_CAP), reason: `Daily streak ×${s.streak}`, source: 'streak' });
   }
   if (s.week && s.weekClaimed) {
     const c = challengeForWeek(s.seed, s.week);
-    out.push({ key: `weekly:${s.week}:${c.id}`, bones: c.bones, reason: `Weekly challenge: ${c.title}`, source: 'weekly' });
+    out.push({ key: `weekly:${s.week}:${c.id}`, bones: c.bones, reason: `Weekly challenge: ${c.title}`, title: c.title, source: 'weekly' });
   }
   return out;
 }
@@ -188,7 +190,7 @@ function settle(s: DailyState): GrantDue[] {
     for (const t of tasksForDay(s.seed, s.day)) {
       if (s.claimed.includes(t.id) || !s.progress[t.id]?.done) continue;
       s.claimed.push(t.id);
-      due.push({ key: `daily:${s.day}:${t.id}`, bones: t.bones, reason: `Daily task: ${t.title}`, source: 'daily' });
+      due.push({ key: `daily:${s.day}:${t.id}`, bones: t.bones, reason: `Daily task: ${t.title}`, title: t.title, source: 'daily' });
     }
     if (s.claimed.length >= TASKS_PER_DAY && s.lastFullDay !== s.day) {
       s.streak = s.lastFullDay === addDays(s.day, -1) ? s.streak + 1 : 1;
@@ -199,7 +201,7 @@ function settle(s: DailyState): GrantDue[] {
   if (s.week && !s.weekClaimed && s.weekProgress?.done) {
     s.weekClaimed = true;
     const c = challengeForWeek(s.seed, s.week);
-    due.push({ key: `weekly:${s.week}:${c.id}`, bones: c.bones, reason: `Weekly challenge: ${c.title}`, source: 'weekly' });
+    due.push({ key: `weekly:${s.week}:${c.id}`, bones: c.bones, reason: `Weekly challenge: ${c.title}`, title: c.title, source: 'weekly' });
   }
   return due;
 }

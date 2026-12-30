@@ -14,7 +14,7 @@ export const DAY_LIMIT = 100;
 /** The same task again on the same day: full, half, a quarter, then nothing. */
 export const AGAIN = [1, 0.5, 0.25] as const;
 export const FIRST_TRY = 5;
-export const POINTS = { story: 40, challenge: 25, skillUp: 15, promotion: 15, milestone: 15 } as const;
+export const POINTS = { story: 40, weekly: 40, challenge: 25, daily: 25, skillUp: 15, promotion: 15, milestone: 15 } as const;
 /** A zombie that lived before the tank came starts with this much at most (tanks 1 to 3). */
 export const HEAD_START_MAX = 600;
 
@@ -27,6 +27,9 @@ export const ORDER_FORGET_DAYS = 7;
 export const MAX_LOG = 12;
 export const MAX_TRIED = 400;
 export const MAX_AGENTS = 64;
+export const MAX_TASKS = 24;
+/** `daily:<day>:<task>` or `weekly:<week>:<task>`, as the profile's daily tasks name them (src/economy/daily.ts). */
+export const TASK_KEY = /^(daily|weekly):[A-Za-z0-9_-]{1,20}:[A-Za-z0-9_-]{1,40}$/;
 
 /** Points of an ordinary deed by the first tag that matches. Order matters. */
 const DEED_TAGS: readonly (readonly [string, number])[] = [
@@ -78,11 +81,13 @@ export interface BrainState {
   version: 1;
   /** The last day an order of the player was carried out in this household (0 = never): nothing fills a tank in a house nobody plays. */
   played: number;
+  /** Daily and weekly tasks that already counted in this world, newest last: each counts once. */
+  tasks: string[];
   agents: Record<string, Brain>;
 }
 
 export const newBrain = (): Brain => ({ spent: 0, points: 0, day: 0, today: 0, did: {}, tried: [], orders: {}, habits: [], log: [], next: 0 });
-export const newBrainState = (): BrainState => ({ version: 1, played: 0, agents: {} });
+export const newBrainState = (): BrainState => ({ version: 1, played: 0, tasks: [], agents: {} });
 
 export const tankSize = (b: Pick<Brain, 'spent'>): number => TANK_STEP * (b.spent + 1);
 export const isFull = (b: Pick<Brain, 'spent' | 'points'>): boolean => b.points >= tankSize(b);

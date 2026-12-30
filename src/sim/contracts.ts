@@ -1081,6 +1081,8 @@ export type Command =
 
 export type BrainCommand =
   | { action: 'begin' }
+  /** A daily or weekly task was done while this world was played (they belong to the profile; the game reports each once). */
+  | { action: 'task'; key: string; title: string }
   | { action: 'learn'; agentId: AgentId; habitId: string }
   | { action: 'habit'; agentId: AgentId; habitId: string; on: boolean };
 

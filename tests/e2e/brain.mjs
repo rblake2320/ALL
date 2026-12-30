@@ -7,6 +7,7 @@
  * On a new two-zombie game, desktop 1280x720 and phone 390x844:
  *  1. a new world has its tanks at once, and the agent panel's Brain tab shows this zombie's;
  *  2. a deed the player orders fills it, and the tab says what did;
+ *     so does a finished task of the day, for everybody in the house and once;
  *  3. a full tank offers something to learn; the real "Learn" button spends it, and the tank starts again, a bit bigger;
  *  4. the habit is switched off and on with its own checkbox; on the phone every control is at least 44 px high;
  *  5. saved, reloaded and loaded again, the habit and the points are still there;
@@ -149,7 +150,17 @@ async function runViewport(browser, url, vp) {
     await openBrain(page, id);
     check(`${tag}: a deed the player ordered fills the tank, and the tab says which`, /shower/i.test(await page.locator('.hud-brain__log').innerText()), await page.locator('.hud-brain').innerText());
 
+    // a finished task of the day travels from the profile's economy into the world, for everybody and once
+    const before = await page.evaluate(() => window.__afterlife.game.sim.state.household.memberIds.map((m) => window.__afterlife.game.sim.brain(m).points));
+    await page.evaluate(() => { const e = window.__afterlife.game.economy; for (let i = 0; i < 2; i++) e.enqueueDaily({ key: 'daily:2026-01-02:e2e', title: 'Cook twice', bones: 1, reason: 'Daily task: Cook twice', source: 'daily' }); });
+    await until(page, 'the task to count', () => window.__afterlife.game.sim.state.brain.tasks.length > 0, undefined, 30_000);
+    await settle(page, 1000);
+    const after = await page.evaluate(() => window.__afterlife.game.sim.state.household.memberIds.map((m) => window.__afterlife.game.sim.brain(m).points));
+    check(`${tag}: a task of the day fills every tank, once`, after.every((v, i) => v - before[i] === 25), { before, after });
+
     await page.evaluate((x) => (window.__afterlife.game.sim.state.brain.agents[x].points = 100), id); // a full tank takes a day of play
+    await page.evaluate((x) => { const g = window.__afterlife.game; g.selectAgent(null, false); g.selectAgent(x, false); }, id); // written past a paused game: have the panel look again
+    await openBrain(page, id);
     await until(page, 'offers', () => document.querySelectorAll('.hud-brain [data-offer]').length === 3, undefined, 30_000);
     await dismissTips(page);
     await shot(page, `brain-full-${tag}`);

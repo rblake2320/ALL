@@ -17,7 +17,7 @@ import type { BrainCommand, SimContext, SimEvent, SimSystem } from '../../contra
 import { TICK_MINUTES, type AgentState, type NeedId, type TargetRef } from '../../types';
 import { PRIORITY } from '../../vocabulary';
 import {
-  HEAD_START_MAX, MAX_AGENTS, MAX_HABITS, POINTS, canBeHabit, deedPoints, earn, earnDeed, habitLabel, isFull, isPlayed, learnHabit, newBrain, plainLabel, newBrainState, rememberOrder, brainView,
+  HEAD_START_MAX, MAX_AGENTS, MAX_HABITS, MAX_TASKS, POINTS, TASK_KEY, canBeHabit, deedPoints, earn, earnDeed, habitLabel, isFull, isPlayed, learnHabit, newBrain, plainLabel, newBrainState, rememberOrder, brainView,
   type Brain, type BrainState,
 } from '../../../shared/brain';
 import { resolveActivity } from '../../../shared/questAction';
@@ -120,6 +120,16 @@ function onEvent(ctx: SimContext, e: SimEvent): void {
   }
 }
 
+function taskDone(ctx: SimContext, s: BrainState, c: { key: unknown; title: unknown }): true | string {
+  if (typeof c.key !== 'string' || !TASK_KEY.test(c.key)) return 'That is not a task';
+  if (s.tasks.includes(c.key)) return 'That task has counted already';
+  s.tasks = [...s.tasks, c.key].slice(-MAX_TASKS);
+  const weekly = c.key.startsWith('weekly:');
+  const title = (typeof c.title === 'string' ? c.title.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80) : '') || (weekly ? 'The challenge of the week' : 'A task of the day');
+  for (const id of ctx.state.household.memberIds) filling(ctx, id, (b, day) => earn(b, day, title, weekly ? POINTS.weekly : POINTS.daily));
+  return true;
+}
+
 function urgent(a: AgentState): boolean {
   if (a.status?.feral || a.status?.passedOut) return true;
   return (Object.keys(URGENT_HELP) as NeedId[]).some((n) => (a.needs?.[n] ?? 100) < URGENT_HELP[n]!);
@@ -156,6 +166,7 @@ export function command(ctx: SimContext, cmd: unknown): true | string {
   const c = cmd as BrainCommand;
   if (c.action === 'begin') return begin(ctx);
   if (!ctx.state.brain) return 'The Brain Tanks are not there yet';
+  if (c.action === 'task') return taskDone(ctx, ctx.state.brain, c);
   const b = brainOf(ctx, c.agentId);
   const a = ctx.agent(String(c.agentId));
   if (!b || !a) return 'That zombie is not in the household';

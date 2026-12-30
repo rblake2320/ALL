@@ -7,7 +7,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
-- **The Brain Tank (W-211).** Every zombie of the household has one. Missions, new skills, promotions and what you ask it to do fill the tank; a full one is spent on a habit the zombie keeps for good, and the next tank is a bit
+- **The Brain Tank (W-211).** Every zombie of the household has one. Missions, tasks of the day and the week, new skills, promotions and what you ask it to do fill the tank; a full one is spent on a habit the zombie keeps for good, and the next tank is a bit
   bigger. The first habits: freshening up in the morning, tidying up in the evening, practising something every day, or whatever you kept asking for on three days. At most 100 points a day, less for the same thing again, and never for sale. Older
   saves get their tanks when they are loaded, with a head start for what the zombie can do already.
 - **The Walker's face is alive (W-206).** He blinks, sleeps with his eyes shut, moves his mouth when he talks, eats or yawns, and shows ten moods. The first of the rebuilt bodies to do so.

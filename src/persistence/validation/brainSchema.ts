@@ -3,12 +3,14 @@
  * without the key until the game starts the tanks. A broken brain, habit or memory is dropped on its own with a note; every
  * number is range-checked and every list bounded, so a hostile file can neither fill a tank past full nor grow without end.
  */
-import { DAY_LIMIT, MAX_AGENTS, MAX_HABITS, MAX_LOG, MAX_ORDERS, MAX_TRIED, ORDER_DAYS, mostPoints, type Brain, type BrainLog, type BrainState, type Habit, type OrderMemory } from '../../shared/brain';
+import { DAY_LIMIT, MAX_AGENTS, MAX_HABITS, MAX_LOG, MAX_ORDERS, MAX_TASKS, MAX_TRIED, TASK_KEY, ORDER_DAYS, mostPoints, type Brain, type BrainLog, type BrainState, type Habit, type OrderMemory } from '../../shared/brain';
 import { type Check, INVALID, arr, bool, lit, num, obj, rec, str } from './core';
 
 const day = num({ int: true, min: 0, max: 1e9, def: 0 });
 const hour = num({ int: true, min: 0, max: 24, strict: true });
 const id = str({ nonEmpty: true, max: 80 });
+
+const task: Check<string> = (v, ctx) => (typeof v === 'string' && TASK_KEY.test(v) ? v : ctx.fail('not a task'));
 
 const habit = obj<Habit>(
   { id, ix: arr(id, { max: 40 }), from: hour, to: hour, on: bool(true), last: day, done: num({ int: true, min: 0, max: 1e9, def: 0 }) },
@@ -43,7 +45,7 @@ const brain: Check<Brain> = (v, ctx) => {
   return { ...b, habits, orders, points: Math.min(b.points, mostPoints(b)) };
 };
 
-const state: Check<BrainState> = obj<BrainState>({ version: lit([1] as const), played: day, agents: rec(brain, { def: () => ({}), maxKeys: MAX_AGENTS, dropInvalid: true }) }, { keepExtra: false });
+const state: Check<BrainState> = obj<BrainState>({ version: lit([1] as const), played: day, tasks: arr(task, { def: () => [], max: MAX_TASKS, keep: 'last', unique: true }), agents: rec(brain, { def: () => ({}), maxKeys: MAX_AGENTS, dropInvalid: true }) }, { keepExtra: false });
 
 /** OPTIONAL: absent stays absent silently; a broken block is dropped with a note (the game starts the tanks again). */
 export const brainSchema: Check<BrainState | undefined> = (v, ctx) => {

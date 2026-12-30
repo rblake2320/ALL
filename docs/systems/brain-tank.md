@@ -10,7 +10,8 @@ Rules: `src/shared/brain.ts`. Simulation: `src/sim/systems/brain`. Screen: `src/
 | What | Points | For whom |
 |---|---:|---|
 | A story mission | 40 | everybody in the household |
-| A neighbourhood quest | 25 | everybody in the household |
+| The challenge of the week | 40 | everybody in the household |
+| A neighbourhood quest, or a task of the day | 25 | everybody in the household |
 | A skill level, a promotion, an aspiration milestone | 15 | the zombie itself |
 | Something the **player ordered** and that was carried out: a repair or a bill 5; cooking, stitching, embalming, reading, painting, chess, practice 4; cleaning, exercise, plants 3; talking to somebody 2; other things 1 | 1 to 5 | the zombie itself |
 | The first time it ever does such a thing | 5 more | the zombie itself |
@@ -45,6 +46,9 @@ A habit never costs money, never needs another zombie, and never does what free 
 journal was replayed. Until then the system does nothing, so older saves, their journals and the home-only reference worlds (AC-1) run exactly as before.
 A zombie that lived before starts with points for its skills, job level and milestones, 600 at most. The save check
 (`src/persistence/validation/brainSchema.ts`) cuts a forged brain down to what is possible.
+
+Daily and weekly tasks belong to the profile, not to a world (`src/economy/daily.ts`). When one is done, the game tells the world it was done in with the
+recorded command `brain task`; its key counts once per world.
 
 ## Tests
 

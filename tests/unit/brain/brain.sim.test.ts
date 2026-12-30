@@ -76,6 +76,26 @@ describe('filling', () => {
     run(s, 120);
     expect(tank(s).points).toBeGreaterThan(0);
   }, 240_000);
+  it('a task of the day or the week counts for everybody, once, and only where somebody plays', () => {
+    const s = newSim(4, 2);
+    brain(s, { action: 'begin' });
+    const all = () => s.state.household.memberIds.map((id) => s.brain!(id)!.points);
+    const task = (key: unknown, title: unknown = 'Cook twice') => brain(s, { action: 'task', key, title }).ok;
+    expect(task('daily:2026-12-29:early')).toBe(true);
+    expect(all()).toEqual([0, 0]);
+    s.state.brain!.played = timeInfo(s.state.tick).day;
+    expect(task('daily:2026-12-30:cook')).toBe(true);
+    expect(all()).toEqual([25, 25]);
+    expect(task('daily:2026-12-30:cook')).toBe(false);
+    expect(task('weekly:2026-W53:chat', '<img onerror=x>' + 'y'.repeat(500))).toBe(true);
+    expect(all()).toEqual([65, 65]);
+    expect(s.brain!(who(s))!.log[0].what).not.toMatch(/[<>]/);
+    expect(s.brain!(who(s))!.log[0].what.length).toBeLessThanOrEqual(80);
+    for (const bad of [undefined, 7, '', 'daily:', 'streak:1:2', 'daily:x:y z', '__proto__', `daily:${'9'.repeat(400)}:a`]) expect(task(bad), String(bad)).toBe(false);
+    for (let i = 0; i < 50; i++) task(`daily:2027-01-01:t${i}`);
+    expect(Math.max(...all())).toBeLessThanOrEqual(DAY_LIMIT);
+    expect(s.state.brain!.tasks.length).toBeLessThanOrEqual(24);
+  });
   it('says so once when a tank gets full', () => {
     const s = newSim();
     brain(s, { action: 'begin' });

@@ -92,7 +92,7 @@ export const HUD_EN = {
   'brain.fill': 'Brain Tank: {points} of {size} points',
   'brain.today': 'Today: {today} of {limit}',
   'brain.today.tip': 'A zombie can only take in so much in one day. Different things fill the tank faster than the same one again.',
-  'brain.how': 'Missions, new skills and what you ask {name} to do fill the tank.',
+  'brain.how': 'Missions, daily tasks, new skills and what you ask {name} to do fill the tank.',
   'brain.full': 'Full! Pick something for {name} to learn. It stays for good.',
   'brain.full.none': '{name} knows as many habits as it can keep.',
   'brain.offers': 'What {name} can learn',

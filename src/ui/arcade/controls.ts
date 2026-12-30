@@ -1,13 +1,17 @@
 /** Arcade Fight controls: keys and on-screen buttons to the engine's button mask. Pure. */
 import { BTN, type ButtonName } from '../../arcade/moves';
 
+/** What a finger, key or pad button can hold: the engine's buttons, and one for Block and Power together. */
+export type HoldName = ButtonName | 'special';
+export const HOLD: Readonly<Record<HoldName, number>> = { ...BTN, special: BTN.block | BTN.power };
+
 /** Every key works by position (KeyboardEvent.code), so other keyboard layouts keep the same hand shape. */
-export const ARCADE_KEYS: Readonly<Record<string, ButtonName>> = {
+export const ARCADE_KEYS: Readonly<Record<string, HoldName>> = {
   KeyA: 'left', ArrowLeft: 'left',
   KeyD: 'right', ArrowRight: 'right',
   KeyW: 'up', ArrowUp: 'up',
   KeyS: 'down', ArrowDown: 'down',
-  KeyJ: 'punch', KeyK: 'kick', KeyL: 'heavy', KeyU: 'grab', KeyI: 'power',
+  KeyJ: 'punch', KeyK: 'kick', KeyL: 'heavy', KeyU: 'grab', KeyI: 'power', KeyO: 'special',
   Space: 'block',
 };
 
@@ -23,14 +27,15 @@ export const CONTROL_ROWS: readonly { id: string; keys: readonly string[] }[] = 
   { id: 'grab', keys: ['U'] },
   { id: 'power', keys: ['I'] },
   { id: 'power2', keys: ['S', 'I'] },
+  { id: 'special', keys: ['O'] },
 ];
 
 /** Collects what is held from every source, so letting go on the screen never lets go of a key. */
 export class HeldButtons {
   private readonly held = new Map<string, number>();
 
-  press(source: string, button: ButtonName): void {
-    this.held.set(source, BTN[button]);
+  press(source: string, button: HoldName): void {
+    this.held.set(source, HOLD[button]);
   }
   release(source: string): void {
     this.held.delete(source);

@@ -104,7 +104,7 @@ export class ArcadeShow {
   }
 
   private shot(s: FightState['shots'][number], alpha: number, time: number): void {
-    const m = moveOf(s.power, s.move);
+    const m = moveOf(s.power, s.move, s.signature);
     const d = m.shot;
     if (!d) return;
     const look = LOOK[s.power];
@@ -113,7 +113,7 @@ export class ArcadeShow {
     const t = s.t + alpha;
     const waiting = t <= d.arm;
     const fade = Math.min(1, (d.arm + d.life - t) / 10 + 0.15);
-    const big = s.move === 'super' ? 1.35 : 1;
+    const big = s.move === 'super' ? 1.35 : s.move === 'signature' ? 1.2 : 1;
     const flying = d.speed > 0;
     if (!flying) {
       // the floor shows exactly how far it reaches, before it can hit

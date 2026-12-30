@@ -10,6 +10,10 @@ creatures are **not yet admitted**. Their typed registrars are coming in
 [W-084](../WORKBOARD.md). A generated GLB is an art source, not an installable
 game pack. Do not invent fields or insert executable code into packs.
 
+**Packs never carry fight strength.** A pack with damage, health, power or any other field the schema does not know is
+refused. When bodies are admitted, a creator picks a fighter's special power from the game's fixed words, and the game sets the
+numbers ([ARCADE_FIGHT](../ARCADE_FIGHT.md), Limits).
+
 ## Setup and first pack
 
 Use an isolated clone/worktree and Node 22.12 or newer. From the repository root:

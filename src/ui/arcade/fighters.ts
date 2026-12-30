@@ -5,8 +5,10 @@
 import type { EconomyFacade } from '../../economy/facade';
 import { canUseBody } from '../../game/premiumAccess';
 import type { GameController } from '../../game/contracts';
+import { BOSSES, type BossId } from '../../arcade/bosses';
+import { BODY_SIGNATURES, SIGNATURES, type FightClass, type Signature } from '../../arcade/kit';
 import { FIGHT_POWERS, type FightPower } from '../../arcade/powers';
-import { normalizeBuild } from '../../shared/zombieBuild';
+import { normalizeBuild, POWER_ROLES } from '../../shared/zombieBuild';
 import { defaultAppearance, type ZombieAppearance } from '../../shared/appearance';
 import type { BodyId } from '../../shared/cast';
 import type { OwnBodyInfo } from '../../shared/ownBodies';
@@ -19,21 +21,39 @@ export interface FighterChoice {
   appearance: ZombieAppearance;
   /** The power that goes with this fighter: a zombie's own rot power, or the one its look suggests. */
   power: FightPower;
+  /** Class: a zombie's own role, or the first one of its power. */
+  cls: FightClass;
+  /** The body it wears; that decides its special power. */
+  body: string;
+  signature: Signature;
+  /** Set when this is a boss fight. */
+  boss?: BossId;
 }
 
 const SUITS: Partial<Record<string, FightPower>> = {
   classic: 'pestilence', crimson: 'graveCall', boss: 'bone', strongman: 'bone', shield: 'bone', fortune: 'graveCall', bride: 'graveCall', gamer: 'voltage', streamer: 'voltage', hardhat: 'voltage',
   sneezer: 'pestilence', nurse: 'fungal', granny: 'fungal', pizza: 'fungal', tourist: 'bog', cone: 'bog', mascot: 'bog',
 };
-export function suggestedPower(body: string): FightPower {
+const hash = (s: string): number => {
   let n = 0;
-  for (let i = 0; i < body.length; i++) n = (n * 31 + body.charCodeAt(i)) >>> 0;
-  return SUITS[body] ?? FIGHT_POWERS[n % FIGHT_POWERS.length];
+  for (let i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) >>> 0;
+  return n;
+};
+export function suggestedPower(body: string): FightPower {
+  return SUITS[body] ?? FIGHT_POWERS[hash(body) % FIGHT_POWERS.length];
+}
+/** The special power that goes with a body. A character the player brought starts with one picked by its id. */
+export function bodySignature(body: string): Signature {
+  return Object.prototype.hasOwnProperty.call(BODY_SIGNATURES, body) ? BODY_SIGNATURES[body] : SIGNATURES[hash(body) % SIGNATURES.length];
 }
 
 export function bodyFighter(body: BodyId): FighterChoice {
   const appearance: ZombieAppearance = { ...defaultAppearance(), body };
-  return { id: `body:${body}`, name: castName(body), appearance, power: suggestedPower(body) };
+  const power = suggestedPower(body);
+  return { id: `body:${body}`, name: castName(body), appearance, power, cls: POWER_ROLES[power][0], body, signature: bodySignature(body) };
+}
+export function bossFighter(boss: BossId): FighterChoice {
+  return { ...bodyFighter(boss), id: `boss:${boss}`, power: BOSSES[boss].power, cls: BOSSES[boss].cls, boss };
 }
 
 /** Bodies this profile can fight as, in picker order. */
@@ -49,7 +69,12 @@ export function homeFighters(game: Pick<GameController, 'sim'>, economy: Economy
     return world.household.memberIds
       .map((id) => world.agents[id])
       .filter((a) => !!a && canUseBody((a.appearance as { body?: unknown }).body, economy))
-      .map((a) => ({ id: `home:${a.id}`, name: a.firstName, appearance: { ...a.appearance }, power: normalizeBuild((a as { build?: unknown }).build)?.power ?? suggestedPower(String((a.appearance as { body?: unknown }).body ?? 'classic')) }));
+      .map((a) => {
+        const body = String((a.appearance as { body?: unknown }).body ?? 'classic');
+        const build = normalizeBuild((a as { build?: unknown }).build);
+        const power = build?.power ?? suggestedPower(body);
+        return { id: `home:${a.id}`, name: a.firstName, appearance: { ...a.appearance }, power, cls: build?.role ?? POWER_ROLES[power][0], body, signature: bodySignature(body) };
+      });
   } catch {
     return [];
   }

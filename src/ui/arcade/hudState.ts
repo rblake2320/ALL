@@ -1,7 +1,7 @@
 /** What the fight's bars and banners show, read from the engine state. Pure, so it is tested without a browser. */
 import type { Fighter, FightState, Side } from '../../arcade/engine';
-import { clockSeconds } from '../../arcade/engine';
-import { moveOf, POWER_SLOTS } from '../../arcade/powers';
+import { clockSeconds, costOf } from '../../arcade/engine';
+import { POWER_SLOTS } from '../../arcade/powers';
 import { RULES } from '../../arcade/moves';
 
 export type BannerKey = '' | 'round' | 'final' | 'fight' | 'ko' | 'time' | 'wins' | 'draw';
@@ -10,7 +10,7 @@ export interface HudState {
   /** Whole percent, but never 0 while the fighter still stands. */
   health: [number, number];
   meter: [number, number];
-  /** Which powers the bar pays for now: bit 1 first, 2 second, 4 super. */
+  /** Which powers the bar pays for now: bit 1 first, 2 second, 4 super, 8 the special power. */
   can: [number, number];
   /** Effects running on each fighter, in drawing order. */
   on: [string, string];
@@ -23,8 +23,8 @@ export interface HudState {
   done: boolean;
 }
 
-const payable = (f: Fighter): number => POWER_SLOTS.reduce((n, slot, i) => n | (f.meter >= (moveOf(f.power, slot).cost ?? 0) ? 1 << i : 0), 0);
-const effects = (f: Fighter): string => (['shield', 'fury', 'poison', 'slow'] as const).filter((k) => f[k] > 0).join(' ');
+const payable = (f: Fighter): number => POWER_SLOTS.reduce((n, slot, i) => n | (f.meter >= costOf(f, slot) ? 1 << i : 0), 0) | (f.signature !== null && f.meter >= costOf(f, 'signature') ? 8 : 0);
+const effects = (f: Fighter): string => [...(['shield', 'fury', 'poison', 'slow'] as const).filter((k) => f[k] > 0), ...((payable(f) & 8) !== 0 ? ['special'] : [])].join(' ');
 
 export function hudState(s: FightState): HudState {
   const [a, b] = s.fighters;

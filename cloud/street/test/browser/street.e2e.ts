@@ -67,6 +67,10 @@ it('two people see each other, and one watches the other walk', async () => {
 });
 
 it('somebody on a phone walks with a finger: the zombie follows it and stops with it, the page does not move', async () => {
+  // Without a graphics chip every open page is drawn by the processor: three full-size ones starved the page that was joining (60 s
+  // were not enough on a slow machine). The two that only stand by are small meanwhile.
+  const sizes = [a, b].map((v) => v.page.viewportSize());
+  for (const v of [a, b]) await v.page.setViewportSize({ width: 320, height: 240 });
   const p = await visit(browser, s, `/#i=${(await s.invite('Phone')).code}`, PHONE);
   await p.page.getByRole('button', { name: 'I am 18 or over. Go in' }).tap();
   await players(p, 3);
@@ -96,6 +100,7 @@ it('somebody on a phone walks with a finger: the zombie follows it and stops wit
   await shot(p.page, 'street-phone');
   await p.ctx.close();
   await players(a, 2);
+  for (const [k, v] of [a, b].entries()) await v.page.setViewportSize(sizes[k]!);
 });
 
 it('a first visit is small enough for a phone on mobile data', async () => {

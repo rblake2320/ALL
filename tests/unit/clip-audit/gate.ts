@@ -15,6 +15,7 @@ import type { Scenario } from '../../../tools/clip-audit/scenarios';
 import { evaluate, lookName } from '../../../tools/clip-audit/audit';
 import { hasAsset } from '../../../tools/clip-audit/assets';
 import { allowFor } from '../../../tools/clip-audit/allowlist';
+import type { Look } from '../../../tools/clip-audit/rigs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { OUT } from '../../../tools/clip-audit/shots';
@@ -32,12 +33,18 @@ export const fullGate = published && process.env.CLIP_GATE_FULL === '1';
 
 export { allowFor };
 
-/** Evaluate scenarios × GATE_LOOKS; returns penetration failures not covered (or exceeding) the allow-list. */
-export async function runGate(scenarios: Scenario[]): Promise<{ evaluated: number; failures: GateFailure[]; allowed: GateFailure[] }> {
+/**
+ * The object slots are most of the work: a test per look, and the looks dealt to two files per part, so that they run beside each
+ * other and one limit in time covers 88 scenes and not 2,112. Every look is in exactly one half (gateHealth.test.ts).
+ */
+export const LOOK_HALVES: readonly (readonly Look[])[] = [0, 1].map((k) => GATE_LOOKS.filter((_, i) => i % 2 === k));
+
+/** Evaluate scenarios × looks (all of the gate unless given); returns penetration failures not covered (or exceeding) the allow-list. */
+export async function runGate(scenarios: Scenario[], looks: readonly Look[] = GATE_LOOKS): Promise<{ evaluated: number; failures: GateFailure[]; allowed: GateFailure[] }> {
   const failures: GateFailure[] = [];
   const allowed: GateFailure[] = [];
   let evaluated = 0;
-  for (const look of GATE_LOOKS) {
+  for (const look of looks) {
     for (const sc of scenarios) {
       const e = await evaluate(sc, look, GATE_OPTIONS);
       evaluated++;
@@ -48,11 +55,11 @@ export async function runGate(scenarios: Scenario[]): Promise<{ evaluated: numbe
       allowed.push(...judged.allowed);
     }
   }
-  console.log(`[clip-gate:coverage] looks=${GATE_LOOKS.map(lookName).join(',')} scenarios=${scenarios.length}; carry=${scenarios.filter(s => s.key === 'floor:standEat+plate' || s.key === 'floor:read+book').map(s => s.key).join(',')}`);
+  console.log(`[clip-gate:coverage] looks=${looks.map(lookName).join(',')} scenarios=${scenarios.length}; carry=${scenarios.filter(s => s.key === 'floor:standEat+plate' || s.key === 'floor:read+book').map(s => s.key).join(',')}`);
   // CLIP_GATE_DUMP=1: write every penetration over the threshold (allowed or not) for allow-list maintenance
   if (process.env.CLIP_GATE_DUMP) {
     mkdirSync(resolve(OUT), { recursive: true });
-    writeFileSync(resolve(OUT, `gate-${scenarios[0]?.kind ?? 'none'}-${scenarios.length}.json`), JSON.stringify([...failures, ...allowed], null, 1));
+    writeFileSync(resolve(OUT, `gate-${scenarios[0]?.kind ?? 'none'}-${scenarios.length}${looks === GATE_LOOKS ? '' : `-${looks.map(lookName).join('+').replace(/[^\w.+]/g, '_')}`}.json`), JSON.stringify([...failures, ...allowed], null, 1));
   }
   return { evaluated, failures, allowed };
 }

@@ -51,8 +51,8 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 16970440,
-  "highBytes": 14048208,
+  "totalBytes": 17423436,
+  "highBytes": 15121320,
   "bodies": [
     {
       "id": "walker",
@@ -5427,10 +5427,10 @@
     {
       "id": "boss",
       "file": "models/characters/cast/boss.glb",
-      "bytes": 731692,
-      "sha256": "44f6430c28202d8a788c4e86d24302eaee8f88e451f7513c11779c3aff3522ee",
+      "bytes": 794140,
+      "sha256": "cec3b7b2aa61f37af8595f1bf0a83f2bb797e887289dbdb509ee860a91308e20",
       "sourceSha256": "1b0b33838db04266703465fbda1e39a73ce530686bef7dfc3f1f1e0995e41fc1",
-      "triangles": 8799,
+      "triangles": 8967,
       "height": 2.0,
       "headTop": 2.0,
       "pelvisRest": [
@@ -5768,10 +5768,10 @@
       },
       "high": {
         "file": "models/characters/cast/boss_high.glb",
-        "bytes": 2268208,
-        "sha256": "cb316889cf0cc8ad38060cf49d7f9dac82719af871ad3a77f4e0f159dd714311",
+        "bytes": 2427028,
+        "sha256": "58c818e229054b45e57cb5c82bac35b959839dbfe36569a4cd22b91259c365a6",
         "sourceSha256": "7ee3ddd81a84ad5a448bb8a4f017c9d9d8756eabc23b567b6574501a0840a670",
-        "triangles": 30000,
+        "triangles": 30440,
         "headTop": 2.0,
         "pelvisRest": [
           0.0,
@@ -6533,10 +6533,10 @@
     {
       "id": "ringmaster",
       "file": "models/characters/cast/ringmaster.glb",
-      "bytes": 630824,
-      "sha256": "33981ec8d213810a51fa110a55da56d7256dc82a461f971401df3e29092476d6",
+      "bytes": 713464,
+      "sha256": "2c2e18b614624fb57e403af2cf1ab767d1781e993c991a52164df03af835ec6a",
       "sourceSha256": "ea7b5fad2fb2489b39731d7415d6f05c76191cf75bdebaf84dedd3ebd1083b16",
-      "triangles": 8799,
+      "triangles": 8967,
       "height": 1.98,
       "headTop": 1.98,
       "pelvisRest": [
@@ -6894,10 +6894,10 @@
       },
       "high": {
         "file": "models/characters/cast/ringmaster_high.glb",
-        "bytes": 1969340,
-        "sha256": "a00dca2949c92b3265f893b8f9208108f9e2462616062751c1076dd612ec37b9",
+        "bytes": 2214192,
+        "sha256": "17e29c68657081c522ecc83e5552184346b729ff261a7328be28b51e1c032de0",
         "sourceSha256": "bdbeaacc78d4afe69bc35b99413f9fc179757cf2a5ef7f8301140c83311292e2",
-        "triangles": 30000,
+        "triangles": 30440,
         "headTop": 1.98,
         "pelvisRest": [
           0.0,
@@ -9167,10 +9167,10 @@
     {
       "id": "gamer",
       "file": "models/characters/cast/gamer.glb",
-      "bytes": 688344,
-      "sha256": "3cc039e3780612940cc6c38c1151a75a53a69bcdd8653fd035aa97b5ca6df685",
+      "bytes": 751460,
+      "sha256": "85be2d4bc6866cea756ef2b43448658a2785dae945ecc1910344fabc2b1784af",
       "sourceSha256": "d9ee1b9514aa2d4fcadd6f65ea4d2ecc935e00108c5cc78fd4fbe893206f8c5a",
-      "triangles": 8799,
+      "triangles": 8967,
       "height": 1.72,
       "headTop": 1.72,
       "pelvisRest": [
@@ -9523,10 +9523,10 @@
       },
       "high": {
         "file": "models/characters/cast/gamer_high.glb",
-        "bytes": 2201056,
-        "sha256": "7104f539a1d6633480b6d28ae001e04d91942e9fb7f916fe580f3455a234e966",
+        "bytes": 2378092,
+        "sha256": "a2a724a0f1ff6a40b581184e7dd1b2283f3ca23b7aa523c2f9794e97095848b5",
         "sourceSha256": "a77eb0a6b6f6e42ff00981f628c5402ca0d8299dbb785ced2a8ca9236f6ef2ef",
-        "triangles": 29999,
+        "triangles": 30439,
         "headTop": 1.72,
         "pelvisRest": [
           0.0,
@@ -10665,10 +10665,10 @@
     {
       "id": "streamer",
       "file": "models/characters/cast/streamer.glb",
-      "bytes": 874184,
-      "sha256": "dec30af9f12b462eb82005fe9a9f88735b09d9cabeda980e49c6e6391e3c1779",
+      "bytes": 1027620,
+      "sha256": "19cd480247606e2b7143bd30e1431842f9191a36c3a89754dbee89f1beab22dd",
       "sourceSha256": "3d6063b5c90192ed3677f7f4a3fdedcbcb31cea0a5f608f3f7362b5e45945c29",
-      "triangles": 8798,
+      "triangles": 8966,
       "height": 1.7,
       "headTop": 1.7,
       "pelvisRest": [
@@ -11001,10 +11001,10 @@
       },
       "high": {
         "file": "models/characters/cast/streamer_high.glb",
-        "bytes": 2438916,
-        "sha256": "804354f99509f9bc5b0ccd24ffd0e5df3149e8b741b5b60cbd4f9f2ac2a63045",
+        "bytes": 2726856,
+        "sha256": "98dc39b33da0a8e9cf0899c59d72f3a543fee243c2021b638d0c5341b75cfcfa",
         "sourceSha256": "9db73f5aafd01004ee6d619ddf2747318f38a5ea380a58500c2fda72dff056ea",
-        "triangles": 29999,
+        "triangles": 30439,
         "headTop": 1.7,
         "pelvisRest": [
           0.0,
@@ -11389,10 +11389,10 @@
     {
       "id": "tourist",
       "file": "models/characters/cast/tourist.glb",
-      "bytes": 658360,
-      "sha256": "ac72c6a78cfc1a931ca5c31138f83bcbd285f3a00bec6c299f53f6571dd3e110",
+      "bytes": 749716,
+      "sha256": "d3c66c56c05d91ae19fa955bd506f513eb40c3f5671d9a53f8681fbde2cb1bea",
       "sourceSha256": "d3d66da8cc677ec2bf2490899605cd4a8b6d5d9c77438073cf3a5fd585dfda7b",
-      "triangles": 8800,
+      "triangles": 8968,
       "height": 1.74,
       "headTop": 1.74,
       "pelvisRest": [
@@ -11770,10 +11770,10 @@
       },
       "high": {
         "file": "models/characters/cast/tourist_high.glb",
-        "bytes": 2100524,
-        "sha256": "248151b5c1c98816d5812f69dc04c491f58dec422b076575bc6fc18e723bd50b",
+        "bytes": 2304988,
+        "sha256": "7fb26660a08fbbd2e586de1259f9815044c3040754b5a2a55ab59ed486df9591",
         "sourceSha256": "37cbe870d9d6bda113645a1bb3e5d33aa9e26fdc9a7ad79954c252145e14fdcf",
-        "triangles": 29900,
+        "triangles": 30340,
         "headTop": 1.74,
         "pelvisRest": [
           0.0,

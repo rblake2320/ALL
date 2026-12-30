@@ -10,7 +10,7 @@ How each source was made. Everything after the rigged Meshy model is our own cod
 | 3. Skeleton | Higgsfield, `3d_rigging` | the finished model at its height in the game |
 | 4. Clean skin, light version | `prep_source.py --low-tris 8800` | as the beasts and premium bodies; texture repairs listed per body in `touch_ups/<id>.json` |
 | 5. Game files | `build_premium.py --set creator` | palms turned to the thighs (`palm_turn`), soles flat (`flat_feet`); light file in the old file's place, detailed file `<id>_high.glb` |
-| 6. Face that moves | `add_face.py` (also run by step 5) | bodies with a `faces/<id>.json`: `walker`. Movements from GNM Head, Apache 2.0 (`CREDITS.md`); SHA-256 of the model file is pinned in the script |
+| 6. Face that moves | `add_face.py` (also run by step 5) | bodies with a `faces/<id>.json`: `walker`, `boss`, `ringmaster`, `tourist`, `gamer`, `streamer`. The bones of an eye are made even, so that it moves as one piece with its lids. Movements from GNM Head, Apache 2.0 (`CREDITS.md`); SHA-256 of the model file is pinned in the script |
 
 The texture layout of `boss`, `ringmaster`, `gamer` and `streamer` was made again from the same masters on 2026-12-30 (W-207): step 4 now refuses a
 layout in which a part is squeezed or drawn out. The king's shape is

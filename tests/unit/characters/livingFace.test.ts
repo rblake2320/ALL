@@ -1,6 +1,7 @@
 /**
  * Bodies with a face that moves (tools/blender/cast/premium/add_face.py; W-206), on the published files and the shipped rig.
  */
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
 import { FACE_MORPHS, LID_ARC_MORPH } from '../../../src/render/characters/names';
@@ -8,7 +9,7 @@ import type { AnimState, Expression } from '../../../src/shared/appearance';
 import type { BodyId } from '../../../src/shared/cast';
 import { disposeRigs, rigFor } from '../../../tools/clip-audit/rigs';
 
-const FACED: BodyId[] = ['walker'];
+const FACED: BodyId[] = ['walker', 'boss', 'ringmaster', 'tourist', 'gamer', 'streamer'];
 const SHAPES = [...FACE_MORPHS, LID_ARC_MORPH];
 const CASES = FACED.flatMap((body) => (['high', 'low'] as const).map((detail) => ({ body, detail })));
 
@@ -36,6 +37,9 @@ describe.each(CASES)('living face: $body, $detail', ({ body, detail }) => {
     expect(Object.keys(m.morphTargetDictionary!)).toEqual(SHAPES);
     const pos = m.geometry.attributes.position;
     rig.root.updateMatrixWorld(true);
+    // the head's joint sits at the top of the neck, some 6 to 16 cm above the lowest place of a jaw
+    const head = m.skeleton.bones.findIndex((b) => b.name === 'head');
+    const chin = new THREE.Vector3().setFromMatrixPosition(m.skeleton.boneInverses[head].clone().invert()).y - 0.17;
     for (const n of FACE_MORPHS) {
       const d = morph(m, n);
       let far = 0, moved = 0, low = Infinity;
@@ -44,9 +48,9 @@ describe.each(CASES)('living face: $body, $detail', ({ body, detail }) => {
         far = Math.max(far, l);
         if (l > 5e-4) { moved++; low = Math.min(low, pos.getY(i)); }
       }
-      if (n !== 'blink') expect(far, `${n} is to be seen`).toBeGreaterThan(0.004);
+      if (n !== 'blink') expect(far, `${n} is to be seen`).toBeGreaterThan(n === 'sleepy' ? 0.003 : 0.004); // a sleepy face is mostly its lids
       expect(far, `${n} tears nothing`).toBeLessThan(0.05);
-      expect(low, `${n} stays on the head`).toBeGreaterThan(1.3);
+      expect(low, `${n} stays on the head`).toBeGreaterThan(chin);
       expect(moved / own(m), n).toBeLessThan(0.3);
     }
   });
@@ -100,6 +104,27 @@ describe.each(CASES)('living face: $body, $detail', ({ body, detail }) => {
     expect(bare).toBeGreaterThan(0.05); // control
   });
 
+  it('an eye and its lids hang on the same bones in the same shares: a tilted head does not pull the ball from under them', async () => {
+    const { m } = await open(body, detail);
+    const g = m.geometry.attributes, n0 = own(m), count = g.position.count - n0;
+    const eyes = Object.values((JSON.parse(readFileSync(`tools/blender/cast/premium/faces/${body}.json`, 'utf8')) as { eyes: Record<string, { at: [number, number] }> }).eyes);
+    const shares = (i: number): string => {
+      const of = new Map<string, number>();
+      for (let k = 0; k < 4; k++) if (g.skinWeight.getComponent(i, k) > 0) of.set(m.skeleton.bones[g.skinIndex.getComponent(i, k)].name, g.skinWeight.getComponent(i, k));
+      return [...of].sort().map(([b, w]) => `${b} ${w.toFixed(3)}`).join();
+    };
+    for (let e = 0; e < 2; e++) {
+      const ids = Array.from({ length: count / 2 }, (_, k) => n0 + e * (count / 2) + k);
+      expect(new Set(ids.map(shares)).size).toBe(1);
+      // the eye itself: the point of the body's skin in front that is nearest to where the settings say the eye is
+      const [x, y] = eyes[e].at;
+      let [best, eye] = [Infinity, 0];
+      for (let i = 0; i < n0; i++) { const d = Math.hypot(g.position.getX(i) - x, g.position.getY(i) - y); if (g.position.getZ(i) > 0.03 && d < best) [best, eye] = [d, i]; }
+      const head = (i: number): number => Number(/head ([\d.]+)/.exec(shares(i))?.[1] ?? 0);
+      expect(Math.abs(head(eye) - head(ids[0])), `${shares(eye)} | ${shares(ids[0])}`).toBeLessThan(0.02);
+    }
+  });
+
   it('blinks by itself, sleeps with shut eyes, and opens them again', async () => {
     const { w, run, show } = await open(body, detail);
     show('idle'); run(3);
@@ -131,7 +156,7 @@ describe.each(CASES)('living face: $body, $detail', ({ body, detail }) => {
 });
 
 it('a body without face shapes is as it was: nothing to move, and it nods when it talks', async () => {
-  const { rig, m, run, show } = await open('gamer', 'low');
+  const { rig, m, run, show } = await open('granny', 'low');
   expect(m.morphTargetInfluences ?? []).toHaveLength(0);
   show('idle', 'happy', true);
   expect(() => run(1)).not.toThrow();

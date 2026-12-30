@@ -13,7 +13,8 @@ How each source was made. Everything after the rigged Meshy model is our own cod
 | 6. Face that moves | `add_face.py` (also run by step 5) | bodies with a `faces/<id>.json`: `walker`. Movements from GNM Head, Apache 2.0 (`CREDITS.md`); SHA-256 of the model file is pinned in the script |
 
 The texture layout of `boss`, `ringmaster`, `gamer` and `streamer` was made again from the same masters on 2026-12-30 (W-207): step 4 now refuses a
-layout in which a part is squeezed or drawn out. Their shape moved by less than a millimetre on average.
+layout in which a part is squeezed or drawn out. The king's shape is
+unchanged; the other three moved by less than a millimetre on average and at most 10 mm, because the triangles are reduced after the layout.
 
 | id | Made | Concept job | Meshy job | Skeleton job | Rigged master SHA-256 |
 |---|---|---|---|---|---|

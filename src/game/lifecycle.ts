@@ -608,6 +608,7 @@ export function startGame(c: Core): Promise<void> {
         c.setScreen(from);
         return;
       }
+      beginBrainIfMissing(c);
       c.setLoading(0.85, 'Signing the lease…');
       await withTimeout(c.saveFlow.autosaveNow('newGame'), NEW_GAME_SAVE_TIMEOUT_MS, c.env, () => 'failed' as const);
       c.caz = null;
@@ -636,6 +637,18 @@ export function expandTownIfPending(c: Core): void {
   if (!s) return;
   c.guard('townExpand', () => {
     if (s.sim.state.town?.expandPending === true) s.dispatch({ type: 'townExpand' });
+  });
+}
+
+/**
+ * The Brain Tanks (docs/systems/brain-tank.md) start with a journaled command, once per world: a new world right away, an older save after
+ * its journal was replayed onto the world it was recorded on. Never throws.
+ */
+export function beginBrainIfMissing(c: Core): void {
+  const s = c.session;
+  if (!s) return;
+  c.guard('brain.begin', () => {
+    if (typeof s.sim.brain === 'function' && s.sim.state.brain === undefined) s.dispatch({ type: 'brain', action: 'begin' });
   });
 }
 
@@ -702,6 +715,7 @@ export function loadGame(c: Core, slotId: string): Promise<LoadResult> {
         return fail;
       }
       expandTownIfPending(c);
+      beginBrainIfMissing(c);
       const warnings = Array.isArray(res.warnings) ? res.warnings : [];
       for (const w of warnings.slice(0, 3)) c.toast('warning', 'Save recovered', String(w));
       if (res.info.recoveredFromBackup && warnings.length === 0) c.toast('warning', 'Save recovered', 'The latest save was damaged, so its backup was loaded.');

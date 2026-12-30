@@ -478,6 +478,12 @@ export interface WorldState {
    */
   homeServices?: import('../shared/homeServices').HomeServicesState;
   /**
+   * The Brain Tanks (src/shared/brain.ts): how full each zombie's is, what it has learned. OPTIONAL and additive: ABSENT until the
+   * game starts them with the journaled `brain begin` command, so older saves, their journals and test worlds run as before.
+   * Only the brain system writes it.
+   */
+  brain?: import('../shared/brain').BrainState;
+  /**
    * Import lineage (security review 2026-12-16; src/persistence/lineage.ts): a random id the save IMPORTER stamps on every
    * imported world, replacing whatever the file carried. The game derives the autosave slot, the default manual slot and
    * the journal namespace from (seed, lineage), so an imported world never writes another world's slots. OPTIONAL and

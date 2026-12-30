@@ -1,6 +1,6 @@
 /**
  * Selected-zombie panel (bottom-left): portrait, name, mood, current activity, phone/focus/collapse, and the
- * eight detail tabs (Needs, Mood, Skills, Jobs (W-124), Career, Relationships, Aspiration, Info).
+ * nine detail tabs (Needs, Mood, Skills, Brain, Jobs (W-124), Career, Relationships, Aspiration, Info).
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -21,12 +21,14 @@ import { memberState } from '../household/HouseholdBar';
 import { MoodTab, NeedsTab, SkillsTab } from './tabsA';
 import { AspirationTab, CareerTab, InfoTab, RelationshipsTab } from './tabsB';
 import { JobsTab } from './JobsTab';
+import { BrainTab } from './BrainTab';
 import './agent.css';
 
 const TAB_ICON: Record<AgentTab, string> = {
   needs: 'vitality',
   mood: 'mood',
   skills: 'skills',
+  brain: 'brain',
   jobs: 'check',
   career: 'career',
   relationships: 'relationships',
@@ -209,6 +211,8 @@ function TabBody({ game, tab, summary }: { game: GameController; tab: AgentTab; 
       return <MoodTab game={game} summary={summary} />;
     case 'skills':
       return <SkillsTab game={game} summary={summary} />;
+    case 'brain':
+      return <BrainTab game={game} summary={summary} />;
     case 'jobs':
       return <JobsTab game={game} summary={summary} />;
     case 'career':

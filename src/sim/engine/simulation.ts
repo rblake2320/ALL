@@ -518,6 +518,15 @@ export function createSimulationWith(
         },
         null,
       ),
+    brain: (agentId) =>
+      safe(
+        'brain',
+        () => {
+          const v = sysCall<ReturnType<NonNullable<SimulationAPI['brain']>>>(eng, 'brain', 'view', agentId);
+          return v && typeof v === 'object' ? v : null;
+        },
+        null,
+      ),
     serialize: () => jsonCopy(eng.state),
     checkInvariants: () => safe('invariants', () => checkInvariantsOf(eng), ['invariant check crashed']),
   };

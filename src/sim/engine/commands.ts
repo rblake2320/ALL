@@ -261,6 +261,12 @@ export function dispatchCommand(eng: Engine, cmd: Command): CommandResult {
         const r = api.command(cmd);
         return r === true ? { ok: true } : FAIL(typeof r === 'string' ? r : "Can't do that");
       }
+      case 'brain': {
+        const api = eng.ctx.sys('brain');
+        if (typeof api.command !== 'function') return FAIL('The Brain Tank is unavailable');
+        const r = api.command(cmd);
+        return r === true ? { ok: true } : FAIL(typeof r === 'string' ? r : "Can't do that");
+      }
       case 'quest': {
         const api = eng.ctx.sys('quests');
         if (typeof api.command !== 'function') return FAIL('Quests are unavailable');

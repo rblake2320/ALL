@@ -83,6 +83,7 @@ import { DEFAULT_STYLE, STYLE_SLOTS, normalizeStyle, type ZombieStyle } from '..
 import { jobsSchema } from './jobsSchema';
 import { petsSchema } from './petsSchema';
 import { homeServicesSchema } from './homeServicesSchema';
+import { brainSchema } from './brainSchema';
 import { homeBuildSchema } from './homeBuildSchema';
 import { LINEAGE_RE } from '../lineage';
 
@@ -655,6 +656,7 @@ export const worldShape = {
   pets: petsSchema,
   homeBuild: homeBuildSchema,
   homeServices: homeServicesSchema,
+  brain: brainSchema,
   lineage: lineageSchema,
 };
 

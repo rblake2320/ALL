@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, type BuildTool, type BuyState, type DialogId, type Ga
 import { noopArcadeStage } from '../../../game/fallbacks';
 import type { BubbleAnchor, CameraState, Perspective, RendererAPI, ViewMode, WallMode, PreviewStage } from '../../../render/contracts';
 import type { AudioAPI, AudioVolumes } from '../../../audio/contracts';
-import type { MenuEntry } from '../../../sim/contracts';
+import type { BrainCommand, MenuEntry } from '../../../sim/contracts';
 import type { AgentId, Speed, TargetRef } from '../../../sim/types';
 import { MockSim } from './mockSim';
 import type { HarnessParams } from './params';
@@ -330,6 +330,11 @@ export class MockController implements GameController {
   }
   focusObject(id: string) {
     this.emit(`focusObject:${id}`);
+  }
+  brain(cmd: BrainCommand) {
+    const r = this.sim.dispatch({ ...cmd, type: 'brain' });
+    this.emit(`brain:${cmd.action}`);
+    return r;
   }
   setAutoPurchases(value: 'off' | 'unlimited' | number) {
     const r = this.sim.dispatch({ type: 'setAutoPurchases', value });

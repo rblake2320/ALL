@@ -184,3 +184,4 @@ that work is in the game, the rows were not all closed. Ask in an issue before y
 | W-205 | The king's scrubbing hand reaches into the open fridge door | unassigned | | todo | 33 mm (detailed) and 49 mm (light) at `fridge_humming`; `docs/audits/clipping-W073.md`, 30 December; `tests/unit/clip-audit/fridgeDoor.test.ts` |
 | W-209 | List the pictures in `public/assets/ui/cast` and `ui/premium` in a manifest | unassigned | | todo | 31 warnings of `npm run verify:assets` |
 | W-210 | One place that tells helpers where everything is recorded; starter tasks and board brought up to date | rblake2320 | docs/helpers-start-here | review | `CONTRIBUTING.md` |
+| W-211 | The Brain Tank: deeds fill it, a full one is spent on a habit | rblake2320 | feat/brain-tank | review | `docs/systems/brain-tank.md`; tests `tests/unit/brain`, `tests/e2e/brain.mjs` |

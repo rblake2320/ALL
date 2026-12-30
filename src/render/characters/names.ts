@@ -23,6 +23,8 @@ export const FACE_MORPHS = [
   'blink', 'talk', 'happy', 'sad', 'angry', 'sleepy', 'disgusted', 'flirty', 'shocked', 'focused',
 ] as const;
 export type FaceMorph = (typeof FACE_MORPHS)[number];
+/** Rebuilt bodies: the bulge a lid needs half way round its eyeball, weighed 4c(1-c) for a lid c shut (add_face.py). */
+export const LID_ARC_MORPH = 'lidArc';
 
 export const BUILD_MORPH = 'build';
 /** Build morph at influence 1 widens by this fraction. */

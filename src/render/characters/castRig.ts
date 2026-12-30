@@ -8,7 +8,9 @@
  *    and adds a small stump cap tinted to the body at the elbow / knee; a prosthetic adds a wooden peg arm / leg
  *    that follows the collapsed bone's animation;
  *  - setExpression drives the posture layer plus (when the body exposes an eye material) a subtle eye tint;
- *  - setTalking flaps the `jaw` bone when the skeleton has one, else nods the head slightly;
+ *  - a body with face shapes (tools/blender/cast/premium/add_face.py, or a player's own with the same names) blinks, talks and
+ *    shows its mood with them;
+ *  - setTalking also flaps the `jaw` bone when the skeleton has one, else nods the head slightly;
  *  - setDecay slightly dulls the body colour;
  *  - the size the player chose (appearance.stature), or +-6 % around the body's own height (stature.ts, moves.ts).
  */
@@ -24,7 +26,7 @@ import type { CarryLibrary } from './carry';
 import { CAST_HEAD_CLEARANCE, type CastLibrary, type CastTemplate } from './cast';
 import { mirrorClip } from './clips';
 import { clamp01, parseHex } from './colors';
-import { FaceController } from './face';
+import { FACE_INDEX, FaceController } from './face';
 import { HAND_POSES, HandRig, type HandSide } from './fingers';
 import { handCarrying, handWork } from './handPoses';
 import { HeldPropStow, WELDED_PROP_HANDS } from './heldProps';
@@ -32,7 +34,7 @@ import { DuckLayer } from './duck';
 import { createRigUniforms, disposeMaterials, patchMaterial } from './materials';
 import { fitAhead, meetsWorld, SETTLED, walkRate, type Moves } from './moves';
 import type { RigUniforms } from './materials';
-import { ARM_CHAIN } from './names';
+import { ARM_CHAIN, FACE_MORPHS, LID_ARC_MORPH } from './names';
 import { holdLevel } from './palms';
 import { PostureLayer, postureGain } from './posture';
 import { SupportRig } from './support';
@@ -153,6 +155,8 @@ export class CastRig implements RigImpl {
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private readonly fades: Fade[] = [];
   private readonly face: FaceController;
+  /** Meshes with face shapes: where each of FACE_MORPHS sits in their influences (-1 = absent), and the lids' bulge. */
+  private readonly faceShapes: { to: number[]; at: Int16Array; arc: number }[] = [];
   private faceSeed: number;
   private readonly posture: PostureLayer;
   /** The chosen Style's stance, walk and idle motion over every clip (style.ts); draws nothing for the default. */
@@ -249,7 +253,15 @@ export class CastRig implements RigImpl {
     this.head = find('head');
     // talking flaps the jaw; bodies without one (the shipped cast) nod the head a little instead
     this.jaw = find('jaw') ?? this.head;
-    this.talkAngle = find('jaw') ? 0.22 : 0.06;
+    this.inner.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const dict = m.morphTargetDictionary;
+      if (!m.isMesh || !dict || !m.morphTargetInfluences) return;
+      const at = Int16Array.from(FACE_MORPHS, (n) => dict[n] ?? -1);
+      if (at.some((i) => i >= 0)) this.faceShapes.push({ to: m.morphTargetInfluences, at, arc: dict[LID_ARC_MORPH] ?? -1 });
+    });
+    const mouth = this.faceShapes.some((f) => f.at[FACE_INDEX.talk] >= 0);
+    this.talkAngle = find('jaw') ? 0.22 : mouth ? 0.03 : 0.06;
     this.chains = { L: ARM_CHAIN.L.map(find), R: ARM_CHAIN.R.map(find) };
     this.moves = tpl.moves.own;
     this.supports = new SupportRig(this.object);
@@ -828,6 +840,13 @@ export class CastRig implements RigImpl {
     const arm = styleScratchArm(this.limbs, this.carryItem !== null || this.heldSide !== null, this.propL, this.propR);
     this.styleLayer.apply(dt, styleW, this.speed * this.plan.timeScale, walkPhase, this.faceSeed, arm);
     const fw = this.face.update(dt);
+    for (const f of this.faceShapes) {
+      for (let i = 0; i < f.at.length; i++) if (f.at[i] >= 0) f.to[f.at[i]] = fw[i];
+      if (f.arc < 0) continue;
+      const c = this.face.lids;
+      f.to[f.at[FACE_INDEX.blink]] = c;
+      f.to[f.arc] = 4 * c * (1 - c);
+    }
     if (this.jaw) {
       const open = fw[1]; // 'talk'
       if (open > 1e-3) {

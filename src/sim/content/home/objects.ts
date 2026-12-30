@@ -29,6 +29,7 @@ const EXTRAS: Record<string, Extra> = {
   armchair_tattered: { interactions: [IX.sit], env: 1, params: { comfort: 1 } },
   sofa_moldy: { interactions: [IX.sit, IX.nap], env: 1, params: { comfort: 1 } },
   sofa_velvet: { interactions: [IX.sit, IX.nap], env: 5, params: { comfort: 2 } },
+  settee_camelback: { interactions: [IX.sit, IX.nap], env: 4, params: { comfort: 1 } },
   pew_salvaged: { interactions: [IX.sit, IX.contemplate], env: 1 },
   // ─────────────── surfaces ───────────────
   table_rickety: { interactions: [IX.wipeDown], env: 0 },
@@ -118,6 +119,8 @@ const EXTRAS: Record<string, Extra> = {
   rug_rag: { interactions: [IX.admireRug], env: 2 },
   rug_funeral: { interactions: [IX.admireRug], env: 4 },
   painting_greatgrand: { interactions: [IX.admirePortrait], env: 4 },
+  painting_homestead: { interactions: [IX.admirePainting], env: 3 },
+  clock_grandfather: { interactions: [IX.admireClock], env: 3 },
   headstone_decor: { interactions: [IX.readEpitaph], env: 2 },
   tree_gnarled: { interactions: [IX.broodTree], env: 2 },
   zapper_fly: { interactions: [IX.watchZapper], env: 0, params: { radius: 5 } },

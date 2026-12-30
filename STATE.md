@@ -10,7 +10,7 @@ Afterlife Lease: a 3D zombie life sim (TypeScript, Three.js, Preact; Electron fo
 
 ## Canonical path
 - Repo: https://github.com/rblake2320/ALL (public), default branch `main`. Play link (README): https://rblake2320.github.io/ALL/
-- Where current work lives: `main` (0948017, 2026-12-25 UTC, PR #44) and the open pull requests below.
+- Where current work lives: `main` (717c075, PR #54; live ref checked 2026-12-30 UTC) and the open pull requests below.
 - Local path on Ron's machines: not visible from GitHub (unknown).
 
 ## Last verified result
@@ -50,7 +50,7 @@ Repo's own: `npm test`, `npm run typecheck`, `node scripts/verify-features.mjs -
 - Decide on optional Sketchfab CC BY zombies — WORKBOARD W-082 "Owner decision" (explicit)
 
 ## Open work snapshot
-- Open PRs (2026-12-24): #40 online street (draft, on `main`); #36 arcade powers (ready, on `main`) with #38 classes and #39 beasts and contact on top of it (drafts); #37 README line (draft). Open issues: 1 (#5: the Vitest part is fixed by #16; the electron-builder part stays open until electron-builder 27 is stable).
+- Open PRs (2026-12-30 UTC): #40 online street (draft, on `main`) with #41 review findings (draft); #36 arcade powers (ready, on `main`) with #38 classes and #39 beasts and contact on top of it (drafts); #37 README line (draft). PRs #46-#54 that merged into main are separate public history. Open issues: 1 (#5: the Vitest part is fixed by #16; the electron-builder part stays open until electron-builder 27 is stable).
 - #40 and the fights touch the same lines only in CHANGELOG.md, docs/DECISIONS.md and docs/WORKBOARD.md. #39 and #40 both add a rule 15 to AGENTS.md; #39's becomes 16.
 
 ## Standing order for agents

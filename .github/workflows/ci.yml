@@ -233,6 +233,11 @@ jobs:
         if: hashFiles('tests/e2e/smoke.mjs') != ''
         run: npm run e2e:feedback -- --no-build
 
+      # The click the browser tests share presses what a player could press, and nothing else. Needs no build.
+      - name: e2e safe click
+        if: hashFiles('tests/e2e/tapCheck.mjs') != ''
+        run: node tests/e2e/tapCheck.mjs
+
       # Every furniture model loads; a model the browser cannot read is drawn as a plain box and nothing else fails.
       # Uses the dist/ built above. Control: `node tests/e2e/models-loaded.mjs --break=chair_creaky` must fail.
       - name: e2e furniture models load

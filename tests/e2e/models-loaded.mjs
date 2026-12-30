@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureBuild, startPreview } from './lib/server.mjs';
+import { tap } from './lib/tap.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -76,7 +77,7 @@ try {
   await page.locator('.sh-lots [role="radio"][data-lot="starter"]').click();
   await page.getByRole('button', { name: 'Create your household' }).click();
   await until(() => !!window.__afterlife.game.caz && !!document.querySelector('.sh-caz__editor'));
-  await page.locator('.sh-editor__start').click();
+  await tap(page.locator('.sh-editor__start'));
   await until(() => window.__afterlife.game.screen === 'game' && window.__afterlife.game.renderer.loadProgress() >= 1, 300_000);
   // every listed model is fetched at start-up; wait for the last of them, then give a broken one time to report
   const deadline = Date.now() + 120_000;

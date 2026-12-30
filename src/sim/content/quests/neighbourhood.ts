@@ -3,6 +3,7 @@
  * morning (deterministically, no RNG) among the quests whose prerequisites are done and whose cooldown has passed.
  */
 import type { QuestDef } from '../../contracts';
+import { SETTLED } from './settled';
 
 type N = Omit<QuestDef, 'category' | 'steps'> & { label: string; objective: QuestDef['steps'][number]['objective'] };
 
@@ -32,6 +33,6 @@ export const NEIGHBOURHOOD_QUESTS: QuestDef[] = [
   n({ id: 'n_climber', title: 'Corporate Climber', description: 'Earn a promotion at work.', icon: 'trophy', label: 'Earn a promotion', objective: { kind: 'event', event: 'promotion', count: 1 }, reward: { bones: 50 }, requires: ['story_getJob'], repeat: { cooldownDays: 4 } }),
   n({ id: 'n_partyAnimal', title: 'Party Animal', description: 'The neighbours want another party.', icon: 'party', label: 'Throw a party', objective: { kind: 'stat', key: 'partiesThrown', count: 1 }, reward: { bones: 40 }, requires: ['story_party'], repeat: { cooldownDays: 4 } }),
   n({ id: 'n_embalmer', title: 'Embalming Season', description: 'Two embalmings keep the household fresh.', icon: 'embalm', label: 'Embalm twice', objective: { kind: 'interaction', tags: ['embalm'], count: 2 }, reward: { bones: 30 }, requires: ['story_embalming'], repeat: { cooldownDays: 3 } }),
-  n({ id: 'n_shopper', title: 'Interior Decomposer', description: 'Buy and place a new decoration.', icon: 'sparkle', label: 'Place a new decoration', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: 30 }, reward: { bones: 20 }, requires: ['story_decorate'], repeat: { cooldownDays: 3 } }),
+  n({ id: 'n_shopper', title: 'Interior Decomposer', description: 'Buy and place a new decoration.', icon: 'sparkle', label: 'Place a new decoration', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: SETTLED }, reward: { bones: 20 }, requires: ['story_decorate'], repeat: { cooldownDays: 3 } }),
   n({ id: 'n_quietWeek', title: 'Still Standing', description: 'Keep the household going for three more days.', icon: 'clock', label: 'Survive 3 days', objective: { kind: 'days', count: 3 }, reward: { bones: 25 }, requires: AFTER_MEAL, repeat: { cooldownDays: 3 } }),
 ];

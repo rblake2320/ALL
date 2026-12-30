@@ -283,7 +283,7 @@ describe('package.json / config invariants', () => {
     expect(all).toMatchObject({
       three: '0.180.0',
       preact: '10.29.8',
-      vite: '7.3.7',
+      vite: '7.3.8',
       vitest: '4.1.12',
       typescript: '5.9.3',
       '@types/three': '0.180.0',

@@ -109,6 +109,24 @@
     ]
    }
   },
+  "clock_grandfather": {
+   "file": "models/objects/clock_grandfather.glb",
+   "bytes": 92760,
+   "sha256": "9464ac88405604fcbb1a5e7420928cb87d003eabd8b30ef0ebe745fbb3f8d5c5",
+   "tris": 2994,
+   "bounds": {
+    "min": [
+     -0.3238,
+     -0.0065,
+     -0.44
+    ],
+    "max": [
+     0.2996,
+     2.1646,
+     -0.06
+    ]
+   }
+  },
   "coffin_chillrest": {
    "file": "models/objects/coffin_chillrest.glb",
    "bytes": 112736,
@@ -1027,6 +1045,24 @@
     ]
    }
   },
+  "painting_homestead": {
+   "file": "models/objects/painting_homestead.glb",
+   "bytes": 89484,
+   "sha256": "5f8d65ad080cd1c099124aac8afab4a92d0c7f9289ae7b64fabb860dc6a39df0",
+   "tris": 2794,
+   "bounds": {
+    "min": [
+     -0.43,
+     1.25,
+     0.0
+    ],
+    "max": [
+     0.43,
+     2.0378,
+     0.0988
+    ]
+   }
+  },
   "pew_salvaged": {
    "file": "models/objects/pew_salvaged.glb",
    "bytes": 48520,
@@ -1168,6 +1204,24 @@
      0.1146,
      1.9034,
      0.2905
+    ]
+   }
+  },
+  "settee_camelback": {
+   "file": "models/objects/settee_camelback.glb",
+   "bytes": 95628,
+   "sha256": "7189a0cc120d9e67163da51096783bd87f495cfbe7c3d59e030d96330b77e53b",
+   "tris": 2988,
+   "bounds": {
+    "min": [
+     -0.9233,
+     0.0,
+     -0.4062
+    ],
+    "max": [
+     0.9233,
+     1.0632,
+     0.27
     ]
    }
   },

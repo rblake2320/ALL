@@ -25,6 +25,14 @@ describe('messages from a browser: only the known shapes get through', () => {
     expect(TOWN_SUBPROTOCOL).toBe('street.v2');
   });
 
+  it('version 2 keeps the chosen avatar stature from main and rejects invalid stature', () => {
+    const look = lookOf({ ...defaultAppearance(), stature: 1.245 });
+    expect(parseClientMessage(hello({ look }))).toEqual({ t: 'hello', v: 2, name: 3, look });
+    expect(look.stature).toBe(1.245);
+    for (const invalid of [0, 8, 1.23456, '1.245', null]) {
+      expect(parseClientMessage(hello({ look: { ...look, stature: invalid } }))).toBeNull();
+    }
+  });
   it('the longest walking message a page can send fits the size limit', () => {
     const m: StepDir[] = Array.from({ length: MAX_STEPS_PER_MESSAGE }, () => [-DIR_SCALE, -DIR_SCALE]);
     const text = JSON.stringify({ t: 'in', seq: 0xffffffff - m.length, k: Number.MAX_SAFE_INTEGER, m });

@@ -20,7 +20,8 @@ Spec: docs/MONETIZATION.md §2. Contract types: `src/sim/contracts.ts` (`Objecti
   The profile ledger refuses duplicate keys; healing never lowers `completions` below a granted instance.
 - **Rewards** are Bones + `cosmetic:*` entitlements only (validator rejects anything else); repeatables grant no
   entitlements.
-- **Build exploits.** `own`/`roomEnv` must hold for `holdMin` game minutes (default 15). Build mode pauses time and
+- **Build exploits.** `own`/`roomEnv` must hold for `holdMin` game minutes (15 when a quest names none; the shipped quests
+  name 1, and 5 for a room's score: `src/sim/content/quests/settled.ts`). Build mode pauses time and
   the undo history is cleared when leaving it, so a buy that is undone inside the session never completes a step.
   `own.fresh` counts objects whose id ≥ the world's `nextId` at objective start (undo/redo restores original ids, so a
   sold-then-restored old object never counts as new). Completed steps latch.

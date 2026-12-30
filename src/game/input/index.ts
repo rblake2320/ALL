@@ -18,6 +18,7 @@ import {
   KeyResolver,
   REPEATABLE,
   isActivationTarget,
+  PointerFocus,
   isBrowserHazard,
   isEditableTarget,
   isUiOwnedTarget,
@@ -65,6 +66,7 @@ export class InputController {
   private lastScreen: Screen | null = null;
   private readonly touchOrigins = new Map<number, boolean>();
   private mixedTouches = false;
+  private readonly pointerFocus = new PointerFocus();
 
   constructor(private readonly host: InputControllerHost) {
     this.camera = new CameraController(host.renderer, () => host.settings(), (w, e) => host.onError(w, e));
@@ -195,6 +197,10 @@ export class InputController {
       },
       { passive: false },
     );
+    onWin('pointerdown', () => this.pointerFocus.pointer(), { capture: true, passive: true });
+    onWin('keydown', () => this.pointerFocus.key(), { capture: true, passive: true });
+    onWin('focusin', (e) => this.pointerFocus.focusIn(e.target), { capture: true, passive: true });
+    onWin('click', () => this.pointerFocus.clicked(this.host.env.document?.activeElement), { capture: true, passive: true });
     onWin('keydown', (e) => this.keyDown(e));
     onWin('keyup', (e) => this.keyUp(e));
     onWin('blur', () => {
@@ -228,7 +234,7 @@ export class InputController {
     if (this.host.screen() !== 'game') return;
     // KEYMAP ownership (contract): never act on keys a UI widget handled or that belong to a focused UI layer.
     if (e.defaultPrevented) return;
-    if (isEditableTarget(e.target) || isUiOwnedTarget(e.target) || isActivationTarget(e.target, e.code)) return;
+    if (isEditableTarget(e.target) || isUiOwnedTarget(e.target) || isActivationTarget(e.target, e.code, this.pointerFocus.target)) return;
     const action = this.resolver.resolve(e);
     if (action === 'menu') {
       // Only claim Escape when we used it: an un-prevented Escape still reaches the UI's own fallback handlers.

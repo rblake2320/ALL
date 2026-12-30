@@ -3,11 +3,12 @@
  * real models: every vertex is moved by the bones a clip poses, by three.js, not by the fitter's own arithmetic. Each
  * rule has its control: the same movement without the fitter breaks it.
  */
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { filterTriangles, type ClosestHit } from '../../../tools/clip-audit/geometry';
-import { extractMeshes, loadGlb, parseGlb, readJson } from '../../../tools/clip-audit/assets';
+import { assetPath, extractMeshes, loadGlb, parseGlb, readJson } from '../../../tools/clip-audit/assets';
 import { insideDepth, makeSolid, penetration } from '../../../tools/clip-audit/detect';
 import { boneOf, SEL } from '../../../tools/clip-audit/audit';
 import { prepareTemplate } from '../../../src/render/characters';
@@ -338,7 +339,7 @@ describe('a head bigger than the animator\'s', () => {
 describe('what it leaves alone', () => {
   it('a movement that fits comes back as it was, the same clip', async () => {
     const same = names.filter((n) => ownClip(classic, n) === classic.clips.get(n));
-    expect(same, same.join()).toEqual(expect.arrayContaining(['talk', 'phone', 'embalm', 'read', 'paint']));
+    expect(same, same.join()).toEqual(expect.arrayContaining(['talk', 'phone', 'read', 'paint', 'stitch']));
     for (const n of ['crawl', 'mourn', 'limp', 'sit'] as AnyAnimState[]) expect(same).not.toContain(n);
   });
   it('the body itself: measuring and fitting move nothing in it', async () => {
@@ -446,5 +447,46 @@ describe('ahead of time', () => {
     expect(tpl.clips.size).toBe(0);
     expect(tpl.clip('walk')).toBe(tpl.clip('walk'));
     expect(tpl.clips.size).toBe(1);
+  });
+});
+
+describe('where the seams of the texture run', () => {
+  it('does not change how a body moves: every triangle on vertices of its own, in reverse order', async () => {
+    const entry = parseCastManifest(readJson('manifest.cast.json')).get('boss')!;
+    const file = readFileSync(assetPath(entry.file));
+    const moves = async (cut: boolean): Promise<Clip[]> => {
+      const gltf = await parseGlb(file);
+      let vertices = 0;
+      if (cut) gltf.scene.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh) return;
+        const before = mesh.geometry.attributes.position.count;
+        const index = mesh.geometry.getIndex()!;
+        const corners = Array.from(index.array);
+        mesh.geometry.setIndex(corners.flatMap((_, i) => (i % 3 ? [] : [corners.slice(i, i + 3)])).reverse().flat());
+        mesh.geometry = mesh.geometry.toNonIndexed();
+        vertices += mesh.geometry.attributes.position.count - before;
+      });
+      expect(vertices > 10_000, 'the cut one has many more vertices').toBe(cut);
+      const tpl = prepareCastTemplate('boss', gltf, entry, classic);
+      return (['admire', 'shower', 'stitch'] as const).map((n) => tpl.clip(n)!);
+    };
+    const [whole, pieces] = [await moves(false), await moves(true)];
+    let most = 0;
+    let where = '';
+    for (const [k, clip] of whole.entries()) {
+      const other = new Map(pieces[k].tracks.map((t) => [t.name, t]));
+      for (const t of clip.tracks) {
+        const [a, b] = [t, other.get(t.name)!].map((x) => (x as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant());
+        for (let i = 0; i <= 40; i++) {
+          const at = (clip.duration * i) / 40;
+          const [u, v] = [Array.from(a.evaluate(at) as ArrayLike<number>), Array.from(b.evaluate(at) as ArrayLike<number>)];
+          const flip = t.name.endsWith('.quaternion') && u.reduce((d, x, j) => d + x * v[j], 0) < 0 ? -1 : 1;
+          const off = Math.max(...u.map((x, j) => Math.abs(x - flip * v[j])));
+          if (off > most) [most, where] = [off, `${clip.name} ${t.name} at ${at.toFixed(2)} s`];
+        }
+      }
+    }
+    expect(most, where).toBeLessThan(0.005);
   });
 });

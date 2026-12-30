@@ -246,6 +246,9 @@ All 7,488 evaluations were recorded again: 2,172 rows (2,191 before). Rows of 16
 rows of 20 got shallower; most of both are the king, the Ringmaster and two premium bodies. The largest: the king's sceptre at a wall beside him while he admires something, 216 to 310 mm on
 the light version and 229 to 144 mm on the detailed one. It leans a few degrees further out or in; pictures of both were compared by eye.
 
+Items on the way up from the floor (`pickupRiseBaseline.json`, 120 cases) recorded again as well: 22 above 15 mm (23 before). The Waitress' detailed version
+got better (pizza box 44 to 20 mm), her light one worse (ingredients 37 to 47 mm).
+
 ## 2026-12-27: every scene on new bodies, and three new objects (W-204)
 
 A scene's numbers depended on the scene measured before it: bodies were shared, so a book could still be in the hand from a reading scene, and

@@ -26,9 +26,15 @@ export const visit = async (browser: Browser, street: string | { url: URL }, pat
   await page.goto((typeof street === 'string' ? street : street.url.origin) + path);
   return v;
 };
+/**
+ * How long a page may take to get on the street. Without a graphics chip the processor draws every open page and prepares each
+ * new one: 7 s for one page alone, and with three pages the same version needed under 60 s on one of the machines that run these
+ * tests and more on the next (the version that passed on 28 December failed so on the 30th). A page that hangs still fails.
+ */
+const JOINED_MS = 150_000;
 export const agree = (v: Visitor): Promise<void> => v.page.getByRole('button', { name: 'I am 18 or over. Go in' }).click();
-export const is = (v: Visitor, state: string): Promise<void> => v.page.waitForFunction((w: string) => document.body.dataset.town === w, state, { timeout: 60_000, polling: 100 });
-export const players = (v: Visitor, n: number): Promise<void> => v.page.waitForFunction((w: string) => document.body.dataset.town === 'inTown' && document.body.dataset.players === w, String(n), { timeout: 60_000, polling: 100 });
+export const is = (v: Visitor, state: string): Promise<void> => v.page.waitForFunction((w: string) => document.body.dataset.town === w, state, { timeout: JOINED_MS, polling: 100 });
+export const players = (v: Visitor, n: number): Promise<void> => v.page.waitForFunction((w: string) => document.body.dataset.town === 'inTown' && document.body.dataset.players === w, String(n), { timeout: JOINED_MS, polling: 100 });
 export const status = (v: Visitor): Promise<string> => v.page.locator('#town-status').innerText();
 
 export interface At {

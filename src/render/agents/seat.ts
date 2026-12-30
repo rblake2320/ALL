@@ -22,7 +22,7 @@ import { SEAT_FIT, SEAT_FIT_DEFAULT } from './seatFit';
 export const SEAT_BACK_SINK = 0.015;
 /** Forward slide limits (m, + = toward the sitter's front). */
 export const SEAT_SHIFT_MIN = -0.08;
-export const SEAT_SHIFT_MAX = 0.12;
+export const SEAT_SHIFT_MAX = 0.22;
 /** Cushion-height correction limit (m). */
 export const SEAT_LIFT_MAX = 0.08;
 

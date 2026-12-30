@@ -43,7 +43,7 @@ export const ACCESSORIES = ['none', 'glasses', 'bowtie', 'necklace', 'beanie', '
 export type Accessory = (typeof ACCESSORIES)[number];
 
 export interface ZombieAppearance {
-  /** 0 = short, 1 = tall. Scales overall height ~0.88x..1.08x. */
+  /** 0 = short, 1 = tall: a little around the body's own height. Counts only when no `stature` was chosen. */
   height: number;
   /** 0 = slim, 1 = stocky. */
   build: number;
@@ -65,6 +65,8 @@ export interface ZombieAppearance {
   voicePitch: number;
   /** Optional sculpted cast body (see shared/cast.ts). Missing/'classic' = procedural body. Unknown ids read as 'classic'. */
   body?: import('./cast').BodyId;
+  /** Height of the whole body (m) when the player chose one (shared/stature.ts); absent on every look from before and on neighbours. */
+  stature?: number;
 }
 
 export type LimbId = 'armL' | 'armR' | 'legL' | 'legR';

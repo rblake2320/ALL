@@ -162,7 +162,9 @@ export class GameSession {
     };
   }
 
-  dispatch(cmd: Command): CommandResult {
+  /** Everything that comes this way is the player's doing: an order or a cancel says so, and free will waits (W-195). */
+  dispatch(given: Command): CommandResult {
+    const cmd: Command = given.type === 'queue' || given.type === 'cancel' ? { ...given, stay: true } : given;
     const done = this.journalBefore(cmd);
     const seen = this.observeBefore(cmd);
     let result: CommandResult;

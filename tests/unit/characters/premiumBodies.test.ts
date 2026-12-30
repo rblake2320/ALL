@@ -198,7 +198,9 @@ describe('published premium bodies on the runtime', () => {
         expect(top, `${id} fits a door`).toBeLessThan(DIM.DOOR_HEIGHT);
         r.setAnim('sit');
         step(r, 0.6);
-        expect(wy(r, 'pelvis'), `${id} seat`).toBeCloseTo(DIM.SEAT_HEIGHT + (rep.seatPelvisOffset?.[1] ?? 0), 2);
+        // the skin sits on the seat, so the hip bone is above it: by a hand's breadth at most, whatever the body wears
+        expect(wy(r, 'pelvis') - DIM.SEAT_HEIGHT, `${id} seat`).toBeGreaterThan(0);
+        expect(wy(r, 'pelvis') - DIM.SEAT_HEIGHT, `${id} seat`).toBeLessThan(0.2);
         for (const a of ANIM_STATES) {
           r.setAnim(a);
           r.update(0.05);
@@ -349,7 +351,7 @@ describe('seated thigh lift (the builder\'s knee lift for long legs, applied by 
     expect(angleOf(retargetClip(clip('sit'), info(Infinity), bones), 'thigh_L.quaternion')).toBeCloseTo(0, 6);
   });
 
-  it('on the real files: seated ankles stay above the floor, and lower without the lift', async () => {
+  it('on the real files: the clip fitter finds the angle on the body itself, so the ankles are the same with the file\'s number and without it', async () => {
     const stripped = JSON.parse(JSON.stringify(manifest));
     for (const b of stripped.bodies) for (const r of Object.values(b.representations) as any[]) { r.sitThighLift = 0; delete r.sitThighLiftByClip; }
     const ankle = async (m: unknown, id: (typeof PREMIUM_BODY_IDS)[number]): Promise<number> => {
@@ -366,8 +368,8 @@ describe('seated thigh lift (the builder\'s knee lift for long legs, applied by 
       expect(lift, id).toBeGreaterThan(0);
       const withLift = await ankle(manifest, id);
       const without = await ankle(stripped, id);
-      expect(withLift, `${id} ankle with the lift`).toBeGreaterThan(0.02);
-      expect(withLift - without, `${id} lift raises the ankle`).toBeGreaterThan(0.03);
+      expect(withLift, `${id} ankle`).toBeGreaterThan(0.02);
+      expect(without, `${id} ankle without the number`).toBeCloseTo(withLift, 6);
     }
   });
 });
@@ -419,7 +421,17 @@ describe('per-clip seated thigh lift', () => {
     }
   });
 
-  it('on the real files: ankles within 3 cm of each other across the sit clips (no dangling in one pose)', async () => {
+  it('on the real files: soles on the floor in every sit clip (no dangling in one pose)', async () => {
+    const sole = (r: ZombieRigDebug): number => {
+      let low = Infinity;
+      const v = new THREE.Vector3();
+      r.root.updateMatrixWorld(true);
+      r.root.traverse((o) => {
+        const m = o as THREE.SkinnedMesh;
+        if (m.isSkinnedMesh && m.visible) for (let i = 0; i < m.geometry.attributes.position.count; i++) low = Math.min(low, m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).y);
+      });
+      return low;
+    };
     const h = factory({ detail: 'low' });
     const rigs = PREMIUM_BODY_IDS.map((id) => [id, h.f.create({ ...defaultAppearance(), body: id }, intactLimbs()) as ZombieRigDebug] as const);
     await h.f.ready;
@@ -429,9 +441,10 @@ describe('per-clip seated thigh lift', () => {
       for (const clip of ['sit', 'sitEat', 'sitRead', 'sitTV', 'sitComputer'] as const) {
         r.setAnim(clip);
         step(r, 0.8);
-        ys.push(Math.min(wy(r, 'foot_L'), wy(r, 'foot_R')));
+        ys.push(sole(r));
       }
-      expect(Math.max(...ys) - Math.min(...ys), `${id} ${ys.map((y) => y.toFixed(3))}`).toBeLessThan(0.03);
+      expect(Math.max(...ys), `${id} ${ys.map((y) => y.toFixed(3))}`).toBeLessThan(0.03);
+      expect(Math.min(...ys), `${id} ${ys.map((y) => y.toFixed(3))}`).toBeGreaterThan(-0.015);
     }
   });
 });

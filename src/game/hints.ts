@@ -11,6 +11,10 @@
  */
 import type { ViewMode } from '../render/contracts';
 import { readOwnData } from './settings';
+import { PHYSICAL_BY_ID } from '../shared/catalog';
+import { homeRegionIdOf } from '../shared/town';
+import type { ContentRegistry } from '../sim/contracts';
+import type { WorldState } from '../sim/types';
 
 export const TUTORIAL_PROFILE_KEY = 'tutorial';
 
@@ -41,6 +45,24 @@ export interface HintFacts {
   lowestFreshness: number | null;
   anyCareer: boolean;
   choicePending: boolean;
+  /** Hour of the game day, 0 to 23. */
+  hour: number;
+  /** Household members without a place of their own to sleep. */
+  missingBeds: number;
+}
+
+/** How many of `members` have nowhere to sleep on the home lot: a coffin is one place, a double bed two. */
+export function missingBeds(state: WorldState, content: Pick<ContentRegistry, 'objects' | 'interactions'>, members: number): number {
+  if (!state || !state.objects || typeof state.objects !== 'object') return 0;
+  const home = homeRegionIdOf(state);
+  let places = 0;
+  for (const o of Object.values(state.objects)) {
+    if (!o || !o.placement || o.placement.kind === 'held' || (o.regionId ?? home) !== home) continue;
+    const def = content.objects[o.defId];
+    if (!def || !def.interactions.some((id) => content.interactions[id]?.tags?.includes('sleep'))) continue;
+    places += (PHYSICAL_BY_ID[o.defId]?.slots ?? []).filter((s) => s.kind === 'lie').length;
+  }
+  return Math.max(0, members - places);
 }
 
 export interface HintDef {
@@ -99,6 +121,14 @@ export const HINTS: readonly HintDef[] = [
     anchor: HINT_ANCHORS.speed,
     when: (f, seen) => live(f) && seen.has('needs'),
     done: (f) => f.speedChanged,
+  },
+  {
+    id: 'beds',
+    title: 'Somewhere to sleep',
+    text: 'You have more zombies than coffins. Press B and buy one more before the night, or somebody ends up asleep on the lawn.',
+    anchor: HINT_ANCHORS.modeBuy,
+    when: (f) => live(f) && f.missingBeds > 0 && (f.hour >= 14 || f.hour < 5),
+    autoHideMs: 30_000,
   },
   {
     id: 'freshness',

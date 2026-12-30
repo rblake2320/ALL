@@ -35,7 +35,7 @@ then work around it locally (adapter/shim inside your own files) so you are not 
 | GAME | `src/game/**` except `contracts.ts`; `src/main.tsx`; `index.html`; `tests/unit/game/**` |
 
 `package.json` / `vite.config.ts` / `tsconfig.json` are PLATFORM-owned (others: contract request). Each module also owns `dev/<module>.*`.
-Preemption: the preexisting entries in `package.json` (three 0.180.0, preact 10.29.8, vite 7.3.7, vitest 4.1.12, typescript 5.9.3) are pinned — do not upgrade. Vitest moved from 3.2.7 to 4.1.12 on 2026-12-16 for its critical advisories (issue #5; docs/SECURITY.md §7).
+Preemption: the preexisting entries in `package.json` (three 0.180.0, preact 10.29.8, vite 7.3.8, vitest 4.1.12, typescript 5.9.3) are pinned — do not upgrade. Vitest moved from 3.2.7 to 4.1.12 on 2026-12-16 for its critical advisories (issue #5; docs/SECURITY.md §7). Vite moved from 7.3.7 to 7.3.8 on 2026-12-24 for its critical advisory (GHSA-p4f5-76q4-ffq7).
 
 Also source-of-truth: `src/sim/vocabulary.ts` (engine-guaranteed effect/requirement/interaction/behaviour ids + priorities).
 
@@ -101,7 +101,8 @@ Playwright + Chromium are preinstalled: `require('playwright')` works from any d
    added Chill Out and the engine's daily cap on non-essential picks); see docs/BALANCE.md, GDD §18.
 14. **RENDER directives from asset/audio requests**: (a) keep ModelLibrary's per-mesh `castShadow` flags (it already
    disables shadows on glass/water/flames/glows/screens) — only force `castShadow=false` for rugs; (b) set a dim PMREM
-   `RoomEnvironment` as `scene.environment` (≈0.35 day / 0.12 night) so metals don't render black; (c) call
+   picture as `scene.environment` (≈0.35 day / 0.12 night) so metals don't render black: the game's own soft light,
+   `src/render/lighting/softLight.ts` (D-107; three.js's `RoomEnvironment` until 2026-12-25); (c) call
    `rig.setMoveSpeed(actualTilesPerSec / 1.3)`; the rig auto-substitutes limp/crawl and mirrors right-handed clips when
    limbs are missing — the renderer just passes agent.anim; (d) pass `inUse: true` for doors while an agent walks
    through to swing the leaf; (e) decorative candles on table_wake / tv_seance are `userData.alwaysOn` (no light spec);

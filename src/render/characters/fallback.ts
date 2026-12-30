@@ -8,7 +8,7 @@ import { DIM } from '../../shared/dimensions';
 import type { CarryLibrary } from './carry';
 import { clamp01, parseHex, skinColor } from './colors';
 import { FaceController } from './face';
-import { appearanceSeed, carryHand, heightScale, resolveAnim, SEATED_ANIMS } from './plan';
+import { appearanceSeed, bodyScale, carryHand, resolveAnim, SEATED_ANIMS } from './plan';
 import type { AnimPlan } from './plan';
 import { countDrawCalls } from './rig';
 import type { HighlightMode, RigImpl, RigStats } from './rig';
@@ -157,7 +157,7 @@ export class CapsuleRig implements RigImpl {
     this.setRgb(this.hairMat, app.hairColor);
     this.hair.visible = app.hairStyle !== 'bald';
     this.setDecay(this.decay);
-    this.scale = heightScale(app.height);
+    this.scale = bodyScale({ height: app.height, stature: app.stature });
     this.body.scale.setScalar(this.scale);
   }
 

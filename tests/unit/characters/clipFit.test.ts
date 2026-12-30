@@ -450,6 +450,35 @@ describe('ahead of time', () => {
   });
 });
 
+describe('eyelids', () => {
+  it('are no skin: a body moves the same with its living face and with the lids cut off', async () => {
+    const entry = parseCastManifest(readJson('manifest.cast.json')).get('boss')!;
+    const file = readFileSync(assetPath(entry.file));
+    const moves = async (cut: boolean): Promise<Clip[]> => {
+      const gltf = await parseGlb(file);
+      let lids = 0;
+      gltf.scene.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh) return;
+        const own = (mesh.userData.face as { vertices: number; indices: number });
+        lids += mesh.geometry.attributes.position.count - own.vertices;
+        if (!cut) return;
+        const g = new THREE.BufferGeometry();
+        for (const [n, x] of Object.entries(mesh.geometry.attributes)) g.setAttribute(n, new THREE.BufferAttribute((x as THREE.BufferAttribute).array.slice(0, own.vertices * x.itemSize), x.itemSize, x.normalized));
+        g.setIndex(Array.from(mesh.geometry.getIndex()!.array).slice(0, own.indices));
+        mesh.geometry = g;
+        mesh.userData = {};
+        mesh.updateMorphTargets();
+      });
+      expect(lids).toBeGreaterThan(50);
+      const tpl = prepareCastTemplate('boss', gltf, entry, classic);
+      return (['shower', 'sitChess', 'admire'] as const).map((n) => tpl.clip(n)!);
+    };
+    const [whole, bare] = [await moves(false), await moves(true)];
+    for (const [k, clip] of whole.entries()) expect(clip.tracks.map((t) => [t.name, Array.from(t.values)])).toEqual(bare[k].tracks.map((t) => [t.name, Array.from(t.values)]));
+  });
+});
+
 describe('where the seams of the texture run', () => {
   it('does not change how a body moves: every triangle on vertices of its own, in reverse order', async () => {
     const entry = parseCastManifest(readJson('manifest.cast.json')).get('boss')!;
@@ -462,7 +491,9 @@ describe('where the seams of the texture run', () => {
         if (!mesh.isSkinnedMesh) return;
         const before = mesh.geometry.attributes.position.count;
         const index = mesh.geometry.getIndex()!;
-        const corners = Array.from(index.array);
+        const face = mesh.userData.face as { indices: number } | undefined; // the lids come last in a file; shuffled they would not, and they are no skin
+        const corners = Array.from(index.array).slice(0, face?.indices);
+        mesh.userData = {};
         mesh.geometry.setIndex(corners.flatMap((_, i) => (i % 3 ? [] : [corners.slice(i, i + 3)])).reverse().flat());
         mesh.geometry = mesh.geometry.toNonIndexed();
         vertices += mesh.geometry.attributes.position.count - before;

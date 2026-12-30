@@ -27,7 +27,7 @@ import { disposeArcadeStages, isAwayScreen, openMode } from './modes';
 import { freeTextNamesForBracket, isPresetHouseholdName } from './names';
 import { readOwnData } from './settings';
 import { checkPersistentStorage } from './storageGuard';
-import { unownedPetLook, unownedPremiumBody } from './premiumAccess';
+import { unownedPetLook, unownedPremiumBody, unownedPremiumObject } from './premiumAccess';
 
 const SCREENS: readonly Screen[] = ['boot', 'menu', 'newGame', 'caz', 'loading', 'game', 'gameOver', 'modes', 'arcade'];
 export const ASSET_TIMEOUT_MS = 90_000;
@@ -586,10 +586,12 @@ export function startGame(c: Core): Promise<void> {
         const world = c.simModule.createNewWorld(c.settings.snapBuilding ? { ...opts, homeBuild: true } : opts);
         if (unownedPremiumBody(world, c.economy)) throw new Error('A generated premium body is not owned by this profile.');
         if (unownedPetLook(world, c.economy)) throw new Error('A generated undead pet look is not owned by this profile.');
+        if (unownedPremiumObject(world, c.economy)) throw new Error('Generated premium furniture is not owned by this profile.');
         c.setLoading(0.45, 'Furnishing the crypt…');
         sim = c.simModule.createSimulation(world);
         if (unownedPremiumBody(sim.state, c.economy)) throw new Error('A generated premium body is not owned by this profile.');
         if (unownedPetLook(sim.state, c.economy)) throw new Error('A generated undead pet look is not owned by this profile.');
+        if (unownedPremiumObject(sim.state, c.economy)) throw new Error('Generated premium furniture is not owned by this profile.');
         // The profile economy only ever reconciles recorded grants of worlds created HERE (security review H-1).
         const created = sim;
         if (c.economy) c.guard('economy.registerWorld', () => c.economy?.registerNewWorld(created.state));
@@ -659,12 +661,14 @@ export function loadGame(c: Core, slotId: string): Promise<LoadResult> {
         c.sfx('uiError');
         return res;
       }
-      // Premium content the profile does not own (bodies, undead pet looks) refuses the load; the save is never changed.
-      const unowned = (world: Parameters<typeof unownedPremiumBody>[0] & Parameters<typeof unownedPetLook>[0]): 'body' | 'petLook' | null =>
-        unownedPremiumBody(world, c.economy) ? 'body' : unownedPetLook(world, c.economy) ? 'petLook' : null;
-      const denyUnowned = (what: 'body' | 'petLook'): LoadResult => {
+      // Premium content the profile does not own (bodies, undead pet looks, premium furniture beyond what the start
+      // templates place) refuses the load; the save is never changed.
+      type Unowned = 'body' | 'petLook' | 'furniture';
+      const unowned = (world: Parameters<typeof unownedPremiumBody>[0] & Parameters<typeof unownedPetLook>[0] & Parameters<typeof unownedPremiumObject>[0]): Unowned | null =>
+        unownedPremiumBody(world, c.economy) ? 'body' : unownedPetLook(world, c.economy) ? 'petLook' : unownedPremiumObject(world, c.economy) ? 'furniture' : null;
+      const denyUnowned = (what: Unowned): LoadResult => {
         restoreScreen(c, from);
-        const item = what === 'body' ? 'a premium body' : 'an undead pet look';
+        const item = what === 'body' ? 'a premium body' : what === 'petLook' ? 'an undead pet look' : 'premium furniture';
         const fail: LoadResult = { ok: false, error: `This save contains ${item} that this profile does not own. The save was not changed.`, code: 'invalid' };
         c.toast('warning', "Couldn't load that save", fail.error, { mergeKey: 'loadFail' });
         return fail;

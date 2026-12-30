@@ -18,6 +18,8 @@ The game makes its own lighter copy; your file is never changed.
   zombies still runs on a phone.
 - The base-colour picture is kept, up to 1024 pixels a side (512 when there are more than three). Shine, bump and glow
   maps are not used.
+- Hands: separate fingers are found by their shape, whatever bones the file has, and move: a fist, a fork, a wave. Hands
+  made as mittens, as fists or round something stay in one piece.
 - Height: as made when that is 1.3 to 2.06 m, else 1.75 m. **Size** offers Short, Average, Tall and As made, and the
   height slider below it still works.
 - At most 24 characters on a device.
@@ -61,6 +63,8 @@ The game makes its own lighter copy; your file is never changed.
 | Bone names | `src/render/characters/import/skeleton.ts` |
 | The conversion, step by step | `src/render/characters/import/convert.ts` |
 | Fit to seats and beds | `src/render/characters/import/fit.ts` |
+| Fingers | `src/render/characters/fingers.ts` |
+| Movements fitted to the body | `src/render/characters/clipFit.ts` |
 | Storage and its crash rules | `src/ownCharacters/store.ts` |
 | The id and the list the screens use | `src/shared/ownBodies.ts` |
 | The panel | `src/ui/shell/screens/caz/OwnCharactersPanel.tsx` |

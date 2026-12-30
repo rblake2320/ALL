@@ -25,6 +25,27 @@ const worldY = (root: THREE.Object3D, name: string) => {
   return root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).y;
 };
 
+const shown = (o: THREE.Object3D | null): boolean => o === null || (o.visible && shown(o.parent));
+/** Height of the lowest cloth or skin of hips and thighs over the seat: what a sitting body rests on. */
+const seatedOn = (root: THREE.Object3D): number => {
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let low = Infinity;
+  root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || !shown(m)) return;
+    const { skinIndex: si, skinWeight: sw } = m.geometry.attributes;
+    for (let i = 0; i < si.count; i++) {
+      let k = 0;
+      for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
+      if (!/^(pelvis|thigh_[LR])$/.test(m.skeleton.bones[si.getComponent(i, k)].name)) continue;
+      m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+      if (v.z > -0.05 && v.z < 0.15) low = Math.min(low, v.y);
+    }
+  });
+  return low;
+};
+
 async function makeFactory() {
   const f = createCharacterFactory({ baseUrl: '/assets/', gltf: loadGltf(), warn: quiet });
   await f.ready;
@@ -80,7 +101,7 @@ describe('CharacterFactory', () => {
     expect(rig.root).toBe(root);
     step(rig, 0.5);
     expect(rig.stats().visibleNodes).toContain('Hair_afro');
-    expect(Math.abs(worldY(rig.root, 'pelvis') - DIM.SEAT_HEIGHT)).toBeLessThan(0.015);
+    expect(Math.abs(seatedOn(rig.root) - DIM.SEAT_HEIGHT)).toBeLessThan(0.03);
     f.dispose();
   });
 });
@@ -177,7 +198,9 @@ describe('ZombieRig (GLB)', () => {
       const rig = f.create({ ...defaultAppearance(), height }, intactLimbs());
       rig.setAnim('sitEat');
       step(rig, 1);
-      expect(Math.abs(worldY(rig.root, 'pelvis') - DIM.SEAT_HEIGHT), `height ${height}`).toBeLessThan(0.012);
+      // the skin is on the seat, not the hip bone in it
+      expect(Math.abs(seatedOn(rig.root) - DIM.SEAT_HEIGHT), `height ${height}`).toBeLessThan(0.03);
+      expect(worldY(rig.root, 'pelvis') - DIM.SEAT_HEIGHT, `height ${height}`).toBeGreaterThan(0.01);
       rig.setAnim('idle');
       step(rig, 1);
       expect(worldY(rig.root, 'pelvis')).toBeGreaterThan(0.5);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentState } from '../../../src/sim/types';
+import { ENGINE_INTERACTIONS } from '../../../src/sim/vocabulary';
 import { putAt, setup, steps, until } from './helpers';
 
 const HOME = [
@@ -216,5 +217,99 @@ describe('autonomy', () => {
       return log.join('|');
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe('orders come first', () => {
+  const minutes = (n: number): number => n * 4; // ticks
+  const busyWith = (a: AgentState): string | null => (a.active && !a.active.interactionId.startsWith('engine_idle') ? a.active.interactionId : null);
+
+  it('what the player cancels is not taken up again at once: the zombie waits for an order, and only later decides for itself', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { energy: 14, hunger: 80, fun: 80, social: 80, hygiene: 80 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    expect(firstPick(sim, a)).toBe('fx_sleep');
+    until(sim, () => a.active?.phase === 'run');
+    expect(sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true }).ok).toBe(true);
+    until(sim, () => busyWith(a) === null);
+    let waited = 0;
+    while (busyWith(a) === null && waited < minutes(120)) {
+      sim.step();
+      waited++;
+    }
+    expect(waited).toBeGreaterThan(minutes(20));
+    expect(waited).toBeLessThan(minutes(60));
+    expect(a.active!.interactionId).toBe('fx_sleep');
+  });
+
+  it('after an order a zombie stays with it for a while instead of going straight back', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { energy: 20, hunger: 80, fun: 80, social: 80, hygiene: 80 } });
+    const a = agents[0];
+    putAt(a, 12, 8);
+    expect(sim.dispatch({ type: 'queue', actorId: a.id, interactionId: ENGINE_INTERACTIONS.goHere, target: { kind: 'tile', x: 20, z: 12 }, stay: true }).ok).toBe(true);
+    until(sim, () => a.active === null && a.queue.length === 0 && Math.hypot(a.pos.x - 20.5, a.pos.z - 12.5) < 1.5);
+    steps(sim, minutes(8));
+    expect(busyWith(a)).toBeNull();
+    expect(Math.hypot(a.pos.x - 20.5, a.pos.z - 12.5)).toBeLessThan(1.5);
+    expect(until(sim, () => busyWith(a) === 'fx_sleep', minutes(60))).toBeLessThan(minutes(40));
+  });
+
+  it('a new order is obeyed at once, also right after a cancel', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { energy: 14 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    firstPick(sim, a);
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true });
+    expect(sim.dispatch({ type: 'queue', actorId: a.id, interactionId: ENGINE_INTERACTIONS.goHere, target: { kind: 'tile', x: 20, z: 12 }, stay: true }).ok).toBe(true);
+    expect(until(sim, () => a.active?.source === 'player', minutes(10))).toBeLessThan(minutes(6));
+  });
+
+  it('nobody starves or collapses over it: an urgent need is still looked after within minutes', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { hunger: 4, energy: 80 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    const first = firstPick(sim, a, 40)!;
+    expect(['fx_snack', 'fx_dinner']).toContain(first);
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true });
+    until(sim, () => busyWith(a) === null);
+    expect(until(sim, () => ['fx_snack', 'fx_dinner'].includes(busyWith(a) ?? ''), minutes(30))).toBeLessThan(minutes(8));
+  });
+
+  it('a need that becomes urgent during a wait cuts that wait short at the next order', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { hunger: 30, energy: 80 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    firstPick(sim, a);
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid, stay: true });
+    until(sim, () => busyWith(a) === null);
+    a.needs.hunger = 6;
+    sim.dispatch({ type: 'queue', actorId: a.id, interactionId: ENGINE_INTERACTIONS.goHere, target: { kind: 'tile', x: 12, z: 12 }, stay: true });
+    until(sim, () => a.active?.source === 'player');
+    until(sim, () => a.active === null && a.queue.length === 0);
+    expect(a.status.autonomyCooldownUntil - sim.state.tick).toBeLessThanOrEqual(minutes(3));
+  });
+
+  it('what a zombie finishes of its own accord holds nothing up', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { hunger: 20, fun: 10, energy: 90, hygiene: 90, social: 90 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    firstPick(sim, a);
+    until(sim, () => busyWith(a) === null, 8000);
+    expect(until(sim, () => busyWith(a) !== null, minutes(30))).toBeLessThan(minutes(8));
+  });
+
+  it('without the wish to stay nothing changes: an older recording and an older world replay as they were', () => {
+    const { sim, agents } = setup({ objects: HOME, autonomy: 'full', needs: { energy: 14, hunger: 80, fun: 80, social: 80, hygiene: 80 } });
+    const a = agents[0];
+    putAt(a, 10, 12);
+    firstPick(sim, a);
+    until(sim, () => a.active?.phase === 'run');
+    const before = a.status.autonomyCooldownUntil;
+    sim.dispatch({ type: 'cancel', actorId: a.id, uid: a.active!.uid });
+    expect(a.status.autonomyCooldownUntil).toBe(before);
+    sim.dispatch({ type: 'queue', actorId: a.id, interactionId: ENGINE_INTERACTIONS.goHere, target: { kind: 'tile', x: 20, z: 12 }, params: { _stay: true } });
+    expect([...a.queue, ...(a.active ? [a.active] : [])].some((q) => q.params._stay !== undefined)).toBe(false); // nor can it be slipped in
+    until(sim, () => a.active === null && a.queue.length === 0, minutes(30));
+    expect(a.status.autonomyCooldownUntil).toBe(before);
   });
 });

@@ -5,16 +5,16 @@
  * camera target.
  */
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createLightingSample, sampleLighting, lampsOn as keyLampsOn, type LightingSample } from './keyframes';
 import { SkyDome } from './sky';
+import { SOFT_LIGHT, softLightTexture } from './softLight';
 import { selectLamps, type LampCandidate } from './lampPool';
 import type { QualitySettings } from '../core/quality';
 import type { ThrottledWarn } from '../core/diagnostics';
 
 /** Global intensity calibration (three.js physical light units → the diorama look). */
 const KEY_SCALE = 1.85;
-const HEMI_SCALE = 0.95;
+const HEMI_SCALE = 0.95 * 0.85;
 /** Dim neutral environment for metals (binding decision #14b): ≈0.35 by day → 0.12 at night. */
 const ENV_DAY = 0.35;
 const ENV_NIGHT = 0.12;
@@ -161,8 +161,15 @@ export class Lighting {
     // fill
     this.hemi.color.setRGB(s.hemiSky[0], s.hemiSky[1], s.hemiSky[2], THREE.SRGBColorSpace);
     this.hemi.groundColor.setRGB(s.hemiGround[0], s.hemiGround[1], s.hemiGround[2], THREE.SRGBColorSpace);
-    this.hemi.intensity = s.hemiIntensity * HEMI_SCALE * (this.envEnabled && this.envRT ? 0.85 : 1);
-    if (this.envRT) this.scene.environmentIntensity = environmentIntensity(s.night);
+    this.hemi.intensity = s.hemiIntensity * HEMI_SCALE;
+    const room = environmentIntensity(s.night);
+    if (this.envRT) this.scene.environmentIntensity = room;
+    else if (this.hemi.intensity > 0) {
+      // no picture (Low, or not made yet, or it could not be made): the hemisphere light gives what it would give
+      const by = (Math.PI * room) / this.hemi.intensity;
+      this.hemi.color.addScalar(SOFT_LIGHT.up * by);
+      this.hemi.groundColor.addScalar(SOFT_LIGHT.down * by);
+    }
     // fog follows the camera so the lot stays crisp at every zoom and the world edge never shows
     this.fog.color.setRGB(s.fogColor[0], s.fogColor[1], s.fogColor[2], THREE.SRGBColorSpace);
     const dens = Math.max(0.5, s.fogDensity);
@@ -194,22 +201,16 @@ export class Lighting {
   }
 
   /**
-   * Build the PMREM'd RoomEnvironment once (a neutral studio interior: chrome/brass read as metal instead of black).
+   * Turn the soft-light picture into the scene's environment once (chrome/brass read as metal instead of black).
    * Intensity follows the time of day in update(). Cheap no-op once built.
    */
   updateEnvironment(renderer: THREE.WebGLRenderer): void {
     if (!this.envEnabled || this.envRT || this.envFailed) return;
     try {
       if (!this.pmrem) this.pmrem = new THREE.PMREMGenerator(renderer);
-      const room = new RoomEnvironment();
-      this.envRT = this.pmrem.fromScene(room, 0.04);
-      room.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.geometry?.dispose();
-          (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x?.dispose());
-        }
-      });
+      const picture = softLightTexture();
+      this.envRT = this.pmrem.fromEquirectangular(picture);
+      picture.dispose();
       this.scene.environment = this.envRT.texture;
       this.scene.environmentIntensity = environmentIntensity(this.sample.night);
     } catch (e) {

@@ -15,6 +15,7 @@
  */
 import type { BubbleIcon, ObjectiveDef, QuestDef } from '../../contracts';
 import { en } from '../../../i18n/en';
+import { ROOM_SETTLED, SETTLED } from './settled';
 
 export const ACT1_ARC = 'act1';
 
@@ -46,8 +47,8 @@ const BEATS: BeatSpec[] = [
     bones: 40,
     supersedes: ['story_firstMeal'],
     steps: [
-      { id: 'fridge', objective: { kind: 'own', tags: ['fridge'], count: 1, fresh: false, holdMin: 15 } },
-      { id: 'cooker', objective: { kind: 'own', tags: ['stove', 'microwave'], count: 1, fresh: false, holdMin: 15 } },
+      { id: 'fridge', objective: { kind: 'own', tags: ['fridge'], count: 1, fresh: false, holdMin: SETTLED } },
+      { id: 'cooker', objective: { kind: 'own', tags: ['stove', 'microwave'], count: 1, fresh: false, holdMin: SETTLED } },
       // A hot meal: a served dish (cooked at the stove) or a microwaved burrito — not cold jerky from the fridge.
       { id: 'eat', objective: { kind: 'interaction', tags: ['eat'], targetTags: ['meal', 'microwave'], count: 1 } },
     ],
@@ -58,7 +59,7 @@ const BEATS: BeatSpec[] = [
     bones: 40,
     supersedes: ['story_freshen'],
     steps: [
-      { id: 'shower', objective: { kind: 'own', tags: ['shower'], count: 1, fresh: false, holdMin: 15 } },
+      { id: 'shower', objective: { kind: 'own', tags: ['shower'], count: 1, fresh: false, holdMin: SETTLED } },
       { id: 'wash', objective: { kind: 'interaction', ids: ['home_shower'], count: 1 } },
       { id: 'preserve', objective: { kind: 'interaction', tags: ['preserve'], count: 1 } },
     ],
@@ -68,8 +69,8 @@ const BEATS: BeatSpec[] = [
     icon: 'wrench',
     bones: 50,
     steps: [
-      { id: 'walls', objective: { kind: 'walls', count: 4, holdMin: 15 } },
-      { id: 'furnish', objective: { kind: 'own', tags: FURNITURE_TAGS, count: 3, fresh: true, holdMin: 15 } },
+      { id: 'walls', objective: { kind: 'walls', count: 4, holdMin: SETTLED } },
+      { id: 'furnish', objective: { kind: 'own', tags: FURNITURE_TAGS, count: 3, fresh: true, holdMin: SETTLED } },
     ],
   },
   {
@@ -78,8 +79,8 @@ const BEATS: BeatSpec[] = [
     bones: 50,
     supersedes: ['story_decorate'],
     steps: [
-      { id: 'decor', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: 15 } },
-      { id: 'room', objective: { kind: 'roomEnv', atLeast: 4, holdMin: 60 } },
+      { id: 'decor', objective: { kind: 'own', tags: ['decor'], count: 1, fresh: true, holdMin: SETTLED } },
+      { id: 'room', objective: { kind: 'roomEnv', atLeast: 4, holdMin: ROOM_SETTLED } },
     ],
   },
   { key: 'neighbour', icon: 'chat', bones: 40, steps: [{ id: 'friendly', objective: { kind: 'interaction', tags: ['friendly'], count: 2 } }] },

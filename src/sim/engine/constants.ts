@@ -111,6 +111,17 @@ export const AUTONOMY_IN_USE_FACTOR = 0.6;
 export const AUTONOMY_TOP_N = 3;
 export const AUTONOMY_BACKOFF_MIN = 4;
 export const AUTONOMY_BACKOFF_MAX = 30;
+/**
+ * Orders come first (game minutes). A zombie whose activity the player has cancelled waits this long for an order before
+ * it decides for itself again, and one that has carried out an order stays with it for a while. Before, a cancelled
+ * sleeper was back in its coffin a minute later, and one sent outside turned round the moment it got there. Only for
+ * commands that ask for it (`stay`, contracts.ts): the game's do, a recording from before does not.
+ */
+export const HOLD_AFTER_CANCEL_MIN = 30;
+export const HOLD_AFTER_ORDER_MIN = 15;
+/** With hunger or energy at or below this, a zombie looks after itself again after a few minutes in any case. */
+export const HOLD_URGENT_NEED = 10;
+export const HOLD_URGENT_MIN = 3;
 export const FERAL_HUNGER_WEIGHT = 3;
 /**
  * Interaction tag for last-resort food (backlog #14, e.g. SIM-PEOPLE's hidden `social_feralNibble`): considered only

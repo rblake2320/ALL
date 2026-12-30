@@ -36,7 +36,7 @@ import { MAX_SAVE_BYTES, RESERVED_KEYS } from './sanitize';
 import type { RepairHook } from './semanticRepair';
 import { sha256Hex, sha256HexSync } from './sha256';
 import { decodeMetaRecord, encodeMetaRecord } from './slotMeta';
-import { newWorldLineage } from './lineage';
+import { newWorldLineage, storedSchemaVersion } from './lineage';
 import { canonicalSlotId, isAutosaveId, parseSlotKey, SLOT_PREFIX, slotKeys, type SlotRole } from './slotKeys';
 import { GAME_VERSION } from './version';
 
@@ -83,6 +83,8 @@ interface SaveRequest {
   createdAt: string | null;
   /** Fresh imports: refuse ('exists') to overwrite a slot that appeared meanwhile (e.g. another tab). */
   createOnly: boolean;
+  /** Schema version written in the header: the payload's own (this build's schema, + the lineage offset if any). */
+  schemaVersion: number;
 }
 
 type ExistsResult = { ok: false; code: 'exists'; error: string };
@@ -122,7 +124,12 @@ export function coalesceSaveRequests(pending: SaveRequest, next: SaveRequest): S
  * journal, which anchors a new epoch to a snapshot BEFORE that snapshot is written (W-119 two-phase rebase).
  */
 export function savePayloadText(world: WorldState, onDroppedKey?: (path: string) => void): string {
-  return canonicalJson(world, { dropKeys: RESERVED_KEYS, onDroppedKey });
+  // A world with an import lineage is stored at its schema + LINEAGE_SCHEMA_OFFSET (lineage.ts, D-091) so builds that
+  // do not know lineage refuse it; the world object itself (and every world without a lineage) is left as it is.
+  const sv = (world as { schemaVersion?: unknown }).schemaVersion;
+  const stored = typeof sv === 'number' ? storedSchemaVersion(sv, world) : sv;
+  const text = stored === sv ? world : { ...world, schemaVersion: stored as number };
+  return canonicalJson(text, { dropKeys: RESERVED_KEYS, onDroppedKey });
 }
 
 /**
@@ -227,8 +234,11 @@ export class SaveManagerImpl implements SaveManager {
         if (typeof sv !== 'number' || !Number.isInteger(sv) || sv < 1 || sv > this.schemaVersion) {
           return { ok: false, code: 'invalid', error: `the world uses schema v${String(sv)}; this build saves schema v${this.schemaVersion}` };
         }
-        const up = migratePayload(JSON.parse(payloadText) as RawPayload, sv, this.migrations, this.schemaVersion);
+        const parsed = JSON.parse(payloadText) as RawPayload;
+        parsed.schemaVersion = sv; // savePayloadText may have marked a lineage world: migrate from its world schema
+        const up = migratePayload(parsed, sv, this.migrations, this.schemaVersion);
         if (!up.ok) return { ok: false, code: 'invalid', error: `the world cannot be saved: ${up.error}` };
+        up.payload.schemaVersion = storedSchemaVersion(this.schemaVersion, world);
         payloadText = canonicalJson(up.payload, { dropKeys: RESERVED_KEYS });
       }
       if (payloadText.length > this.maxBytes) return { ok: false, code: 'invalid', error: `the world is too large to save (${payloadText.length} bytes)` };
@@ -247,6 +257,7 @@ export class SaveManagerImpl implements SaveManager {
         playMinutes: typeof pm === 'number' && Number.isFinite(pm) && pm >= 0 ? pm : null,
         createdAt: null,
         createOnly: false,
+        schemaVersion: storedSchemaVersion(this.schemaVersion, world),
       };
       return await this.queue(idc.id).save(req);
     } catch (e) {
@@ -431,7 +442,8 @@ export class SaveManagerImpl implements SaveManager {
     p.world.lineage = newWorldLineage();
     let payloadText: string;
     try {
-      payloadText = canonicalJson(p.world, { dropKeys: RESERVED_KEYS });
+      // (the same text save() writes: it carries the lineage marker in its schema version, lineage.ts D-091)
+      payloadText = savePayloadText(p.world);
     } catch (e) {
       return { ok: false, code: 'invalid', error: `imported world cannot be stored: ${errorMessage(e)}` };
     }
@@ -459,6 +471,7 @@ export class SaveManagerImpl implements SaveManager {
       playMinutes: prep.playMinutes,
       createdAt: prep.createdAt,
       createOnly,
+      schemaVersion: storedSchemaVersion(this.schemaVersion, prep.world),
     });
     if (!saved.ok) {
       if (saved.code === 'exists') return saved;
@@ -589,7 +602,7 @@ export class SaveManagerImpl implements SaveManager {
 
       const built = await buildEnvelope({
         payloadText: req.payloadText,
-        schemaVersion: this.schemaVersion,
+        schemaVersion: req.schemaVersion,
         gameVersion: this.gameVersion,
         slotId: req.id,
         name: req.name,

@@ -31,13 +31,20 @@ funny-gross details. Think hand-painted miniature set, not horror realism. Reada
 - The five premium bodies (W-152, `tools/blender/cast/premium/`) are a deliberate second tier: realistic, gritty, sold
   for Grave Gold. Only for them: image textures (base colour, normal, ORM) and a larger budget, a high file (~30k tris,
   2K maps) for the High/Ultra graphics levels and a low file (8.8k tris, 1K) inside the cast budget for the rest.
-- Everything else, the Classic starter and the 25 cast bodies included, keeps the rules above.
+- Everything else, the Classic starter included, keeps the rules above.
+- Rebuilt bodies of Create-a-Zombie (D-103, W-190) are the third set with image textures: the cast bodies are replaced one at a time by
+  richly sculpted, still stylised ones, with a light file (8.8k tris, 1K) for Low and Medium and a detailed one (30k tris, 2K) for High and
+  Ultra. The old cast files had image textures too (1K); the rule above never held for them.
 - "Not horror realism" still holds for the world. The tier must fit E10+ (D-085): mild blood only; no exposed bone,
   teeth or jaw through torn flesh, no empty eye sockets, no organs or deep wounds. Wound add-on parts stay out. Provenance: `tools/blender/cast/premium/PROVENANCE.md`.
 
 ## Characters (zombies)
-- Stylised chibi-adjacent proportions: head ~1/4.5 of height, big expressive eyes (droopy lids), small nose, wide thin mouth,
-  slightly hunched posture, long arms. Visible stitch seams (dark thread crosses) when `stitches` on. Skin tinted by tone,
+- The Classic: stylised chibi-adjacent proportions: head ~1/4.5 of height, big expressive eyes (droopy lids), small nose, wide thin mouth,
+  slightly hunched posture, long arms.
+- Rebuilt bodies (D-103): believable adult anatomy, head about 1/6 of the height, real materials (cloth weave, pores, worn leather), five
+  separate fingers and EMPTY hands. What a zombie holds is an object of its own, never part of its body. Expression and humour stay:
+  startled, grumpy, bewildered, never menacing.
+- Visible stitch seams (dark thread crosses) when `stitches` on. Skin tinted by tone,
   shifting toward a sicklier green-grey with darker blotches as decay rises.
 - Clothing reads as worn and old-fashioned: frayed hems, patches, a missing button.
 - Animation feel: zombies are slow and floppy but *earnest* — they do mundane things carefully. Walk = shuffling, slight drag

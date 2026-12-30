@@ -14,6 +14,7 @@ import { DIM } from '../../shared/dimensions';
 import { isCastBodyId, normalizeBody } from '../../shared/cast';
 import { isWalkStyleId, type WalkStyleId } from '../../shared/zombieStyle';
 import type { BodyId } from '../../shared/cast';
+import { cleanStature } from '../../shared/stature';
 import { clamp01, finiteOr, isHexColor, skinToneIndex } from './colors';
 import { BUILD_GAIN, STITCH_HIDE_MORPHS, accessoryNode, bottomNodes, eyesNode, hairNode, topNodes } from './names';
 
@@ -44,6 +45,8 @@ export function sanitizeAppearance(input: unknown): ZombieAppearance {
   };
   // cast body: only known ids survive ('classic' / unknown / missing -> absent = procedural body)
   if (isCastBodyId(a.body)) out.body = a.body;
+  const stature = cleanStature(a.stature);
+  if (stature !== undefined) out.stature = stature;
   return out;
 }
 
@@ -175,18 +178,7 @@ export function visibilityPlan(appIn: unknown, limbsIn: unknown): VisibilityPlan
   return { visible: vis, stitchMorphs };
 }
 
-/** Overall rig scale for appearance.height (0..1 -> 0.88..1.08). */
-export function heightScale(height: unknown): number {
-  return 0.88 + 0.2 * clamp01(finiteOr(height, 0.5));
-}
-
-/**
- * Scale of a cast body for appearance.height (0..1 -> 0.94..1.06): +-6 % around the body's own sculpted height
- * (cast bodies are normalised to CastBodyDef.height in the GLB, so 0.5 = exactly as designed).
- */
-export function castHeightScale(height: unknown): number {
-  return 0.94 + 0.12 * clamp01(finiteOr(height, 0.5));
-}
+export { bodyScale, castHeightScale, heightScale } from '../../shared/stature';
 
 /** Width factor for appearance.build (0..1 -> 0.9..1.15). */
 export function buildWidth(build: unknown): number {
@@ -240,27 +232,6 @@ export const OFF_FEET_ANIMS: ReadonlySet<AnyAnimState> = new Set<AnyAnimState>([
  */
 export const HANDS_DOWN_PRONE_ANIMS: ReadonlySet<AnyAnimState> = new Set<AnyAnimState>(['crawl', 'clean', 'feral']);
 export const HANDS_DOWN_SUPINE_ANIMS: ReadonlySet<AnyAnimState> = new Set<AnyAnimState>(['sleep', 'bath', 'beEmbalmed']);
-/**
- * W-120: per-look floor-contact lift (m, model units: scaled with the body's height scale), blended by clip weight.
- * The classic crawl plants the palms 13-16 mm into the floor (hand bones +35..43 mm); the retargeted crawl drags the
- * belly / chest of the Lid Guard 15-17 mm, Runner 14-16, Pickpocket 18-20, Granny 8-9, Fortune Teller 19-21 and
- * Tourist 20-22 mm through it (their hands stay +73..170 mm). Each lifts the crawling body just onto that contact:
- * millimetres, never the ~0.5 m a whole-root lift for the shield lid would need (heldProps.ts moves the lid
- * instead). Measured by tests/unit/clip-audit/crawlFloor.test.ts.
- */
-export const FLOOR_CONTACT_LIFT: Readonly<Partial<Record<BodyId, ReadonlyMap<AnyAnimState, number>>>> = {
-  classic: new Map<AnyAnimState, number>([['crawl', 0.014]]),
-  shield: new Map<AnyAnimState, number>([['crawl', 0.0155]]),
-  runner: new Map<AnyAnimState, number>([['crawl', 0.0155]]),
-  thief: new Map<AnyAnimState, number>([['crawl', 0.019]]),
-  granny: new Map<AnyAnimState, number>([['crawl', 0.0095]]),
-  fortune: new Map<AnyAnimState, number>([['crawl', 0.0205]]),
-  tourist: new Map<AnyAnimState, number>([['crawl', 0.0215]]),
-};
-/** Floor-contact lift of `body` playing `clip` (0 for everything not listed). */
-export function floorContactLift(body: BodyId, clip: AnyAnimState): number {
-  return FLOOR_CONTACT_LIFT[body]?.get(clip) ?? 0;
-}
 /** Clips authored right-handed; mirrored when the right arm is gone but the left is usable. */
 export const RIGHT_HANDED_ANIMS: ReadonlySet<AnyAnimState> = new Set<AnyAnimState>([
   'wave', 'phone', 'paint', 'cook', 'stitch', 'standEat', 'sitEat', 'sitChess', 'pickup', 'embalm', 'flirt',

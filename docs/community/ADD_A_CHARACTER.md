@@ -18,6 +18,11 @@ else.
 - Your own work, or work you have the rights to (see [ASSETS.md](ASSETS.md)).
 - Blender 5.2.3 as a Python module (`pip install bpy==5.2.3`), the version the character models are built with.
 
+## Hands
+Model both hands open and **empty**, with the fingers separate and nearly straight. The game finds the fingers in the shape and bends them:
+fists, a fork, a broom, a wave. A thing sculpted into a hand can never be put down again, and the hand round it stays stiff. If the
+character should own something, build it as an object of its own (`src/render/characters/belongings.ts`).
+
 ## Steps
 1. **Convert the skeleton** to the game's 22-bone rig:
    ```bash

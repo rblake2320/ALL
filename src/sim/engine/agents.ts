@@ -12,6 +12,7 @@ import {
 } from '../../shared/appearance';
 import type { ZombieAppearance, LimbState } from '../../shared/appearance';
 import { isCastBodyId } from '../../shared/cast';
+import { cleanStature } from '../../shared/stature';
 import { NEED_IDS, SKILL_IDS, SKILL_MAX_LEVEL } from '../types';
 import type { AgentId, AgentState, Presence, Vec2 } from '../types';
 import { ENGINE_INTERACTIONS, PRIORITY } from '../vocabulary';
@@ -105,6 +106,9 @@ export function sanitizeAppearance(raw: unknown): ZombieAppearance {
   // optional cast body (shared/cast.ts): copied only when it is a known id; 'classic' / unknown / missing stay absent
   // so appearances without it keep byte-identical canonical JSON (old saves, determinism hashes)
   if (isCastBodyId(r.body)) out.body = r.body;
+  // the same goes for a chosen height
+  const stature = cleanStature(r.stature);
+  if (stature !== undefined) out.stature = stature;
   return out;
 }
 

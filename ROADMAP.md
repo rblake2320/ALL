@@ -55,6 +55,8 @@ guide**; older detail is in [combat-power.md](docs/contract-requests/combat-powe
 
 - **Missions you queue for, not an open free-for-all.** Solo, duo, crew runs of four, raids of eight and a versus
   arena. Each mode has its own feel, roles in a group, rewards at the end and daily or weekly resets.
+- **A group that grows as you play:** levels open more places in your group; fill them with your own zombies, computer-controlled
+  companions or real players, and swap which one you play along the way (D-100; W-188 alone first, W-189 with others).
 - **Three ways to see and play, switched at any time:** the overview (classic life-sim camera), over the shoulder
   (roam the world as one zombie) and first person. The three views exist today.
 - **Health, healing and respawn:** a health bar that only matters in missions; ways to heal and to raise maximum
@@ -75,7 +77,9 @@ are listed in the core concept. Work that breaks one will not be merged.
 ## 4. One shared town: everyone in the same world at the same time
 
 **This is the headline goal.** Today each player has their own separate game. The aim is that when twenty people open
-the game, they are in the same town, see each other walk around, wave, visit, and team up for missions.
+the game, they are in the same town, see each other walk around, wave, visit, and team up for missions. The world grows by
+adding live streets and rooms, each run by a small server near its players; your zombie, your home and your friends are what
+joins them (decision D-099). Playing alone, without a connection, always stays a complete game.
 
 How it is meant to work, the same way most browser multiplayer games do it:
 
@@ -97,11 +101,23 @@ Steps, each one playable:
 2. Twenty or more real players in one town; regions, interest management. Built so far: room for 24 on one street,
    coming back after a lost connection, and test runs that record how it holds up. 24 has been tried with automatic
    players only.
-3. Emotes and preset phrases; visiting a home with the owner's permission.
+3. Emotes and preset phrases, as your own zombie (W-180); a "Go to town" button in the game (W-181); visiting a home with
+   the owner's permission (W-182); a street per region, landing where your friends are (W-183).
 4. Missions on the server: small separate rooms of up to eight players, with health and combat.
 
 The street has to look as good as the best games of today, like everything else here: that is its own piece of work
 (W-174). The regions of step 2 and all of steps 3 and 4 are not built. Design notes: [DESIGN_OPEN_WORLD.md §5](docs/DESIGN_OPEN_WORLD.md).
+
+**Who may add to the shared world:** approved contributors only; every item is checked and signed first (decision D-098, W-184).
+
+**Where it can be played:** the game stands on its own, in a browser and as a Windows app. It will also be offered as an entry
+on the owner's own game site (W-187). The shared world always runs on this project's side.
+
+## The look, in every part of the game
+
+The aim is a AAA look and feel (decision D-097): a stylised life sim, realistic fights, recorded sound where it is better, and one
+showpiece first, a furnished room and a zombie walking home at dusk (W-175). A picture counts only when the owner has judged it on a
+real machine (W-176).
 
 ## 5. Online accounts and saves that follow you
 

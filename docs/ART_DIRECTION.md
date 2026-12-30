@@ -3,6 +3,10 @@
 **One-liner:** a warm, toy-like dollhouse of the undead — soft bevelled shapes, chunky proportions, moody lighting,
 funny-gross details. Think hand-painted miniature set, not horror realism. Readable at a zoomed-out isometric-ish camera.
 
+**Two looks, by mode (owner, decision D-097).** This page is the look of the life sim. The fighting side is realistic: true-to-life
+skin and cloth, dramatic light, weight in every move. Recorded sound and hero models from paid generation tools are allowed in both,
+with the origin of every file recorded. The first place where all of it comes together is the showpiece (W-175).
+
 ## Palette (sRGB hex)
 - **Night plum** `#1d1726` (UI base, sky at night) · **Grave slate** `#2b2f3a` · **Moss** `#6f8f5e` · **Toxic glow** `#9fe870` (accents, selection wisp)
 - **Bone** `#e8e0c8` · **Parchment** `#d9cfb8` · **Rust** `#a5532f` · **Blood wine** `#6e2a35` · **Candle** `#ffb35a` · **Cryo** `#7fe0ff`

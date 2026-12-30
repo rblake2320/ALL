@@ -54,6 +54,8 @@ from lib.config import ASSETS_DIR, CAST_BONES, CAST_RIG_VERSION, PROJECT_ROOT, Z
 from lib.zref import ZombieRef  # noqa: E402
 
 import build_cast as BC  # noqa: E402  (pelvis_rule, publish)
+sys.path.insert(0, HERE)
+import add_face as AF  # noqa: E402
 
 BODIES_JSON = os.path.join(HERE, 'bodies.json')
 GLB_DIR_REL = 'models/characters/premium'
@@ -139,7 +141,7 @@ def load_spec(bodies: list | None = None) -> dict:
     return spec
 
 
-def export_rep(res: dict, bdef: dict, rep: dict, path: str, zrot: dict, jpeg: int) -> dict:
+def export_rep(res: dict, bdef: dict, rep: dict, path: str, zrot: dict, jpeg: int, donor: AF.Donor | None = None) -> dict:
     limits = {'tris': rep['triBudget'], 'bytes': rep['bytesBudget'], 'tex': rep['texBase']}
     q = jpeg
     for _ in range(5):
@@ -148,6 +150,8 @@ def export_rep(res: dict, bdef: dict, rep: dict, path: str, zrot: dict, jpeg: in
             break
         log(f'  [{bdef["id"]}] {os.path.getsize(path)} bytes at JPEG q{q} > budget, retrying lower')
         q -= 7
+    if AF.has_face(bdef['id']):
+        AF.add(path, bdef['id'], donor)
     info = G.inspect(path)
     return {'info': info, 'jpeg': q, 'problems': G.verify(info, bdef['height'], zrot, os.path.getsize(path), limits)}
 
@@ -160,6 +164,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument('--out-dir', default=None)
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--no-thumbs', action='store_true')
+    ap.add_argument('--gnm', help='gnm_openxr_head.npz (add_face.py); needed for bodies with a faces/<id>.json')
     args = ap.parse_args(argv)
     use_set(args.set)
     toolchain.require('characters/cast' if args.set == 'creator' else 'characters/premium', scratch=bool(args.out_dir))
@@ -170,6 +175,11 @@ def main(argv: list[str]) -> int:
     bodies = spec['bodies']
     ids = [b['id'] for b in bodies]
     only = [s for s in args.only.split(',') if s]
+    faced = [b['id'] for b in bodies if (not only or b['id'] in only) and AF.has_face(b['id'])]
+    if faced and not args.gnm:
+        log(f'[premium] {faced} have a face that moves: pass --gnm ({AF.GNM_URL})')
+        return 2
+    donor = AF.load_donor(args.gnm) if faced else None
     bad = [s for s in only if s not in ids]
     if bad:
         log(f'unknown {args.set} ids: {bad}')
@@ -249,7 +259,7 @@ def main(argv: list[str]) -> int:
                     fit_fixed, probe = dict(res['body']), res['seatProbe']
                 fname = f'{bid}{rep["suffix"]}.glb'
                 gpath = os.path.join(stage, fname)
-                ex = export_rep(res, bdef, rep, gpath, zrot, prof['jpeg'])
+                ex = export_rep(res, bdef, rep, gpath, zrot, prof['jpeg'], donor)
                 if ex['problems']:
                     for p in ex['problems']:
                         log(f'[premium] VERIFY FAILED {bid}/{rname}: {p}')

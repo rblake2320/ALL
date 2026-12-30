@@ -105,7 +105,11 @@ describe('the loader', () => {
       expect(h.urls).toEqual([name]);
       expect(h.warnings).toEqual([]);
       expect(r.kind).toBe('cast');
-      expect(Math.abs(drawn(r) - tris)).toBeLessThan(200);
+      // eyelids (add_face.py) come on top of the sculpt, and stay within the file's budget
+      let lids = 0;
+      r.root.traverse((o) => { const f = o.userData.face as { indices: number } | undefined; if (f) lids += ((o as THREE.Mesh).geometry.index!.count - f.indices) / 3; });
+      expect(Math.abs(drawn(r) - lids - tris)).toBeLessThan(200);
+      expect(drawn(r)).toBeLessThanOrEqual(detail === 'high' ? 30_500 : 9_000);
       for (const a of ANIM_STATES) {
         r.setAnim(a);
         r.update(0.1);

@@ -7,6 +7,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **The Walker's face is alive (W-206).** He blinks, sleeps with his eyes shut, moves his mouth when he talks, eats or yawns, and shows ten moods. The first of the rebuilt bodies to do so.
 - **Online street (a private test).** The shared town's street can now run on a Cloudflare account and is always there: people meet on it from different homes. Only adults the owner has invited get in; an owner page makes personal invite links, switches them off and closes the street. Test runs record how smoothly every screen and the street itself run, in numbers that say nothing about the person playing. The game itself is unchanged: no button leads there and it still sends nothing. See `docs/ONLINE_STREET.md`.
 - **Shared town: steadier walking and clear messages.** Other zombies walk evenly also when the connection does not, the page comes back by itself after a lost connection and always says why it is not on the street, and a page left in the background leaves the street. Pages and servers from before this change do not work together with new ones (message version 2).
 - **A grandfather clock, a moonlit landscape and a carved settee (W-204).** The Late Grandfather Clock ($380) stopped at one minute to midnight, with a skull for a pendulum behind a coffin-shaped door.

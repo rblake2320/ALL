@@ -12,6 +12,10 @@ How each source was made. Everything after the rigged Meshy model is our own cod
 | 5. Game files | `build_premium.py --set creator` | palms turned to the thighs (`palm_turn`), soles flat (`flat_feet`); light file in the old file's place, detailed file `<id>_high.glb` |
 | 6. Face that moves | `add_face.py` (also run by step 5) | bodies with a `faces/<id>.json`: `walker`. Movements from GNM Head, Apache 2.0 (`CREDITS.md`); SHA-256 of the model file is pinned in the script |
 
+The texture layout of `boss`, `ringmaster`, `gamer` and `streamer` was made again from the same masters on 2026-12-30 (W-207): step 4 now refuses a
+layout in which a part is squeezed or drawn out. The king's shape is
+unchanged; the other three moved by less than a millimetre on average and at most 10 mm, because the triangles are reduced after the layout.
+
 | id | Made | Concept job | Meshy job | Skeleton job | Rigged master SHA-256 |
 |---|---|---|---|---|---|
 | `walker` | 2026-12-25 | `8289c3a9-aea5-4e05-b4de-54724f990adb` | `fd11dd83-2afb-4af2-84e2-551f6a32361c` | `002607b2-ae19-4af0-ac68-4d9c92896d99` | `30ed50ecceff2a7af96d70d33905e590d4116ba436ebf77f60e82c509e605cef` |

@@ -16,6 +16,7 @@
  * Like the hold and posture layers the edit must be undone (restore()) before the AnimationMixer runs.
  */
 import * as THREE from 'three';
+import { places } from './clipFit';
 
 export type ClearSide = 'L' | 'R';
 const SIDES: readonly ClearSide[] = ['L', 'R'];
@@ -126,7 +127,7 @@ export function measureClearance(root: THREE.Object3D, bone: (name: string) => T
       mesh.getVertexPosition(i, p);
       world.push(p.applyMatrix4(mesh.matrixWorld));
     }
-    for (let i = 0; i < world.length; i++) {
+    for (const [i] of places(pos)) {
       const m = inv.get(owner[i]);
       if (m && owner[i] !== 'head') cloud.get(owner[i])?.push(world[i].clone().applyMatrix4(m));
     }

@@ -238,7 +238,8 @@ Compare `fresh.json` with the committed file before replacing it: a row that is 
 ## 2026-12-30: five more living faces (W-206)
 
 One new contact: asleep in a grave plot the Tourist's head is 15.2 mm in the ground (14.5 before). It is the same point of the head; a zombie whose mouth moves
-snores with its jaw and does not nod, so the head lies at a slightly other angle. Recorded for both versions: 2,174 rows.
+snores with its jaw and does not nod, so the head lies at a slightly other angle. Recorded for both versions: 2,174 rows. The Walker's hand at his brow while he admires something is
+recorded again: 17.7 mm on the detailed version, as before, and 27 mm on the light one (16 before; 33.4 and 20.2 before he had a face).
 
 The parked eyelids lie inside the head. Measured as skin they misled the fitter: a hand washing hair went 10 to 16 mm deeper into the heads of the king and the
 Streamer. `clipFit.ts` and `clearance.ts` now measure a body without its lids; those contacts are back at their old depth. `clipFit.test.ts` asks for the same

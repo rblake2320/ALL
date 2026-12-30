@@ -235,6 +235,11 @@ npx vite-node tools/clip-audit/admitBaseline.ts fresh.json slotsA.json slotsB.js
 
 Compare `fresh.json` with the committed file before replacing it: a row that is new or deeper is a change to look at, not a number to accept.
 
+## 2026-12-30: five more living faces (W-206)
+
+One new contact: asleep in a grave plot the Tourist's head is 15.2 mm in the ground (14.5 before). It is the same point of the head; a zombie whose mouth moves
+snores with its jaw and does not nod, so the head lies at a slightly other angle. Recorded for both versions: 2,174 rows. The floor part has a test per look now, too.
+
 ## 2026-12-30: movement no longer depends on the texture (W-207, W-208)
 
 The king, the Ringmaster, the Gamer and the Streamer got a new texture layout. The king's shape and bone weights stayed exactly the same, and yet his

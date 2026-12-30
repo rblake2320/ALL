@@ -15,6 +15,16 @@ artists, world builders and the AI agents they work with are all welcome.
 
 Every change, from anyone, goes through a reviewed pull request.
 
+## Where everything is recorded
+
+| What | Where | Who updates it |
+|---|---|---|
+| **What changed** | [CHANGELOG.md](CHANGELOG.md), under **Unreleased** | You, one line in the same pull request as the change |
+| **Errors and bugs** | [Issues](https://github.com/rblake2320/ALL/issues), with the **Bug report** form | Whoever finds one. It stays open until a pull request that says `Fixes #<number>` is merged |
+| **Who works on what** | [docs/WORKBOARD.md](docs/WORKBOARD.md) | Claim with the **Claim work** form; change only your own row |
+| **What to start with** | [docs/community/STARTER_TASKS.md](docs/community/STARTER_TASKS.md) | Maintainers |
+| **Why something is the way it is** | [docs/DECISIONS.md](docs/DECISIONS.md) | Add a row when you make a decision others must follow |
+
 ## Before you start
 
 - **Small fixes** (a bug, a typo, a performance win): just open a pull request.

@@ -7,6 +7,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **The Walker's face is alive (W-206).** He blinks, sleeps with his eyes shut, moves his mouth when he talks, eats or yawns, and shows ten moods. The first of the rebuilt bodies to do so.
 - **A grandfather clock, a moonlit landscape and a carved settee (W-204).** The Late Grandfather Clock ($380) stopped at one minute to midnight, with a skull for a pendulum behind a coffin-shaped door.
   The Old Homestead, by Moonlight ($160) hangs in a carved frame. The Camelback Mourning Settee ($540) seats two and is good for a nap. All three come in several colours and are open to everyone.
 - **Ringmaster, Tourist, Gamer and Streamer are new (W-190).** Rebuilt from scratch as adults with real skin and cloth, empty hands and fingers that move.

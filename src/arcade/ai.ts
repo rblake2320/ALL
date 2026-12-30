@@ -6,7 +6,8 @@
  */
 import type { FightState, Fighter, Side } from './engine';
 import { airborne } from './engine';
-import { BTN, MOVES, RULES, type MoveId } from './moves';
+import { BTN, MOVES, RULES } from './moves';
+import { ITEMS, moveOf, type AnyMove, type PowerSlot } from './powers';
 
 export const LEVELS = ['easy', 'normal', 'hard'] as const;
 export type Level = (typeof LEVELS)[number];
@@ -44,28 +45,39 @@ export interface Seen {
   x: number;
   air: boolean;
   act: Fighter['act'];
-  move: MoveId | null;
+  move: AnyMove | null;
   t: number;
   blocking: boolean;
   ducking: boolean;
+}
+
+/** One look at the ring: the other fighter, their powers on the way, and power-ups on the floor. */
+export interface Glance {
+  foe: Seen;
+  shots: { id: number; x: number; dir: 1 | -1; speed: number; radius: number }[];
+  items: { x: number }[];
 }
 
 export interface AiState {
   level: Level;
   rng: number;
   /** What it saw, oldest first; decisions use entry 0. */
-  seen: Seen[];
+  seen: Glance[];
   /** Buttons to hold, frame by frame. */
   plan: { b: number; n: number }[];
   rest: number;
   /** The attack it already made its mind up about (so one attack is one roll of the dice). */
   judged: string;
   guardLeft: number;
+  /** The last incoming power it made its mind up about. */
+  judgedShot: number;
+  /** Keeping the power bar for the big one. */
+  saving: boolean;
 }
 
 export function createAi(level: unknown, seed: unknown): AiState {
   const s = typeof seed === 'number' && Number.isFinite(seed) ? Math.trunc(seed) >>> 0 : 1;
-  return { level: isLevel(level) ? level : 'normal', rng: (s ^ 0x9e3779b9) >>> 0 || 1, seen: [], plan: [], rest: 30, judged: '', guardLeft: 0 };
+  return { level: isLevel(level) ? level : 'normal', rng: (s ^ 0x9e3779b9) >>> 0 || 1, seen: [], plan: [], rest: 30, judged: '', guardLeft: 0, judgedShot: 0, saving: false };
 }
 
 /** xorshift32: 0..99 */
@@ -84,11 +96,42 @@ export function look(f: Fighter): Seen {
   return { x: f.x, air: airborne(f), act: f.act, move: f.move, t: f.t, blocking: f.blocking, ducking: f.ducking };
 }
 
+function glance(state: FightState, side: Side): Glance {
+  const other: Side = side === 0 ? 1 : 0;
+  const shots: Glance['shots'] = [];
+  for (const s of state.shots) {
+    const d = moveOf(s.power, s.move).shot;
+    if (d && !s.spent && s.side === other) shots.push({ id: s.id, x: s.x, dir: s.dir, speed: d.speed, radius: d.radius });
+  }
+  const items: Glance['items'] = [];
+  for (const it of state.items) if (it.t > ITEMS.fall) items.push({ x: it.x });
+  return { foe: look(state.fighters[other]), shots, items };
+}
+
+/** Which of its powers makes sense at this distance (its own numbers, no secret knowledge), or null. */
+export function usefulPower(me: Fighter, dist: number, saving = false): PowerSlot | null {
+  const fits = (slot: PowerSlot): boolean => {
+    const m = moveOf(me.power, slot);
+    if (me.meter < (m.cost ?? 0)) return false;
+    if (m.heal) return me.health <= me.maxHealth - m.heal && dist > 1500;
+    if (m.shield) return me.shield === 0 && dist > 1000;
+    if (!m.shot) return dist <= m.reach + (m.lunge ?? 0) * (m.startup + m.active) * 0.7;
+    const far = m.shot.ahead + m.shot.speed * m.shot.life + m.shot.radius;
+    return dist <= far && (m.shot.speed > 0 || dist >= m.shot.ahead - m.shot.radius);
+  };
+  // a full bar always goes to the big one: Power without Duck cannot pick the first power then
+  if (fits('super')) return 'super';
+  if (saving) return null;
+  if (fits('second')) return 'second';
+  return me.meter < RULES.meterMax && fits('first') ? 'first' : null;
+}
+const powerPlan = (slot: PowerSlot): { b: number; n: number }[] => (slot === 'second' ? [{ b: BTN.down, n: 1 }, { b: BTN.down | BTN.power, n: 3 }] : [{ b: 0, n: 1 }, { b: BTN.power, n: 3 }]);
+
 /** The buttons the computer holds this frame for fighter `side`. Changes only `ai`. */
 export function aiButtons(ai: AiState, state: FightState, side: Side): number {
   const lv = LEVEL_DEFS[ai.level];
   const me = state.fighters[side];
-  ai.seen.push(look(state.fighters[side === 0 ? 1 : 0]));
+  ai.seen.push(glance(state, side));
   while (ai.seen.length > lv.delay + 1) ai.seen.shift();
   if (state.phase !== 'fight') {
     ai.plan.length = 0;
@@ -98,7 +141,7 @@ export function aiButtons(ai: AiState, state: FightState, side: Side): number {
     return 0;
   }
   if (ai.seen.length <= lv.delay) return 0; // nothing old enough to have been noticed yet
-  const foe = ai.seen[0];
+  const { foe, shots, items } = ai.seen[0];
   const dist = Math.abs(foe.x - me.x);
   const toward = foe.x >= me.x ? BTN.right : BTN.left;
   const away = toward === BTN.right ? BTN.left : BTN.right;
@@ -106,14 +149,26 @@ export function aiButtons(ai: AiState, state: FightState, side: Side): number {
   // defence: judge each attack it notices once
   if (foe.act === 'attack' && foe.move !== null) {
     const key = `${foe.move}:${state.frame - lv.delay - foe.t}`;
-    const m = MOVES[foe.move];
-    if (key !== ai.judged && dist < m.reach + 260) {
+    const m = moveOf(state.fighters[side === 0 ? 1 : 0].power, foe.move);
+    if (!(m.shot || m.damage === 0) && key !== ai.judged && dist < m.reach + 260) {
       ai.judged = key;
       if (roll(ai) < lv.guard) {
         ai.plan.length = 0;
         if (foe.move === 'grab') ai.plan.push({ b: BTN.down, n: 14 });
         else ai.guardLeft = 16 + (roll(ai) % 14);
       }
+    }
+  }
+  // a power on its way: block it, once made up its mind
+  for (const s of shots) {
+    if (s.id <= ai.judgedShot || airborne(me)) continue;
+    const now = s.x + s.dir * s.speed * lv.delay; // where it must be by now
+    const gap = Math.abs(now - me.x) - s.radius;
+    if (gap > 900 || (s.speed > 0 && (me.x - now) * s.dir < -200)) continue;
+    ai.judgedShot = s.id;
+    if (roll(ai) < lv.guard) {
+      ai.plan.length = 0;
+      ai.guardLeft = 18 + (roll(ai) % 12);
     }
   }
   if (ai.guardLeft > 0) {
@@ -156,7 +211,19 @@ export function aiButtons(ai: AiState, state: FightState, side: Side): number {
     ai.plan.push(dist < 1300 ? { b: away, n: 14 } : { b: 0, n: 10 });
     return 0;
   }
+  const slot = usefulPower(me, dist, ai.saving);
+  if (slot !== null && !(foe.blocking && slot === 'super') && roll(ai) < (slot === 'super' ? lv.power : lv.power * 0.4)) {
+    ai.plan.push(...powerPlan(slot));
+    ai.saving = roll(ai) < 35;
+    return 0;
+  }
   if (dist > 1250) {
+    // a power-up it would reach first is worth the walk
+    const it = items.find((i) => Math.abs(i.x - me.x) < Math.abs(i.x - foe.x));
+    if (it && r < lv.attack) {
+      ai.plan.push({ b: it.x >= me.x ? BTN.right : BTN.left, n: Math.min(30, Math.max(4, Math.ceil(Math.abs(it.x - me.x) / RULES.walk))) });
+      return 0;
+    }
     if (r < 12) ai.plan.push({ b: toward | BTN.up, n: 3 }, { b: 0, n: 16 }, { b: BTN.kick, n: 3 });
     else if (r < 26) ai.plan.push({ b: 0, n: 12 });
     else ai.plan.push({ b: toward, n: 10 + (roll(ai) % 16) });
@@ -167,10 +234,6 @@ export function aiButtons(ai: AiState, state: FightState, side: Side): number {
     if (r < 40) ai.plan.push({ b: away, n: 12 + (roll(ai) % 12) });
     else if (r < 70) ai.plan.push({ b: BTN.block, n: 14 + (roll(ai) % 16) });
     else ai.plan.push({ b: 0, n: 10 });
-    return 0;
-  }
-  if (me.meter >= RULES.meterMax && roll(ai) < lv.power && !foe.blocking) {
-    ai.plan.push({ b: BTN.power, n: 3 });
     return 0;
   }
   if (foe.air) {

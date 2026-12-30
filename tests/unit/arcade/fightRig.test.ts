@@ -10,7 +10,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createFight, step } from '../../../src/arcade/engine';
 import { BTN, BTN_MASK } from '../../../src/arcade/moves';
-import { sizeFor } from '../../../src/render/arcade/arcadeStage';
+import { createArcadeStage, sizeFor } from '../../../src/render/arcade/arcadeStage';
+import { Gore, impact, woundGeometry, woundMaterial, Wounds } from '../../../src/render/arcade/gore';
 import { FightRig, reach } from '../../../src/render/arcade/fightRig';
 import { fighterPose, mirrorPose, mix, POSE_SIZE, STANCE } from '../../../src/render/arcade/poses';
 
@@ -155,5 +156,155 @@ describe('fight poses on every shipped body', () => {
     const out = new Float32Array(POSE_SIZE);
     mix(STANCE, p, 1, out);
     expect(Array.from(out)).toEqual(Array.from(p));
+  });
+});
+
+describe('blood', () => {
+  it('marks every shipped body more the more it is hurt, on its skin, and leaves nothing behind', () => {
+    const [g, m] = [woundGeometry(), woundMaterial()];
+    for (const f of FILES) {
+      const o = bodies.get(f)!;
+      const r = FightRig.on(o)!;
+      const nodes = (): number => { let n = 0; o.traverse(() => n++); return n; };
+      const before = nodes();
+      const shown = (): number => { let n = 0; o.traverse((x) => { if ((x as THREE.Mesh).geometry === g && x.visible) n++; }); return n; };
+      const w = new Wounds(o, (n) => r.joint(n), r.armLength, g, m);
+      w.set(1);
+      expect(w.count, f).toBe(0);
+      w.set(0.5);
+      const half = w.count;
+      w.set(0.05);
+      expect(half, f).toBeGreaterThan(0);
+      expect(w.count, f).toBeGreaterThan(half);
+      expect(shown(), f).toBe(w.count);
+      w.remove();
+      expect(nodes(), f).toBe(before);
+    }
+  });
+
+  it('drops and stains stay inside their fixed pools, land only on the ring, and a new match starts clean', () => {
+    const gore = new Gore(1, true);
+    for (let i = 0; i < 300; i++) {
+      if (i % 25 === 0) gore.spray(i % 75 === 0 ? 0 : i % 2 ? 4.3 : -4.3, 1.2, i % 2 ? 1 : -1, 1); // hits: some over the edge, some in the middle
+      if (i % 60 === 0) gore.burst(0, 1);
+      if (i % 50 === 0) gore.pool(9, 0.6);
+      gore.update(1 / 60, 1.7);
+      const { drops, stains } = gore.count();
+      expect(drops).toBeLessThanOrEqual(520);
+      expect(stains).toBeLessThan(170);
+    }
+    const stains = gore.group.children[1] as THREE.InstancedMesh;
+    const at = new THREE.Matrix4();
+    let seen = 0;
+    for (let i = 0; i < stains.count; i++) {
+      stains.getMatrixAt(i, at);
+      if (at.getMaxScaleOnAxis() < 1e-6) continue;
+      seen++;
+      expect(Math.abs(at.elements[12])).toBeLessThan(4.46);
+      expect(Number.isFinite(at.elements[14])).toBe(true);
+    }
+    expect(seen).toBeGreaterThan(50);
+    gore.clear();
+    gore.update(1 / 60, 1.7);
+    expect(gore.count()).toEqual({ drops: 0, stains: 0 });
+    gore.dispose();
+  });
+
+  it('extreme violence hits harder and bleeds more on every kind of blow, and off is exactly the normal look', () => {
+    for (const kind of ['light', 'heavy', 'super'] as const) {
+      const [a, b] = [impact(kind, 3, false), impact(kind, 3, true)];
+      for (const k of ['shake', 'jolt', 'spray'] as const) expect(b[k], `${kind} ${k}`).toBeGreaterThan(a[k] * 1.5);
+      expect(b.punch).toBeGreaterThanOrEqual(a.punch);
+      expect(b.punch).toBeLessThanOrEqual(1);
+      expect(a.lens).toBe(0);
+    }
+    const most = (extreme: boolean): number => {
+      const gore = new Gore(1, true);
+      gore.setExtreme(extreme);
+      gore.burst(0, 1);
+      gore.update(1 / 60, 1.7);
+      const n = gore.count().drops;
+      gore.dispose();
+      return n;
+    };
+    expect(most(false)).toBe(260);
+    expect(most(true)).toBe(620);
+  });
+
+  it('turning extreme violence off in a fight takes the extra blood away for good', () => {
+    const gore = new Gore(1, true);
+    const [drops, stains] = gore.group.children as THREE.InstancedMesh[];
+    gore.setExtreme(true);
+    let floor = 0;
+    for (let i = 0; i <= 480; i++) {
+      if (i % 80 === 0) gore.burst(0, 1); // time to land in between: the floor fills up
+      gore.update(1 / 60, 1.7);
+      floor = Math.max(floor, gore.count().stains);
+    }
+    gore.burst(0, 1); // and the air is full when the switch goes off
+    gore.update(1 / 60, 1.7);
+    expect(floor).toBeGreaterThan(300);
+    expect(gore.count().drops).toBeGreaterThan(1000);
+    gore.setExtreme(false);
+    expect([drops.count, stains.count]).toEqual([520, 170]);
+    gore.update(1 / 60, 1.7);
+    expect(gore.count().drops).toBeLessThanOrEqual(520);
+    expect(gore.count().stains).toBeLessThan(170);
+    gore.setExtreme(true); // on again: nothing old comes back in the places only the larger pools have
+    gore.update(1 / 60, 1.7);
+    expect(gore.count().drops).toBeLessThanOrEqual(520);
+    const at = new THREE.Matrix4();
+    for (const [mesh, from] of [[drops, 520], [stains, 170]] as const) {
+      for (let i = from; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, at);
+        expect(Math.hypot(at.elements[0], at.elements[1], at.elements[2])).toBe(0);
+      }
+    }
+    gore.dispose();
+  });
+
+  it('in the ring the two choices stand alone: extreme violence without blood shows none, and neither touches the fight', () => {
+    const look = (blood: boolean, extreme: boolean): { drops: number; fight: string } => {
+      const never = { create: () => { throw new Error('no bodies here'); }, ready: new Promise(() => undefined) };
+      const stage = createArcadeStage({} as HTMLCanvasElement, { characters: never as never, models: null, warn: { warn: () => undefined } as never, quality: { level: 'medium', shadows: false, environment: false } as never, pixelRatio: 1, reduceMotion: false });
+      stage.setBlood(blood);
+      stage.setExtreme(extreme);
+      const s = createFight();
+      const before = s.fighters.map(({ x, y }) => ({ x, y })) as [{ x: number; y: number }, { x: number; y: number }];
+      let drops = 0;
+      for (let i = 0; i < 260; i++) {
+        if (i === 185) [s.fighters[0].x, s.fighters[1].x] = [-350, 350];
+        const events = step(s, i > 190 && i % 9 < 2 ? BTN.punch : 0, 0);
+        stage.frame({ state: s, before, alpha: 1, events }, 1 / 60);
+        drops = Math.max(drops, stage.stats().drops);
+      }
+      stage.dispose();
+      return { drops, fight: JSON.stringify(s) };
+    };
+    const [none, only, blood, both] = [look(false, false), look(false, true), look(true, false), look(true, true)];
+    expect([none.drops, only.drops]).toEqual([0, 0]);
+    expect(blood.drops).toBeGreaterThan(20);
+    expect(both.drops).toBeGreaterThan(blood.drops * 1.5);
+    expect(new Set([none, only, blood, both].map((x) => x.fight)).size).toBe(1);
+    expect(JSON.parse(none.fight).fighters[1].health).toBeLessThan(1000);
+  });
+
+  it('no lens splash under Reduce motion', () => {
+    const splashes = (lens: boolean): number => {
+      const gore = new Gore(1, lens);
+      gore.burst(0, 1);
+      gore.splash(4);
+      gore.update(1 / 60, 1.7);
+      const at = new THREE.Matrix4();
+      let n = 0;
+      for (let i = 0; i < gore.lens.count; i++) {
+        gore.lens.getMatrixAt(i, at);
+        if (Math.hypot(at.elements[0], at.elements[1]) > 1e-6) n++; // width on the glass; depth is always 1
+      }
+      gore.dispose();
+      return n;
+    };
+    expect(splashes(true)).toBe(26);
+    expect(splashes(false)).toBe(0);
   });
 });

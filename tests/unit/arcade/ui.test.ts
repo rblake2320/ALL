@@ -90,9 +90,9 @@ describe('who can enter the ring', () => {
 
 describe('arcade source rules', () => {
   it('the rules import nothing from the home simulation, saves or the network', () => {
-    for (const f of ['engine', 'moves', 'ai', 'match', 'access']) {
+    for (const f of ['engine', 'moves', 'powers', 'progress', 'ai', 'match', 'access']) {
       const src = readFileSync(new URL(`../../../src/arcade/${f}.ts`, import.meta.url), 'utf8');
-      for (const [, from] of src.matchAll(/from '([^']+)'/g)) expect(from, f).toMatch(/^\.\/(engine|moves|ai)$/);
+      for (const [, from] of src.matchAll(/from '([^']+)'/g)) expect(from, f).toMatch(/^\.\/(engine|moves|powers|ai)$/);
       expect(src, f).not.toMatch(/Math\.random|Date\.now|performance\.|localStorage|fetch\(/);
     }
   });

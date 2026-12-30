@@ -3,7 +3,7 @@
  * collects what happened for the picture and the sound. No drawing, no DOM.
  */
 import { aiButtons, createAi, type AiState } from './ai';
-import { cleanButtons, createFight, step, type FightEvent, type FightState } from './engine';
+import { cleanButtons, createFight, step, type FightOptions, type FightEvent, type FightState } from './engine';
 import { FPS } from './moves';
 
 /** Engine frames one drawn frame may run. More is dropped: a long stall slows the fight, it never skips ahead. */
@@ -18,7 +18,7 @@ export interface FighterView {
 }
 
 export class ArcadeMatch {
-  readonly state: FightState = createFight();
+  readonly state: FightState;
   readonly ai: AiState;
   /** Positions one engine frame ago, for smooth drawing between frames. */
   readonly before: [FighterView, FighterView] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
@@ -34,7 +34,9 @@ export class ArcadeMatch {
     seed: unknown,
     /** False = no slow motion (Reduce motion). */
     private readonly slowMotion = true,
+    options: FightOptions = {},
   ) {
+    this.state = createFight({ seed, ...options });
     this.ai = createAi(level, seed);
     this.remember();
   }

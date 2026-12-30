@@ -208,6 +208,9 @@ export interface GameController {
   readonly arcadeAllowed: boolean;
   /** The fight's picture on its own canvas; released when the arcade screen is left. */
   createArcadeStage(canvas: HTMLCanvasElement): ArcadeStage;
+  /** Level, stat points and choices of Arcade Fight; kept on the device, never in a save. */
+  readonly arcadeProgress: import('../arcade/progress').ArcadeProgress;
+  updateArcade(change: (p: import('../arcade/progress').ArcadeProgress) => import('../arcade/progress').ArcadeProgress): void;
 
   // Saves
   listSaves(): Promise<SaveSlotInfo[]>;

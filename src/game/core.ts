@@ -30,6 +30,7 @@ import { BubbleBoard, ToastCenter } from './toasts';
 import { EventRouter } from './events';
 import { MusicDirector } from './music';
 import { ProfileWriter } from './profile';
+import { cleanProgress, type ArcadeProgress } from '../arcade/progress';
 import { HintEngine, TUTORIAL_PROFILE_KEY } from './hints';
 import { buildCazCatalog, type CazCatalog } from './gddCatalog';
 import { cloneSettings } from './settings';
@@ -66,6 +67,8 @@ export class Core {
   readonly router = new EventRouter();
   readonly musicDirector = new MusicDirector();
   readonly profileWriter: ProfileWriter;
+  /** Earned in Arcade Fight, stored with the settings (src/arcade/progress.ts). */
+  arcade: ArcadeProgress = cleanProgress(null);
   /** Profile economy (src/economy): fed the played world's events/frames by frame.ts; null when absent. */
   economy: EconomyService | null = null;
   hints: HintEngine;

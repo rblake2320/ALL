@@ -14,6 +14,8 @@ import { GameSession, type SessionOrigin } from './session';
 import { storyFocus, storyIntroFor } from './storyIntro';
 import { safeProfileLoad } from './profile';
 import { SETTINGS_PROFILE_KEY, applySettingsPatch, changedSettings, effectivePixelRatio, effectiveVolumes, sanitizeSettings } from './settings';
+import { cleanProgress } from '../arcade/progress';
+import { ARCADE_PROFILE_KEY } from './modes';
 import { TUTORIAL_PROFILE_KEY, parseTutorialProgress } from './hints';
 import { buildCazCatalog } from './gddCatalog';
 import { finalizeCaz } from './cazState';
@@ -114,6 +116,7 @@ async function loadProfile(c: Core): Promise<void> {
   c.settings = sanitizeSettings(raw, base);
   const tut = await withResponsiveTimeout(safeProfileLoad<unknown>(c.profile, TUTORIAL_PROFILE_KEY, null, (e) => c.report('profile.tutorial', e)), PROFILE_TIMEOUT_MS, c.env, () => null);
   c.hints = c.makeHints(parseTutorialProgress(tut));
+  c.arcade = cleanProgress(await withResponsiveTimeout(safeProfileLoad<unknown>(c.profile, ARCADE_PROFILE_KEY, null, (e) => c.report('profile.arcade', e)), PROFILE_TIMEOUT_MS, c.env, () => null));
 }
 
 function prefersReducedMotion(c: Core): boolean {

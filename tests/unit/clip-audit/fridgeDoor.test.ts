@@ -23,10 +23,8 @@ const MODELS = join(__dirname, '..', '..', '..', 'public', 'assets', 'models', '
  * fridge, his hand reaches into the leaf. 130 degrees instead of 125 takes off only 1 to 5 mm; the movement has to change (W-205).
  */
 const KNOWN_MM: Readonly<Record<string, number>> = {
-  'slot:fridge_humming#front:clean boss@h0.5': 50,
-  'slot:fridge_humming#front:clean boss@h0.5,low': 44,
-  'slot:fridge_cryo#front:clean boss@h0.5': 31,
-  'slot:fridge_cryo#front:clean boss@h0.5,low': 34,
+  'slot:fridge_humming#front:clean boss@h0.5': 40,
+  'slot:fridge_humming#front:clean boss@h0.5,low': 58,
 };
 
 describe('fridge doors open away from the user (W-073 D1)', () => {

@@ -249,6 +249,12 @@ the light version and 229 to 144 mm on the detailed one. It leans a few degrees 
 Items on the way up from the floor (`pickupRiseBaseline.json`, 120 cases) recorded again as well: 22 above 15 mm (23 before). The Waitress' detailed version
 got better (pizza box 44 to 20 mm), her light one worse (ingredients 37 to 47 mm).
 
+Doors of the fridges (`fridgeDoor.test.ts`): the king's scrubbing hand no longer reaches into the leaf of `fridge_cryo`; at `fridge_humming` it is 33 mm deep on
+the detailed version (43 before) and 49 mm on the light one (37 before). W-205 stays open.
+
+The gate now has a test per look for the object slots and the fridges, in more files: one limit of 30 minutes over 2,112 scenes ran out on a slow machine, on
+`main` as well. Same scenes, same limits in depth.
+
 ## 2026-12-27: every scene on new bodies, and three new objects (W-204)
 
 A scene's numbers depended on the scene measured before it: bodies were shared, so a book could still be in the hand from a reading scene, and

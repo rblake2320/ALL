@@ -51,7 +51,7 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 17423436,
+  "totalBytes": 17302736,
   "highBytes": 15121320,
   "bodies": [
     {
@@ -10665,8 +10665,8 @@
     {
       "id": "streamer",
       "file": "models/characters/cast/streamer.glb",
-      "bytes": 1027620,
-      "sha256": "19cd480247606e2b7143bd30e1431842f9191a36c3a89754dbee89f1beab22dd",
+      "bytes": 906920,
+      "sha256": "0fbda3403ed7e3b6c4b3253a6c1f97ab5e08f93674ccd0060e5d2a7c8a992d5b",
       "sourceSha256": "3d6063b5c90192ed3677f7f4a3fdedcbcb31cea0a5f608f3f7362b5e45945c29",
       "triangles": 8966,
       "height": 1.7,

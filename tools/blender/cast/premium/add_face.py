@@ -73,7 +73,8 @@ def array(j, blob, i):
     v = j['bufferViews'][a['bufferView']]
     o = v.get('byteOffset', 0) + a.get('byteOffset', 0)
     w = WIDTH[a['type']]
-    return np.frombuffer(blob, DT[a['componentType']], a['count'] * w, o).reshape(-1, w).copy()
+    v = np.frombuffer(blob, DT[a['componentType']], a['count'] * w, o).reshape(-1, w).copy()
+    return (v / np.float32(65535)).astype(np.float32) if a.get('normalized') else v
 
 
 def write(path: str, j, blob: bytes) -> None:
@@ -305,6 +306,10 @@ def add(path: str, body: str, donor: Donor) -> dict:
     data['JOINTS_0'], data['WEIGHTS_0'] = np.r_[data['JOINTS_0'], bone], np.r_[data['WEIGHTS_0'], full]
     index = np.r_[index, (f['faces'] + n).reshape(-1, 1).astype(index.dtype)]
     none = np.zeros((k, 3))
+    # a point that moves less than nobody can see stays where it is (`still`, mm): loose hair beside a face is most of a file's weight
+    still = cfg.get('still', {}).get(kind, 0) / 1000
+    for d in f['shapes'].values():
+        d[np.linalg.norm(d, axis=1) < still] = 0
     targets = {name: np.r_[d, none] for name, d in f['shapes'].items()}
     targets['blink'][n:] = f['lid']['shut'] - f['lid']['open']
     targets['lidArc'] = np.r_[np.zeros((n, 3)), f['lid']['half'] - (f['lid']['open'] + f['lid']['shut']) / 2]
@@ -333,7 +338,12 @@ def add(path: str, body: str, donor: Donor) -> dict:
         return len(accs) - 1
 
     types = {'POSITION': 'VEC3', 'NORMAL': 'VEC3', 'TEXCOORD_0': 'VEC2', 'JOINTS_0': 'VEC4', 'WEIGHTS_0': 'VEC4'}
-    prim['attributes'] = {a: attr(v, types[a], 34962, a == 'POSITION') for a, v in data.items()}
+    prim['attributes'] = {a: attr(v, types[a], 34962, a == 'POSITION') for a, v in data.items() if a != 'WEIGHTS_0' or kind not in cfg.get('pack', [])}
+    if kind in cfg.get('pack', []):  # bone weights in 16 bits: half the bytes, a hundredth of a millimetre at most
+        whole = np.round(data['WEIGHTS_0'] * 65535).astype(int)
+        whole[np.arange(len(whole)), whole.argmax(1)] += 65535 - whole.sum(1)
+        i = prim['attributes']['WEIGHTS_0'] = attr(whole.astype(np.uint16), 'VEC4', 34962)
+        accs[i]['normalized'] = True
     prim['indices'] = attr(index, 'SCALAR', 34963)
     prim['targets'] = []
     for d in targets.values():

@@ -51,8 +51,8 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 17302736,
-  "highBytes": 15121320,
+  "totalBytes": 17333460,
+  "highBytes": 15203676,
   "bodies": [
     {
       "id": "walker",
@@ -5427,8 +5427,8 @@
     {
       "id": "boss",
       "file": "models/characters/cast/boss.glb",
-      "bytes": 794140,
-      "sha256": "cec3b7b2aa61f37af8595f1bf0a83f2bb797e887289dbdb509ee860a91308e20",
+      "bytes": 796360,
+      "sha256": "2edc78545f69915d0384b26b881f46a70b4b57d1b4a27476af25c5bb3940f5b2",
       "sourceSha256": "1b0b33838db04266703465fbda1e39a73ce530686bef7dfc3f1f1e0995e41fc1",
       "triangles": 8967,
       "height": 2.0,
@@ -5768,8 +5768,8 @@
       },
       "high": {
         "file": "models/characters/cast/boss_high.glb",
-        "bytes": 2427028,
-        "sha256": "58c818e229054b45e57cb5c82bac35b959839dbfe36569a4cd22b91259c365a6",
+        "bytes": 2434816,
+        "sha256": "8d894c938faeb3e2b88c53ce75e278df36335bf631427ab61d3c07ee36bc8cc0",
         "sourceSha256": "7ee3ddd81a84ad5a448bb8a4f017c9d9d8756eabc23b567b6574501a0840a670",
         "triangles": 30440,
         "headTop": 2.0,
@@ -6533,8 +6533,8 @@
     {
       "id": "ringmaster",
       "file": "models/characters/cast/ringmaster.glb",
-      "bytes": 713464,
-      "sha256": "2c2e18b614624fb57e403af2cf1ab767d1781e993c991a52164df03af835ec6a",
+      "bytes": 722804,
+      "sha256": "a46afff2dc1112c45925b35faf571660940281637342acff58f46fdbc944ffd3",
       "sourceSha256": "ea7b5fad2fb2489b39731d7415d6f05c76191cf75bdebaf84dedd3ebd1083b16",
       "triangles": 8967,
       "height": 1.98,
@@ -6894,8 +6894,8 @@
       },
       "high": {
         "file": "models/characters/cast/ringmaster_high.glb",
-        "bytes": 2214192,
-        "sha256": "17e29c68657081c522ecc83e5552184346b729ff261a7328be28b51e1c032de0",
+        "bytes": 2251308,
+        "sha256": "6e22a0bd4a87ac4dcdb13d37c0846eb21de301836b3e3d682adedbc35f222d0c",
         "sourceSha256": "bdbeaacc78d4afe69bc35b99413f9fc179757cf2a5ef7f8301140c83311292e2",
         "triangles": 30440,
         "headTop": 1.98,
@@ -10665,8 +10665,8 @@
     {
       "id": "streamer",
       "file": "models/characters/cast/streamer.glb",
-      "bytes": 906920,
-      "sha256": "0fbda3403ed7e3b6c4b3253a6c1f97ab5e08f93674ccd0060e5d2a7c8a992d5b",
+      "bytes": 919832,
+      "sha256": "3211ffd603e17357a409de90006130b699ff9f04f500e32202dc15415ddb38e1",
       "sourceSha256": "3d6063b5c90192ed3677f7f4a3fdedcbcb31cea0a5f608f3f7362b5e45945c29",
       "triangles": 8966,
       "height": 1.7,
@@ -11001,8 +11001,8 @@
       },
       "high": {
         "file": "models/characters/cast/streamer_high.glb",
-        "bytes": 2726856,
-        "sha256": "98dc39b33da0a8e9cf0899c59d72f3a543fee243c2021b638d0c5341b75cfcfa",
+        "bytes": 2750532,
+        "sha256": "a30fb31745669be0bcf8855d8fc1f8eea268a5cf708236b259b3c9de6f09ba34",
         "sourceSha256": "9db73f5aafd01004ee6d619ddf2747318f38a5ea380a58500c2fda72dff056ea",
         "triangles": 30439,
         "headTop": 1.7,
@@ -11389,8 +11389,8 @@
     {
       "id": "tourist",
       "file": "models/characters/cast/tourist.glb",
-      "bytes": 749716,
-      "sha256": "d3c66c56c05d91ae19fa955bd506f513eb40c3f5671d9a53f8681fbde2cb1bea",
+      "bytes": 755968,
+      "sha256": "3bb765bff8073e985ff3c2c41ecc4ac4dcaab364109db03e05a073a412cc70e4",
       "sourceSha256": "d3d66da8cc677ec2bf2490899605cd4a8b6d5d9c77438073cf3a5fd585dfda7b",
       "triangles": 8968,
       "height": 1.74,
@@ -11770,8 +11770,8 @@
       },
       "high": {
         "file": "models/characters/cast/tourist_high.glb",
-        "bytes": 2304988,
-        "sha256": "7fb26660a08fbbd2e586de1259f9815044c3040754b5a2a55ab59ed486df9591",
+        "bytes": 2318764,
+        "sha256": "a46c51a891cd61e1e49dfae2b90e35622662bd102c2fdf9ef41f8bd9246d05bc",
         "sourceSha256": "37cbe870d9d6bda113645a1bb3e5d33aa9e26fdc9a7ad79954c252145e14fdcf",
         "triangles": 30340,
         "headTop": 1.74,

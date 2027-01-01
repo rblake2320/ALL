@@ -162,3 +162,22 @@ it('a body without face shapes is as it was: nothing to move, and it nods when i
   expect(() => run(1)).not.toThrow();
   expect((rig.impl as unknown as { talkAngle: number }).talkAngle).toBe(0.06);
 });
+
+// The Tourist and the Streamer are sculpted with a broad grin. A reviewer saw it in every mood: the corners of the mouth have to come down.
+describe.each(CASES.filter((c) => c.body === 'tourist' || c.body === 'streamer'))('a grin gives way: $body, $detail', ({ body, detail }) => {
+  it('sad and angry bring the corners of the mouth down; before, angry pulled the grin up', async () => {
+    const { m } = await open(body, detail);
+    const cfg = JSON.parse(readFileSync(`tools/blender/cast/premium/faces/${body}.json`, 'utf8')) as { landmarks: number[][] };
+    const pos = m.geometry.attributes.position;
+    // around both corners (48 and 54 of the usual 68 face points): the light body has about one vertex a centimetre
+    const near: number[] = [];
+    for (let i = 0; i < own(m); i++) {
+      const p = at(pos, i);
+      if (p.z > 0.03 && [48, 54].some((k) => Math.hypot(p.x - cfg.landmarks[k][0], p.y - cfg.landmarks[k][1]) < 0.012)) near.push(i);
+    }
+    expect(near.length).toBeGreaterThan(1);
+    const drop = (n: string): number => -near.reduce((sum, i) => sum + at(morph(m, n), i).y, 0) / near.length;
+    expect(drop('sad'), 'sad').toBeGreaterThan(0.004);
+    expect(drop('angry'), 'angry').toBeGreaterThan(0.0005);
+  });
+});

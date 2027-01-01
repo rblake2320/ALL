@@ -39,6 +39,17 @@
    ]
   }
  },
+ "calm": {
+  "happy": 0.18,
+  "flirty": 0.2,
+  "shocked": 0.6,
+  "sad": 0.2
+ },
+ "more": {
+  "happy": {
+   "inner_brow_raiser": 0.3
+  }
+ },
  "lids": {
   "over": 1.19,
   "meet": -28,

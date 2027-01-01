@@ -211,7 +211,18 @@ def build(pos: np.ndarray, uv: np.ndarray, tri: np.ndarray, cfg: dict, donor: Do
         return s[weld]
 
     strength = cfg.get('strength', 1)  # a face much larger than life moves as far as others, not as far for its size
-    shapes = {k: carry({n: strength * a for n, a in w.items()}) for k, w in SHAPES.items()}
+    # a face sculpted with a grin or a scowl shows it in every mood unless a mood takes it back first (`calm`: how much of the pose, by mood)
+    # `more`: what a mood needs on top on this face, where the sculpted mouth is too strong for the usual amount
+    calm, more = cfg.get('calm', {}), cfg.get('more', {})
+    def mix(k: str, w: dict) -> dict:
+        out = {n: strength * a for n, a in w.items()}
+        for n, a in cfg['pose'].items():
+            if calm.get(k):
+                out[n] = out.get(n, 0) - calm[k] * a
+        for n, a in more.get(k, {}).items():
+            out[n] = out.get(n, 0) + a
+        return out
+    shapes = {k: carry(mix(k, w)) for k, w in SHAPES.items()}
 
     # the lids: positions open, half way and shut
     nx, ny = LID_GRID[kind]

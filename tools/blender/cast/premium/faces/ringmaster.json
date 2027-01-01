@@ -39,6 +39,21 @@
    ]
   }
  },
+ "calm": {
+  "happy": 0.2,
+  "sad": 0.62,
+  "angry": 0.62,
+  "disgusted": 0.65,
+  "sleepy": 0.6,
+  "focused": 0.5,
+  "flirty": 0.44
+ },
+ "more": {
+  "happy": {
+   "inner_brow_raiser": 0.6,
+   "brow_lowerer": -0.3
+  }
+ },
  "lids": {
   "off": 0.055,
   "rest": 9

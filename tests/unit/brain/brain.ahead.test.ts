@@ -115,6 +115,33 @@ describe('thinks ahead', () => {
     expect(s.state.notifications.at(-1)!.title).toBe('That did not work');
   }, 120_000);
 
+  it('a yes covers what was offered and no more: a home that changed since is not charged for more', () => {
+    const s = thinker(3, 1);
+    s.state.household.funds = 5000;
+    const stove = s.dispatch({ type: 'build', cmd: { type: 'buy', defId: 'stove_greasefire', ...findSpot(s.spatial, s.content, things(s), 'stove_greasefire')! } });
+    for (let i = 0; i < DAY && !asking(s); i++) s.step();
+    const c = asking(s)!;
+    expect(c.options[0].label).toBe('Buy for $450'); // the fridge alone
+    s.dispatch({ type: 'build', cmd: { type: 'sell', objectId: stove.id! } });
+    const funds = s.state.household.funds;
+    s.dispatch({ type: 'choice', choiceId: c.id, option: 0 });
+    expect(s.state.household.funds).toBe(funds);
+    expect(things(s).some((o) => o.defId === 'fridge_humming')).toBe(false);
+    expect(s.state.notifications.at(-1)!.title).toBe('That did not work');
+  }, 120_000);
+
+  it('the money kept aside is still kept aside when the answer comes: a reserve, and a bill that arrived meanwhile', () => {
+    for (const bill of [0, 99]) {
+      const s = thinker(3, 1);
+      for (let i = 0; i < DAY && !asking(s); i++) s.step();
+      if (bill) s.state.household.bills.push({ id: 'billx', issuedTick: s.state.tick, dueTick: s.state.tick + 3 * DAY, amount: bill, paidTick: null, stage: 0 });
+      const c = asking(s)!;
+      s.state.household.funds = 850 + KEEP + bill - 1;
+      s.dispatch({ type: 'choice', choiceId: c.id, option: 0 });
+      expect(s.state.household.funds, `bill ${bill}`).toBe(850 + KEEP + bill - 1);
+    }
+  }, 120_000);
+
   it('a furnished home with a job is left in peace; switched off or with less free will it does not ask', () => {
     const s = thinker(3, 1, 'starter');
     s.state.agents[who(s)].career = { id: 'culinary', level: 1 } as never;
@@ -148,7 +175,7 @@ describe('thinks ahead', () => {
     expect((r as { asked: unknown }).asked).toEqual({ food: -1 });
     const s = thinker(3, 1);
     const funds = s.state.household.funds;
-    for (const params of [{ want: 'gold', answer: 'buy' }, { want: 'food', answer: 'buy', agentId: 'nobody' }, {}, { want: 'income', answer: 'buy', agentId: 'nobody' }]) {
+    for (const params of [{ want: 'gold', answer: 'buy' }, { want: 'food', answer: 'buy', agentId: 'nobody', items: 'fridge_humming,stove_greasefire' }, { want: 'fresh', answer: 'buy' }, {}, { want: 'income', answer: 'buy', agentId: 'nobody' }]) {
       s.state.choices.push({ id: 'cx', tick: 0, title: 'x', text: 'x', agentId: null, options: [{ label: 'x', effect: AHEAD_EFFECT, params, tooltip: null }], expiresTick: 1e9, defaultOption: 0 } as never);
       s.dispatch({ type: 'choice', choiceId: 'cx', option: 0 });
       run(s, 1);

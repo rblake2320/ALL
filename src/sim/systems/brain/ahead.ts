@@ -4,7 +4,7 @@
  */
 import type { SimContext } from '../../contracts';
 import { TICK_MINUTES, type AgentState, type ObjectState } from '../../types';
-import { AHEAD, ASK_AGAIN_DAYS, ASK_MINUTES, KEEP, KEEP_NICE, WANTS, findSpot, missingFor, type Spot } from '../../../shared/foresight';
+import { AHEAD, ASK_AGAIN_DAYS, ASK_MINUTES, KEEP, KEEP_NICE, WANTS, findSpot, missingFor, type Spot, type Want } from '../../../shared/foresight';
 import { homeRegionIdOf } from '../../../shared/town';
 
 export const AHEAD_EFFECT = 'brain_ahead';
@@ -21,6 +21,9 @@ const owing = (ctx: SimContext): number => (ctx.state.household.bills ?? []).red
 const priceOf = (ctx: SimContext, ids: readonly string[]): number => ids.reduce((n, id) => n + (ctx.content.objects[id]?.price ?? 0), 0);
 const nameOf = (ctx: SimContext, ids: readonly string[]): string => ids.map((id) => ctx.content.objects[id]?.name ?? id).join(' and ');
 const membersAtHome = (ctx: SimContext): number => ctx.state.household.memberIds.filter((id) => ctx.agent(id)).length;
+
+/** What may be spent on this want: never the bills that are owed, nor the last money. */
+const spareFor = (ctx: SimContext, w: Want): number => ctx.state.household.funds - owing(ctx) - (w.nice ? KEEP_NICE : KEEP);
 
 /** Where everything on the list would stand, or null when one of them fits nowhere. */
 function spotsFor(ctx: SimContext, ids: readonly string[], belongs: readonly string[]): Spot[] | null {
@@ -72,7 +75,8 @@ export function thinkAhead(ctx: SimContext, a: AgentState): void {
   for (const w of WANTS) {
     const asked = s.asked && Object.prototype.hasOwnProperty.call(s.asked, w.id) ? s.asked[w.id] : 0;
     if (asked < 0 || (asked > 0 && day - asked < ASK_AGAIN_DAYS)) continue;
-    const option = (label: string, answer: string, tooltip: string | null) => ({ label, effect: AHEAD_EFFECT, params: { want: w.id, answer, agentId: a.id }, tooltip });
+    const offered = w.job ? [] : missingFor(w, ctx.content, things, membersAtHome(ctx)) ?? [];
+    const option = (label: string, answer: string, tooltip: string | null) => ({ label, effect: AHEAD_EFFECT, params: { want: w.id, answer, agentId: a.id, items: w.job ? '' : offered.join(',') }, tooltip });
     const ask = (text: string, yes: ReturnType<typeof option>): void => {
       ctx.offerChoice({
         title: w.title,
@@ -94,10 +98,10 @@ export function thinkAhead(ctx: SimContext, a: AgentState): void {
       ask(`${w.why} I would look for work in ${job.name}. Shall I?`, option('Find a job', 'buy', 'You can change or quit it at any time.'));
       return;
     }
-    const ids = missingFor(w, ctx.content, things, membersAtHome(ctx));
-    if (!ids || ids.length === 0) continue;
+    const ids = offered;
+    if (ids.length === 0) continue;
     const cost = priceOf(ctx, ids);
-    const spare = ctx.state.household.funds - owing(ctx) - (w.nice ? KEEP_NICE : KEEP);
+    const spare = spareFor(ctx, w);
     const room = spotsFor(ctx, ids, w.near) !== null;
     const what = nameOf(ctx, ids);
     thought();
@@ -134,10 +138,13 @@ export function answered(ctx: SimContext, _ec: unknown, params: Record<string, u
   }
   const ids = missingFor(w, ctx.content, homeThings(ctx), membersAtHome(ctx)) ?? [];
   if (ids.length === 0) return;
+  // the yes was for these things at this price: if more is missing by now, ask again another day rather than charge for it
+  const agreed = typeof params.items === 'string' ? params.items.split(',') : [];
+  if (ids.some((id) => !agreed.includes(id))) return no('The home has changed since I asked. I will look again tomorrow.');
   const what = nameOf(ctx, ids);
   const spots = spotsFor(ctx, ids, w.near);
   if (!spots) return no(`There is no good place any more: ${what}.`);
-  if (ctx.state.household.funds < priceOf(ctx, ids)) return no(`There is not enough money any more: ${what}.`);
+  if (spareFor(ctx, w) < priceOf(ctx, ids)) return no(`There is not enough money any more, with the bills kept aside: ${what}.`);
   let first: string | null = null;
   for (let i = 0; i < ids.length; i++) {
     const r = ctx.build?.({ type: 'buy', defId: ids[i], x: spots[i].x, z: spots[i].z, rot: spots[i].rot });

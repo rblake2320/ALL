@@ -1,6 +1,6 @@
 /**
  * Selected-zombie panel (bottom-left): portrait, name, mood, current activity, phone/focus/collapse, and the
- * eight detail tabs (Needs, Mood, Skills, Jobs (W-124), Career, Relationships, Aspiration, Info).
+ * nine detail tabs (Needs, Mood, Skills, Brain, Jobs (W-124), Career, Relationships, Aspiration, Info).
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -21,12 +21,14 @@ import { memberState } from '../household/HouseholdBar';
 import { MoodTab, NeedsTab, SkillsTab } from './tabsA';
 import { AspirationTab, CareerTab, InfoTab, RelationshipsTab } from './tabsB';
 import { JobsTab } from './JobsTab';
+import { BrainTab } from './BrainTab';
 import './agent.css';
 
 const TAB_ICON: Record<AgentTab, string> = {
   needs: 'vitality',
   mood: 'mood',
   skills: 'skills',
+  brain: 'brain',
   jobs: 'check',
   career: 'career',
   relationships: 'relationships',
@@ -121,6 +123,7 @@ export function AgentPanel() {
   const activityIcon: HudIconName | string = state === 'atWork' ? 'work' : state === 'crumbled' ? 'skull' : summary.activityIcon ?? (state === 'asleep' ? 'zzz' : 'dots');
   const tab = ui.agentTab;
   const collapsed = ui.agentCollapsed;
+  const ready = safe('brain.ready', () => { const b = sim.brain?.(id); return !!b && b.full && b.more; }, false);
   const panelId = 'hud-agent';
   return (
     <section ref={sectionRef} class={`hud-agent ui-panel ui-panel--ornate ui-interactive${collapsed ? ' is-collapsed' : ''}`} aria-label={summary.name} data-hint-anchor="agent-panel agent zombie-panel" data-hud-region="30">
@@ -190,7 +193,7 @@ export function AgentPanel() {
               hudStore.set({ agentTab: t });
               game.playUi('uiTab');
             }}
-            tabs={AGENT_TABS.map((t) => ({ id: t, label: ht(`tab.${t}`), icon: TAB_ICON[t], anchor: `tab-${t}` }))}
+            tabs={AGENT_TABS.map((t) => ({ id: t, label: t === 'brain' && ready ? ht('brain.tab.full') : ht(`tab.${t}`), icon: TAB_ICON[t], anchor: `tab-${t}`, badge: t === 'brain' && ready ? <span class="hud-brain__dot" /> : undefined }))}
           />
           <div ref={bodyRef} class="hud-agent__body ui-tabpanel hud-ofl-y" role="tabpanel" id={`${panelId}-panel-${tab}`} aria-labelledby={`${panelId}-tab-${tab}`} key={tab}>
             <TabBody game={game} tab={tab} summary={summary} />
@@ -209,6 +212,8 @@ function TabBody({ game, tab, summary }: { game: GameController; tab: AgentTab; 
       return <MoodTab game={game} summary={summary} />;
     case 'skills':
       return <SkillsTab game={game} summary={summary} />;
+    case 'brain':
+      return <BrainTab game={game} summary={summary} />;
     case 'jobs':
       return <JobsTab game={game} summary={summary} />;
     case 'career':

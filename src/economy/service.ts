@@ -636,6 +636,16 @@ export class EconomyService implements EconomyFacade {
     }
   }
 
+  private tasksDone: { key: string; title: string }[] = [];
+
+  /** Daily and weekly tasks done since the last call (the played world's Brain Tanks count them; src/game/frame.ts). */
+  takeTasksDone(): { key: string; title: string }[] {
+    if (this.tasksDone.length === 0) return [];
+    const t = this.tasksDone;
+    this.tasksDone = [];
+    return t;
+  }
+
   /** Per-frame hook for the played world: periodic state evaluation + throttled persistence. Never throws. */
   onFrame(sim: SimLike | null): void {
     if (!this._ready || this.disposed) return;
@@ -821,6 +831,7 @@ export class EconomyService implements EconomyFacade {
   }
 
   private enqueueDaily(g: GrantDue): void {
+    if (g.source !== 'streak') this.tasksDone = [...this.tasksDone, { key: g.key, title: g.title ?? g.reason }].slice(-16);
     this.enqueue({ key: g.key, bones: g.bones, reason: g.reason, source: g.source, attempts: 0, quiet: false });
   }
 

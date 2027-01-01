@@ -17,6 +17,7 @@ import { questSystems } from './systems/quests';
 import { jobSystems } from './systems/jobs';
 import { petSystems } from './systems/pets';
 import { homeServicesSystems } from './systems/homeServices';
+import { brainSystems } from './systems/brain';
 import {
   createNewWorldWith,
   createSimulationWith,
@@ -45,7 +46,7 @@ export function loadContent(): ContentRegistry {
  * observes and never feeds back).
  */
 export function allSystems(): SimSystem[] {
-  return [...homeSystems, ...peopleSystems, ...jobSystems, ...petSystems, ...homeServicesSystems, ...questSystems];
+  return [...homeSystems, ...peopleSystems, ...jobSystems, ...petSystems, ...homeServicesSystems, ...questSystems, ...brainSystems];
 }
 
 const deps: EngineDeps = {

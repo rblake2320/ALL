@@ -60,10 +60,12 @@ function healFunds(eng: Engine): number {
 
 /** W-124: queue params key that marks a household-job run (src/sim/systems/jobs). */
 export const JOB_PARAM = 'jobId';
+/** Queue params key that marks a habit of the Brain Tank (src/sim/systems/brain). */
+export const HABIT_PARAM = 'habitId';
 
-/** The run whose effects / hooks are executing right now is a household-job run. */
+/** The run whose effects / hooks are executing right now is a household-job run or a habit: neither ever spends money. */
 function spendingRunIsJob(eng: Engine): boolean {
-  const isJob = (r: { params?: Record<string, unknown> } | null | undefined) => !!r && !!r.params && typeof r.params[JOB_PARAM] === 'string';
+  const isJob = (r: { params?: Record<string, unknown> } | null | undefined) => !!r && !!r.params && (typeof r.params[JOB_PARAM] === 'string' || typeof r.params[HABIT_PARAM] === 'string');
   if (eng.currentRunUid !== null && eng.currentRunUid !== undefined) {
     for (const id of eng.state.household.memberIds) {
       const a = eng.state.agents[id];

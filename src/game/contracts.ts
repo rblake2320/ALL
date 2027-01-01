@@ -276,6 +276,8 @@ export interface GameController {
   pet(cmd: import('../sim/contracts').PetCommand): CommandResult;
   /** Home services (Hearth upgrades, Wardrobe, Embalming respec, Crypt Vault): one ordinary journaled `home` command; the homeServices system validates it. */
   home(cmd: import('../sim/contracts').HomeCommand): CommandResult;
+  /** The Brain Tank: spend a full one, switch a habit on or off. One ordinary journaled `brain` command; the brain system validates it. */
+  brain(cmd: import('../sim/contracts').BrainCommand): CommandResult;
   /** Command wrappers so the UI never dispatches to the sim directly. */
   buyReward(agentId: AgentId, rewardId: string): CommandResult;
   renameHousehold(name: string): CommandResult;

@@ -88,6 +88,7 @@ const MEMBERS = {
   job: 'method',
   pet: 'method',
   home: 'method',
+  brain: 'method',
   buyReward: 'method',
   renameHousehold: 'method',
   markNotificationsRead: 'method',
@@ -186,7 +187,7 @@ describe('GameController contract: member inventory', () => {
     }
     expect(missing).toEqual([]);
     expect(wrongKind).toEqual([]);
-    expect(Object.keys(MEMBERS).length).toBe(121); // world walkTo plus home services plus own characters plus game modes; exhaustive via satisfies
+    expect(Object.keys(MEMBERS).length).toBe(122); // the Brain Tank, world walkTo plus home services plus own characters plus game modes; exhaustive via satisfies
   });
 });
 

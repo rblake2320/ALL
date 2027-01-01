@@ -1,4 +1,5 @@
 /** Read-only views for the UI (SimulationAPI). Delegates to systems with engine fallbacks. */
+import { HABIT_PARAM } from './context';
 import type {
   AgentSummary,
   AspirationView,
@@ -220,6 +221,7 @@ export function queueViewOf(eng: Engine, agent: AgentState): QueueView[] {
       progress,
       cancellable: playerCancellable(eng, run),
       source: run.source,
+      ...(typeof run.params?.[HABIT_PARAM] === 'string' ? { habit: true as const } : {}),
     });
   }
   for (const q of agent.queue) {
@@ -232,6 +234,7 @@ export function queueViewOf(eng: Engine, agent: AgentState): QueueView[] {
       progress: 0,
       cancellable: !!def && q.interactionId !== ENGINE_INTERACTIONS.exitLot,
       source: q.source,
+      ...(typeof q.params?.[HABIT_PARAM] === 'string' ? { habit: true as const } : {}),
     });
   }
   return out;

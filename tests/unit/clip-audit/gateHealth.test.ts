@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { judgeEvaluation } from '../../../tools/clip-audit/gate';
-import type { Evaluation } from '../../../tools/clip-audit/audit';
+import { lookName, type Evaluation } from '../../../tools/clip-audit/audit';
+import { GATE_LOOKS, LOOK_HALVES } from './gate';
 
 describe('sampled gate measurement health', () => {
   it.each([NaN, Infinity, -Infinity])('rejects a nonfinite penetration (%s)', (value) => {
@@ -17,5 +20,13 @@ describe('sampled gate measurement health', () => {
     const e: Evaluation = { key: 'floor:read+book', look: 'waitress@h0.5', clip: 'read', verdict: 'PASS', times: [NaN],
       checks: [{ name: 'pen:item-body', value: 0, verdict: 'PASS', detail: '', t: NaN }] };
     expect(judgeEvaluation(e).failures.length).toBeGreaterThan(0);
+  });
+  it('deals every look to exactly one half, and every half of the slot and floor parts has its file', () => {
+    expect(LOOK_HALVES.flat().map(lookName).sort()).toEqual(GATE_LOOKS.map(lookName).sort());
+    for (const part of ['slotsA', 'slotsB', 'floor']) for (const h of LOOK_HALVES.keys()) {
+      const file = readFileSync(join(__dirname, `gate-${part}${h + 1}.test.ts`), 'utf8');
+      expect(file).toContain(`gateScenarios('${part}')`);
+      expect(file).toContain(`LOOK_HALVES[${h}]`);
+    }
   });
 });

@@ -10,7 +10,7 @@
  */
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { evaluate } from '../../../tools/clip-audit/audit';
+import { evaluate, lookName } from '../../../tools/clip-audit/audit';
 import { buildMatrix, type SlotScenario } from '../../../tools/clip-audit/scenarios';
 import { readGlb } from '../models/glbReader';
 import { fullGate, GATE_LOOKS } from './gate';
@@ -23,10 +23,8 @@ const MODELS = join(__dirname, '..', '..', '..', 'public', 'assets', 'models', '
  * fridge, his hand reaches into the leaf. 130 degrees instead of 125 takes off only 1 to 5 mm; the movement has to change (W-205).
  */
 const KNOWN_MM: Readonly<Record<string, number>> = {
-  'slot:fridge_humming#front:clean boss@h0.5': 50,
-  'slot:fridge_humming#front:clean boss@h0.5,low': 44,
-  'slot:fridge_cryo#front:clean boss@h0.5': 31,
-  'slot:fridge_cryo#front:clean boss@h0.5,low': 34,
+  'slot:fridge_humming#front:clean boss@h0.5': 40,
+  'slot:fridge_humming#front:clean boss@h0.5,low': 58,
 };
 
 describe('fridge doors open away from the user (W-073 D1)', () => {
@@ -53,22 +51,20 @@ describe('fridge doors open away from the user (W-073 D1)', () => {
   });
 
   // the audit part runs with the full gate (`npm run clip:gate`), like the other gate suites; the angle is checked always
-  it.skipIf(!fullGate).each(FRIDGES)('%s: with the door open, no interaction puts the body deeper than 15 mm into the door leaf, known contacts capped', async (id) => {
+  it.skipIf(!fullGate).each(FRIDGES.flatMap((id) => GATE_LOOKS.map((look) => [id, lookName(look), look] as const)))('%s, %s: with the door open, no interaction puts the body deeper than 15 mm into the door leaf, known contacts capped', async (id, _name, look) => {
     const scenarios = buildMatrix().filter((s): s is SlotScenario => s.kind === 'slot' && s.objectId === id);
     expect(scenarios.length).toBeGreaterThan(0);
     const rows: string[] = [];
     const deep: string[] = [];
     for (const sc of scenarios) {
-      for (const look of GATE_LOOKS) {
-        const ev = await evaluate(sc, look, { times: 6, rot: 0 });
-        for (const c of ev.checks) {
-          if (!/door_leaf/.test(c.detail)) continue;
-          rows.push(`${sc.key} ${ev.look} ${c.name} ${c.value.toFixed(1)} mm ${c.detail}`);
-          if (c.value > (KNOWN_MM[`${sc.key} ${ev.look}`] ?? 15)) deep.push(rows[rows.length - 1]!);
-        }
+      const ev = await evaluate(sc, look, { times: 6, rot: 0 });
+      for (const c of ev.checks) {
+        if (!/door_leaf/.test(c.detail)) continue;
+        rows.push(`${sc.key} ${ev.look} ${c.name} ${c.value.toFixed(1)} mm ${c.detail}`);
+        if (c.value > (KNOWN_MM[`${sc.key} ${ev.look}`] ?? 15)) deep.push(rows[rows.length - 1]!);
       }
     }
-    console.log(`[fridge-door] ${scenarios.length} scenarios; door-leaf contacts:\n${rows.join('\n') || '(none)'}`);
+    console.log(`[fridge-door] ${id} ${lookName(look)}: ${scenarios.length} scenarios; door-leaf contacts:\n${rows.join('\n') || '(none)'}`);
     expect(deep).toEqual([]);
   }, 600000);
 });

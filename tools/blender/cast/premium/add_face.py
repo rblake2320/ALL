@@ -12,7 +12,7 @@ The sculpts have no eyelids. Each eye gets two shells on the sphere of its eyeba
 vertices in straight lines, so the way round the ball takes two: `blink` (open to shut) and `lidArc` (the bulge half way), which the game
 weighs c and 4c(1-c) for a lid that is c shut.
 
-Everything else in the file stays as it is. Running it again replaces the face.
+The eyes follow the bones as one piece with their lids. Everything else in the file stays as it is. Running it again replaces the face.
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ LID_MEET, LID_REST = -12, {'high': 1.5, 'low': 7}
 LID_GRID = {'high': (12, 6), 'low': (8, 4)}
 #: Radius of the shells over the eyeball's: flat triangles cut inside a ball, the coarse ones deeper. The sides go under its surface.
 LID_GAP = {'high': 1.045, 'low': 1.075}
-LID_SIDE = 76  # degrees to either side of straight ahead
+LID_SIDE, LID_PAST = 76, 40  # degrees to either side of straight ahead at most, and past the corner of the eye
 
 
 def die(msg: str) -> None:
@@ -73,7 +73,8 @@ def array(j, blob, i):
     v = j['bufferViews'][a['bufferView']]
     o = v.get('byteOffset', 0) + a.get('byteOffset', 0)
     w = WIDTH[a['type']]
-    return np.frombuffer(blob, DT[a['componentType']], a['count'] * w, o).reshape(-1, w).copy()
+    v = np.frombuffer(blob, DT[a['componentType']], a['count'] * w, o).reshape(-1, w).copy()
+    return (v / np.float32(65535)).astype(np.float32) if a.get('normalized') else v
 
 
 def write(path: str, j, blob: bytes) -> None:
@@ -151,17 +152,23 @@ def build(pos: np.ndarray, uv: np.ndarray, tri: np.ndarray, cfg: dict, donor: Do
         return np.array(h[0]), h[2]
 
     # the eyeballs
-    eyes, lock = {}, np.zeros(n, bool)
+    eyes, balls, lock = {}, [], np.zeros(n, bool)
     for side, e in cfg['eyes'].items():
         (cx, cy), (hx, hy) = e['at'], e['half']
         ring = np.array([hit(cx + hx * .8 * u * math.cos(a), cy + hy * .8 * u * math.sin(a))[0]
                          for u in (.2, .5, .8, 1) for a in np.linspace(0, math.tau, 16, endpoint=False)])
-        c, r = fit_sphere(ring)
-        off = float(np.abs(np.linalg.norm(ring - c, axis=1) - r).max())
+        if 'ball' in e:  # measured on the detailed version, or under a brow that covers half of it
+            c, r = np.array(e['ball'][:3]), e['ball'][3]
+            off = float(np.median(np.abs(np.linalg.norm(ring - c, axis=1) - r)))
+        else:
+            c, r = fit_sphere(ring)
+            off = float(np.abs(np.linalg.norm(ring - c, axis=1) - r).max())
         if off > 0.0015:
             die(f'eye {side} is not round: {off * 1000:.1f} mm off a sphere')
         eyes[side] = (c, r)
-        lock |= (((pos[:, 0] - cx) / hx) ** 2 + ((pos[:, 1] - cy) / hy) ** 2 < 1) & (np.abs(np.linalg.norm(pos - c, axis=1) - r) < .006)
+        on = (((pos[:, 0] - cx) / hx) ** 2 + ((pos[:, 1] - cy) / hy) ** 2 < 1) & (np.abs(np.linalg.norm(pos - c, axis=1) - r) < .006)
+        balls.append(np.where((((pos[:, 0] - cx) / hx) ** 2 + ((pos[:, 1] - cy) / hy) ** 2 < 1.35 ** 2) & (np.abs(np.linalg.norm(pos - c, axis=1) - r) < .02))[0])
+        lock |= on
 
     # the model's head in the pose of this face, bent onto it
     base = donor.rest + donor.move(cfg['pose'])
@@ -203,23 +210,38 @@ def build(pos: np.ndarray, uv: np.ndarray, tri: np.ndarray, cfg: dict, donor: Do
             s = np.where(held[:, None], s, .5 * s + .5 * t / np.maximum(count, 1))
         return s[weld]
 
-    shapes = {k: carry(w) for k, w in SHAPES.items()}
+    strength = cfg.get('strength', 1)  # a face much larger than life moves as far as others, not as far for its size
+    # a face sculpted with a grin or a scowl shows it in every mood unless a mood takes it back first (`calm`: how much of the pose, by mood)
+    # `more`: what a mood needs on top on this face, where the sculpted mouth is too strong for the usual amount
+    calm, more = cfg.get('calm', {}), cfg.get('more', {})
+    def mix(k: str, w: dict) -> dict:
+        out = {n: strength * a for n, a in w.items()}
+        for n, a in cfg['pose'].items():
+            if calm.get(k):
+                out[n] = out.get(n, 0) - calm[k] * a
+        for n, a in more.get(k, {}).items():
+            out[n] = out.get(n, 0) + a
+        return out
+    shapes = {k: carry(mix(k, w)) for k, w in SHAPES.items()}
 
     # the lids: positions open, half way and shut
     nx, ny = LID_GRID[kind]
-    over = LID_GAP[kind]
     px, py, pr = cfg['lidSkin']
     lid = {k: [] for k in ('open', 'half', 'shut', 'uv')}
     faces = []
     for side, (c, r) in eyes.items():
-        edge_up = math.degrees(math.asin(min(1, cfg['eyes'][side]['half'][1] / r))) + LID_REST[kind]
-        for lo, hi, turn in ((LID_MEET - 2, edge_up + 8, edge_up - LID_MEET + 2), (-edge_up - 8, LID_MEET + 2, -edge_up - LID_MEET - 2)):
+        reach = min(LID_SIDE, math.degrees(math.asin(min(1, cfg['eyes'][side]['half'][0] / r))) + LID_PAST)
+        own = cfg.get('lids', {})  # what an eye of another build needs: where the lids meet, how deep they rest, how far both, or the upper one, stand off
+        meet = own.get('meet', LID_MEET)
+        edge_up = math.degrees(math.asin(min(1, cfg['eyes'][side]['half'][1] / r))) + own.get('rest', LID_REST[kind])
+        stand = LID_GAP[kind] + own.get('off', 0)
+        for over, lo, hi, turn in ((own.get('over', stand), meet - 2, edge_up + 8, edge_up - meet + 2), (stand, -edge_up - 8, meet + 2, -edge_up - meet - 2)):
             start = len(lid['shut'])
             for i in range(ny):
                 el = lo + (hi - lo) * i / (ny - 1)
                 for h in range(nx):
-                    az = math.radians(LID_SIDE * (2 * h / (nx - 1) - 1))
-                    gap = over - (over - .985) * float(ramp(48, LID_SIDE, abs(math.degrees(az))))
+                    az = math.radians(reach * (2 * h / (nx - 1) - 1))
+                    gap = over - (over - .985) * float(ramp(reach - 28, reach, abs(math.degrees(az))))
                     for key, t in (('shut', 0), ('half', .5), ('open', 1)):
                         e = math.radians(el + turn * t)
                         lid[key].append(c + r * gap * np.array([math.sin(az), math.cos(az) * math.sin(e), math.cos(az) * math.cos(e)]))
@@ -237,7 +259,29 @@ def build(pos: np.ndarray, uv: np.ndarray, tri: np.ndarray, cfg: dict, donor: Do
         die('lidSkin crosses a texture seam; choose another patch')
     centre = np.repeat([eyes[s][0] for s in eyes for _ in range(2)], nx * ny, axis=0)
     return {'shapes': shapes, 'lid': lid, 'faces': np.array(faces), 'normal': (lid['shut'] - centre) / np.linalg.norm(lid['shut'] - centre, axis=1)[:, None],
-            'moved': int((follow > .5).sum())}
+            'moved': int((follow > .5).sum()), 'balls': balls}
+
+
+def stiff_eyes(joints: np.ndarray, weights: np.ndarray, balls: list, lids: int, head: int) -> tuple:
+    """An eye and its lids follow the same bones in the same shares. Where a head partly follows the neck the ball would else bend and slip out from
+    under its lids. Changes the weights of the eyes in place; gives those of the `lids` new points."""
+    bone, share = np.zeros((lids, 4), joints.dtype), np.zeros((lids, 4), np.float32)
+    each = lids // len(balls)
+    for e, own in enumerate(balls):
+        full = np.zeros(max(int(joints.max()), head) + 1)
+        for k in range(4):
+            np.add.at(full, joints[own, k].astype(int), weights[own, k].astype(float))
+        top = np.argsort(-full, kind='stable')[:4]
+        w = full[top] / max(full.sum(), 1e-9)
+        w[w < .01] = 0
+        stiff = not len(own) or full[head] / full.sum() > .995
+        if stiff:
+            top, w = np.array([head, 0, 0, 0]), np.array([1., 0, 0, 0])
+        else:
+            top, w = np.where(w > 0, top, 0), w / w.sum()
+            joints[own], weights[own] = top, w
+        bone[e * each:(e + 1) * each], share[e * each:(e + 1) * each] = top, w
+    return bone, share
 
 
 def has_face(body: str) -> bool:
@@ -266,16 +310,17 @@ def add(path: str, body: str, donor: Donor) -> dict:
     f = build(data['POSITION'].astype(float), data['TEXCOORD_0'].astype(float), tri.astype(int), cfg, donor, kind)
     k = len(f['lid']['open'])
     joints = [j['nodes'][i]['name'] for i in j['skins'][0]['joints']]
-    bone = np.zeros((k, 4), data['JOINTS_0'].dtype)
-    bone[:, 0] = joints.index('head')
-    full = np.zeros((k, 4), np.float32)
-    full[:, 0] = 1
+    bone, full = stiff_eyes(data['JOINTS_0'], data['WEIGHTS_0'], f['balls'], k, joints.index('head'))
     data['POSITION'] = np.r_[data['POSITION'], f['lid']['open'].astype(np.float32)]
     data['NORMAL'] = np.r_[data['NORMAL'], f['normal'].astype(np.float32)]
     data['TEXCOORD_0'] = np.r_[data['TEXCOORD_0'], f['lid']['uv'].astype(np.float32)]
     data['JOINTS_0'], data['WEIGHTS_0'] = np.r_[data['JOINTS_0'], bone], np.r_[data['WEIGHTS_0'], full]
     index = np.r_[index, (f['faces'] + n).reshape(-1, 1).astype(index.dtype)]
     none = np.zeros((k, 3))
+    # a point that moves less than nobody can see stays where it is (`still`, mm): loose hair beside a face is most of a file's weight
+    still = cfg.get('still', {}).get(kind, 0) / 1000
+    for d in f['shapes'].values():
+        d[np.linalg.norm(d, axis=1) < still] = 0
     targets = {name: np.r_[d, none] for name, d in f['shapes'].items()}
     targets['blink'][n:] = f['lid']['shut'] - f['lid']['open']
     targets['lidArc'] = np.r_[np.zeros((n, 3)), f['lid']['half'] - (f['lid']['open'] + f['lid']['shut']) / 2]
@@ -304,7 +349,12 @@ def add(path: str, body: str, donor: Donor) -> dict:
         return len(accs) - 1
 
     types = {'POSITION': 'VEC3', 'NORMAL': 'VEC3', 'TEXCOORD_0': 'VEC2', 'JOINTS_0': 'VEC4', 'WEIGHTS_0': 'VEC4'}
-    prim['attributes'] = {a: attr(v, types[a], 34962, a == 'POSITION') for a, v in data.items()}
+    prim['attributes'] = {a: attr(v, types[a], 34962, a == 'POSITION') for a, v in data.items() if a != 'WEIGHTS_0' or kind not in cfg.get('pack', [])}
+    if kind in cfg.get('pack', []):  # bone weights in 16 bits: half the bytes, a hundredth of a millimetre at most
+        whole = np.round(data['WEIGHTS_0'] * 65535).astype(int)
+        whole[np.arange(len(whole)), whole.argmax(1)] += 65535 - whole.sum(1)
+        i = prim['attributes']['WEIGHTS_0'] = attr(whole.astype(np.uint16), 'VEC4', 34962)
+        accs[i]['normalized'] = True
     prim['indices'] = attr(index, 'SCALAR', 34963)
     prim['targets'] = []
     for d in targets.values():

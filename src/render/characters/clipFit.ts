@@ -217,6 +217,28 @@ const LEVELS = 12;
 /** The value below which this part of a sorted row lies. */
 const upTo = (row: readonly number[], part: number): number => row[Math.min(row.length - 1, Math.floor(row.length * part))];
 
+/** How many of a mesh's vertices are its skin: the eyelids of a living face come after them, and lie inside the head while the eyes are open. */
+export const skinCount = (mesh: THREE.Object3D): number => {
+  const n = (mesh.userData as { face?: { vertices?: unknown } }).face?.vertices;
+  return typeof n === 'number' && n > 0 ? n : Infinity;
+};
+
+/**
+ * The vertices of a mesh by the place they are at, in an order that depends on the places alone. A file stores a place once
+ * for every piece of the texture that meets there, and in any order; where the seams of the texture run must not change how
+ * the body moves.
+ */
+export function places(p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, count = p.count): number[][] {
+  const order = Array.from({ length: Math.min(count, p.count) }, (_, i) => i).sort((a, b) => p.getX(a) - p.getX(b) || p.getY(a) - p.getY(b) || p.getZ(a) - p.getZ(b) || a - b);
+  const out: number[][] = [];
+  for (const i of order) {
+    const j = out[out.length - 1]?.[0];
+    if (j !== undefined && p.getX(i) === p.getX(j) && p.getY(i) === p.getY(j) && p.getZ(i) === p.getZ(j)) out[out.length - 1].push(i);
+    else out.push([i]);
+  }
+  return out;
+}
+
 function girthOf(root: THREE.Object3D, skeleton: Skeleton, points: ReadonlyMap<string, V[]>): Girth | null {
   const bone = (n: string): THREE.Object3D | undefined => root.getObjectByName(n);
   const joints = ['pelvis', 'spine', 'chest', 'neck'].flatMap((n) => (bone(n) && skeleton.index.has(n) ? [{ i: skeleton.index.get(n)!, bone: bone(n)!, at: bone(n)!.getWorldPosition(new Vector3()) }] : []));
@@ -338,9 +360,9 @@ export function handSkin(root: THREE.Object3D): Map<string, HandSkin> {
   root.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || !mesh.skeleton?.bones.some((b) => b && FINGER_BONE.test(b.name))) return;
-    const { skinIndex: si, skinWeight: sw } = mesh.geometry.attributes;
+    const { position: p, skinIndex: si, skinWeight: sw } = mesh.geometry.attributes;
     const part = mesh.skeleton.bones.map((b) => FINGER_BONE.exec(b?.name ?? '')?.[2] ?? /^hand_([LR])$/.exec(b?.name ?? '')?.[1]);
-    for (let i = 0; i < si.count; i++) {
+    for (const [i] of places(p as THREE.BufferAttribute, skinCount(mesh))) {
       let k = 0;
       for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
       const side = part[si.getComponent(i, k)];
@@ -447,7 +469,8 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
     if (!p || !si || !sw) return;
     const names = mesh.skeleton.bones.map((b) => b?.name ?? '');
     const toBone = mesh.skeleton.boneInverses.map((inv) => m.clone().multiplyMatrices(inv, mesh.bindMatrix));
-    for (let i = 0; i < p.count; i++) {
+    for (const same of places(p as THREE.BufferAttribute, skinCount(mesh))) {
+      const i = same[0];
       let k = 0;
       for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
       const b = si.getComponent(i, k);
@@ -460,7 +483,9 @@ export function measureFitBody(root: THREE.Object3D, use: (mesh: THREE.Object3D)
       list.push(place);
       if (BENDS.test(name)) from.set(place, () => softly(p as THREE.BufferAttribute, si as THREE.BufferAttribute, sw as THREE.BufferAttribute, i, names, toBone, skeleton.index));
       if (!no || !HAS_ROOM.includes(name)) continue;
-      n.fromBufferAttribute(no as THREE.BufferAttribute, i).transformDirection(toBone[b]);
+      n.set(0, 0, 0);
+      for (const t of same) n.add(V1.fromBufferAttribute(no as THREE.BufferAttribute, t));
+      n.transformDirection(toBone[b]);
       let cells = skins.get(name);
       if (!cells) skins.set(name, (cells = new Map()));
       const cell = `${Math.round(v.x / APART)} ${Math.round(v.y / APART)} ${Math.round(v.z / APART)}`;

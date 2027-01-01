@@ -48,7 +48,13 @@ export function frame(c: Core, dtSec: number, now: number, background: boolean):
     slowTick(c, now);
   }
   c.saveFlow.tick(); // autosave interval + journal batching + event-driven saves
-  if (c.economy && session && c.screen === 'game') c.guard('economy.frame', () => c.economy?.onFrame(session.sim));
+  if (c.economy && session && c.screen === 'game') {
+    c.guard('economy.frame', () => c.economy?.onFrame(session.sim));
+    // a daily or weekly task belongs to the profile; the world it was done in hears of it by a journaled command, once
+    c.guard('brain.tasks', () => {
+      for (const t of c.economy?.takeTasksDone?.() ?? []) if (session.sim.state.brain) session.dispatch({ type: 'brain', action: 'task', key: t.key, title: t.title });
+    });
+  }
   if (session && c.screen === 'game' && !c.hidden) session.addPlayTime(dt * 1000);
   const behindLoading = c.screen === 'boot' || c.screen === 'loading';
   // a fight covers the whole window with its own picture: drawing the world behind it would only cost frame rate

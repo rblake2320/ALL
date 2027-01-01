@@ -18,7 +18,7 @@ is no longer `todo`, it's taken.
 |---|---|---|
 | **W-081** CI hygiene | Bump GitHub Actions to their Node-24 majors and pin the Ubuntu runner | `.github/workflows/*.yml` updated; CI green on the PR |
 | **W-089** naming | Rename `footprint` in the L2 `manifest.levels.json` to `outline` / `tileFootprint` (decision D-043) | Every reader updated; `npm test` green; no other manifest changed |
-| **Blender pin** | Add a toolchain pin file recording the exact Blender version the asset scripts are built with, and check it in `tests/unit/models/pipeline.test.ts` | CONTRIBUTING and this kit point to the file; the test fails on a version mismatch |
+| **W-209** store pictures | `npm run verify:assets` warns about 31 pictures in `public/assets/ui/cast` and `public/assets/ui/premium` that no manifest lists. List them with size and SHA-256, like every other asset | The command ends with 0 warnings; a test fails when a picture is missing from the list |
 
 ## Bigger, but well specified
 
@@ -26,6 +26,6 @@ is no longer `todo`, it's taken.
 |---|---|---|
 | **W-087** input settings | Key rebinding with conflict detection and reset, persisted per profile | Workboard row W-087 |
 | **W-034** seasons | Seasons, weather and holidays (Halloween first) | [systems/seasons-weather-holidays.md](../systems/seasons-weather-holidays.md) |
-| **W-075** wildlife | Birds, squirrels, bats and frogs, plus a comic zombie chase | [systems/wildlife.md](../systems/wildlife.md) |
+| **W-205** the king at the fridge | While he scrubs a fridge with its door open, the king's hand goes up to 5 cm into the door. The movement has to change, not the limit | `tests/unit/clip-audit/fridgeDoor.test.ts` with his two entries in `KNOWN_MM` removed |
 
 Every code task follows [GETTING_STARTED.md](GETTING_STARTED.md) §3 (the checks) and [CONTRIBUTING.md](../../CONTRIBUTING.md).

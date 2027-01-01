@@ -235,6 +235,36 @@ npx vite-node tools/clip-audit/admitBaseline.ts fresh.json slotsA.json slotsB.js
 
 Compare `fresh.json` with the committed file before replacing it: a row that is new or deeper is a change to look at, not a number to accept.
 
+## 2026-12-30: five more living faces (W-206)
+
+One new contact: asleep in a grave plot the Tourist's head is 15.2 mm in the ground (14.5 before). It is the same point of the head; a zombie whose mouth moves
+snores with its jaw and does not nod, so the head lies at a slightly other angle. Recorded for both versions: 2,174 rows. The Walker's hand at his brow while he admires something is
+recorded again: 17.7 mm on the detailed version, as before, and 27 mm on the light one (16 before; 33.4 and 20.2 before he had a face).
+
+The parked eyelids lie inside the head. Measured as skin they misled the fitter: a hand washing hair went 10 to 16 mm deeper into the heads of the king and the
+Streamer. `clipFit.ts` and `clearance.ts` now measure a body without its lids; those contacts are back at their old depth. `clipFit.test.ts` asks for the same
+movement with the lids and without them. The floor part has a test per look now, too.
+
+## 2026-12-30: movement no longer depends on the texture (W-207, W-208)
+
+The king, the Ringmaster, the Gamer and the Streamer got a new texture layout. The king's shape and bone weights stayed exactly the same, and yet his
+hand went up to 45 mm deeper into a wall. `clipFit.ts` read the vertices of the file, and a file stores a place on a texture seam once per piece, so the
+seams weighed on the widths it measures and on which point it met first. It now takes every place once, in an order that depends on the places alone; the
+same rule holds in `clearance.ts`. `clipFit.test.ts` cuts the king into loose triangles in reverse order and asks for the same movement; it fails without the rule.
+
+All 7,488 evaluations were recorded again: 2,172 rows (2,191 before). Rows of 16 of the 24 looks got deeper by more than 5 mm somewhere and
+rows of 20 got shallower; most of both are the king, the Ringmaster and two premium bodies. The largest: the king's sceptre at a wall beside him while he admires something, 216 to 310 mm on
+the light version and 229 to 144 mm on the detailed one. It leans a few degrees further out or in; pictures of both were compared by eye.
+
+Items on the way up from the floor (`pickupRiseBaseline.json`, 120 cases) recorded again as well: 22 above 15 mm (23 before). The Waitress' detailed version
+got better (pizza box 44 to 20 mm), her light one worse (ingredients 37 to 47 mm).
+
+Doors of the fridges (`fridgeDoor.test.ts`): the king's scrubbing hand no longer reaches into the leaf of `fridge_cryo`; at `fridge_humming` it is 33 mm deep on
+the detailed version (43 before) and 49 mm on the light one (37 before). W-205 stays open.
+
+The gate now has a test per look for the object slots and the fridges, in more files: one limit of 30 minutes over 2,112 scenes ran out on a slow machine, on
+`main` as well. Same scenes, same limits in depth.
+
 ## 2026-12-27: every scene on new bodies, and three new objects (W-204)
 
 A scene's numbers depended on the scene measured before it: bodies were shared, so a book could still be in the hand from a reading scene, and

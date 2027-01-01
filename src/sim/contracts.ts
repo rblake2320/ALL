@@ -1075,7 +1075,16 @@ export type Command =
   /** W-013 (D-008) strays and pets: stray interactions and pet care (validated by the pets system). */
   | ({ type: 'pet' } & PetCommand)
   /** Home build step 3-4: the Hearth, Wardrobe, Embalming respec and Crypt vault (validated by the homeServices system). */
-  | ({ type: 'home' } & HomeCommand);
+  | ({ type: 'home' } & HomeCommand)
+  /** The Brain Tank: start it in this world, spend a full tank, switch a habit on or off (validated by the brain system). */
+  | ({ type: 'brain' } & BrainCommand);
+
+export type BrainCommand =
+  | { action: 'begin' }
+  /** A daily or weekly task was done while this world was played (they belong to the profile; the game reports each once). */
+  | { action: 'task'; key: string; title: string }
+  | { action: 'learn'; agentId: AgentId; habitId: string }
+  | { action: 'habit'; agentId: AgentId; habitId: string; on: boolean };
 
 /** Home services command payloads. Each needs the matching working furniture placed; `agentId` is the household member. */
 export type HomeCommand =
@@ -1284,6 +1293,8 @@ export interface QueueView {
   progress: number; // 0..1 for active
   cancellable: boolean;
   source: QueueSource;
+  /** A habit from the Brain Tank is doing this, not plain free will. */
+  habit?: true;
 }
 
 export interface TownieView {
@@ -1390,6 +1401,8 @@ export interface SimulationAPI {
   worldRoute?(actorId: AgentId, target: WorldRouteTarget): WorldRouteResult;
   /** W-124 household jobs for the HUD (delegates to sys('jobs').view; null when the jobs system is absent). */
   jobs?(): JobsView | null;
+  /** A household member's Brain Tank, or null while this world has none. Optional so test fakes need not provide it. */
+  brain?(agentId: AgentId): import('../shared/brain').BrainView | null;
   /** Deep JSON-safe copy of the world for saving. */
   serialize(): WorldState;
   /** Validate invariants; returns human-readable violations (empty = healthy). Used by tests & debug overlay. */

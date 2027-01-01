@@ -5,7 +5,7 @@
  */
 import { storyTargetOf, type StoryTarget } from '../shared/storyTarget';
 import type { DialogId, OpenMenu, Settings, Screen } from './contracts';
-import type { BuildCommand, Command, CommandResult, HomeCommand, JobCommand, MenuEntry, PetCommand, SimulationAPI } from '../sim/contracts';
+import type { BrainCommand, BuildCommand, Command, CommandResult, HomeCommand, JobCommand, MenuEntry, PetCommand, SimulationAPI } from '../sim/contracts';
 import type { AgentId, EdgeKey, NotificationKind, ObjectId, Speed, TargetRef } from '../sim/types';
 import type { Perspective, RendererAPI, ViewMode, WallMode } from '../render/contracts';
 import type { AudioAPI } from '../audio/contracts';
@@ -727,6 +727,16 @@ export class Gameplay {
     }
     const r = session.dispatch({ ...cmd, type: 'pet' } as Command);
     this.host.sfx(r.ok ? 'uiConfirm' : 'uiError');
+    this.host.changed(true);
+    return r;
+  }
+
+  brain(cmd: BrainCommand): CommandResult {
+    const session = this.host.session();
+    if (!session || this.host.screen() !== 'game') return this.noSession();
+    if (!cmd || typeof cmd !== 'object' || typeof (cmd as { action?: unknown }).action !== 'string') return { ok: false, reason: 'Invalid command' };
+    const r = session.dispatch({ ...cmd, type: 'brain' } as Command);
+    this.host.sfx(r.ok ? (cmd.action === 'learn' ? 'uiConfirm' : 'uiClick') : 'uiError');
     this.host.changed(true);
     return r;
   }

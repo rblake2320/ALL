@@ -321,11 +321,11 @@ def close_up(bm) -> None:
     print(f'[prep] {len(islands)} pieces, {len(scraps)} loose faces removed, {before} rim edges -> {sum(e.is_boundary for e in bm.edges)}')
 
 
-def cut_charts(me, limits: np.ndarray, least: int = 60) -> np.ndarray:
+def cut_charts(me, limits: np.ndarray, needles: set = frozenset(), least: int = 60) -> np.ndarray:
     """Mark UV seams that split the body into few, large, gently curved pieces. Every seam doubles its vertices in the
     file, so a projection per facing (hundreds of scraps) would cost more bytes than the pictures. `limits`: how far a face
     may turn from its piece (degrees), per face; where that is less than usual the pieces may be smaller than `least` faces,
-    too. Returns the piece of every face."""
+    too. `needles` are pieces of their own. Returns the piece of every face."""
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.faces.ensure_lookup_table()
@@ -337,6 +337,9 @@ def cut_charts(me, limits: np.ndarray, least: int = 60) -> np.ndarray:
     coss = np.cos(np.radians(limits))
     enough = np.maximum(1, least * (limits / limits.max()) ** 3.2)
     count = 0
+    for f in sorted(needles):
+        chart[f] = count
+        count += 1
     for seed in sorted(range(len(nor)), key=lambda i: -bm.faces[i].calc_area()):
         if chart[seed] >= 0:
             continue
@@ -354,9 +357,9 @@ def cut_charts(me, limits: np.ndarray, least: int = 60) -> np.ndarray:
         size = Counter(chart)
         links: dict[int, Counter] = {}
         for i, c in enumerate(chart):
-            if size[c] < enough[i]:
+            if size[c] < enough[i] and i not in needles:
                 for j in near[i]:
-                    if chart[j] != c:
+                    if chart[j] != c and j not in needles:
                         links.setdefault(c, Counter())[chart[j]] += 1
         if not links:
             break
@@ -401,27 +404,92 @@ def folded(me, chart: np.ndarray, grid: int = 1024) -> set:
     return {k for k, n in bad.items() if n > 6}
 
 
+def uneven(me, chart: np.ndarray, least: float = 0.25, share: float = 0.0015, most: float = 5.0, spike: float = 0.02) -> tuple:
+    """The pieces whose skin is badly shared out. Squeezed: flattening a cap or half a face can press a part of it into a few
+    pixels, and it comes out smeared (`least`: share of the usual texture per metre; `share`: how much of the body's skin may
+    have less). Stretched: one corner drawn out into a long spike takes the room of everything else, and the whole body comes
+    out blurred (`most`: times the usual length per metre; `spike`: how long, in pictures).
+    Returns the squeezed pieces, and the faces that are drawn out."""
+    me.calc_loop_triangles()
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get('co', co)
+    uv = np.empty(len(me.loops) * 2)
+    me.uv_layers[0].data.foreach_get('uv', uv)
+    n = len(me.loop_triangles)
+    verts, loops, poly = np.empty(n * 3, np.int64), np.empty(n * 3, np.int64), np.empty(n, np.int64)
+    me.loop_triangles.foreach_get('vertices', verts)
+    me.loop_triangles.foreach_get('loops', loops)
+    me.loop_triangles.foreach_get('polygon_index', poly)
+    p, t = co.reshape(-1, 3)[verts.reshape(-1, 3)], uv.reshape(-1, 2)[loops.reshape(-1, 3)]
+    skin = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    a, b = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    scale = np.sqrt(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / np.maximum(skin, 1e-12))
+    order = np.argsort(scale)
+    usual = scale[order][np.searchsorted(np.cumsum(skin[order]), skin.sum() / 2)]
+    lost = np.bincount(chart[poly], weights=skin * (scale < least * usual))
+    long = np.linalg.norm(t - np.roll(t, 1, 1), axis=2)
+    drawn = (long > spike) & (long > most * usual * np.linalg.norm(p - np.roll(p, 1, 1), axis=2))
+    return {int(k) for k in np.where(lost > share * skin.sum())[0]}, {int(k) for k in np.unique(poly[drawn.any(1)])}
+
+
+def lay_flat(me, faces: set) -> None:
+    """Give single faces their true shape and size in the layout. Blender blows a needle with next to no surface up to a full triangle."""
+    if not faces:
+        return
+    data = me.uv_layers[0].data
+    flat = lambda q: sum(q[i - 1].cross(q[i]) for i in range(len(q))) / 2  # noqa: E731
+    skin = room = 0.0
+    for p in me.polygons:
+        if p.index not in faces:
+            skin += p.area
+            room += abs(flat([data[k].uv for k in p.loop_indices]))
+    scale = (room / skin) ** 0.5
+    for f in faces:
+        p = me.polygons[f]
+        co = [me.vertices[v].co for v in p.vertices]
+        n = len(co)
+        k = max(range(n), key=lambda i: (co[(i + 1) % n] - co[i]).length)
+        x = (co[(k + 1) % n] - co[k]).normalized()
+        for i, li in enumerate(p.loop_indices):
+            d = co[i] - co[k]
+            along = d.dot(x)
+            data[li].uv = (along * scale, (d - x * along).length * scale)
+
+
 def lay_out(me) -> int:
-    """A layout of its own for the mesh: few pieces, none of which folds over itself."""
+    """A layout of its own for the mesh: few pieces, none of which folds over itself, is squeezed to nothing or drawn out."""
     limits = np.full(len(me.polygons), 62.0)
-    for n in range(9):
+    needles: set = set()
+    for n in range(14):
         while me.uv_layers:
             me.uv_layers.remove(me.uv_layers[0])
         me.uv_layers.new(name='UVMap')
-        chart = cut_charts(me, limits)
+        chart = cut_charts(me, limits, needles)
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.004)
         bpy.ops.uv.average_islands_scale()
+        bpy.ops.object.mode_set(mode='OBJECT')
+        lay_flat(me, needles)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.uv.select_all(action='SELECT')
         bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
         bpy.ops.object.mode_set(mode='OBJECT')
-        bad = folded(me, chart)
-        if not bad:
-            return len(set(chart.tolist()))
-        print(f'[prep] {len(bad)} UV pieces fold over themselves: cut smaller')
+        folds, (tight, drawn) = folded(me, chart), uneven(me, chart)
+        bad, drawn = folds | tight, drawn - needles
+        if not bad and not drawn:
+            pieces = len(set(chart.tolist()))
+            if pieces > 400:    # single strands of hair: a wide gap round each would leave no room for the skin
+                bpy.ops.object.mode_set(mode='EDIT')
+                bpy.ops.uv.select_all(action='SELECT')
+                bpy.ops.uv.pack_islands(margin=0.001, rotate=True)
+                bpy.ops.object.mode_set(mode='OBJECT')
+            return pieces
+        print(f'[prep] UV pieces: {len(folds)} fold over themselves, {len(tight)} squeezed, {len(drawn)} needles: cut smaller')
         # what is still folded after many cuts, a fringe or a knot of folds, is laid out face by face
-        limits[np.isin(chart, list(bad))] *= 0.72 if n < 5 else 0.05
-    return die(f'UV pieces {sorted(bad)} still fold over themselves')
+        needles |= drawn
+        limits[np.isin(chart, list(bad))] *= 0.72 if n < 8 else 0.05
+    return die(f'UV pieces {sorted(bad)} still fold over themselves or are badly spread')
 
 
 def keep_copy(ob, name: str):

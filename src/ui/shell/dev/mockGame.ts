@@ -393,6 +393,9 @@ export class MockGame implements GameController {
     this.renderer.rotateCamera(dir);
   }
   focusObject(_id: ObjectId): void {}
+  brain(): CommandResult {
+    return { ok: true };
+  }
   setAutoPurchases(_value: 'off' | 'unlimited' | number): CommandResult {
     return { ok: true };
   }

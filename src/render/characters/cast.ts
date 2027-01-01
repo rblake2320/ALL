@@ -10,6 +10,7 @@
  * height ratio; seat contact stays at SEAT_HEIGHT for sit* clips). Tracks for bones the body does not have are
  * dropped so three.js never warns about unbound tracks.
  */
+import { PaintMaps, parsePaint, type PaintEntry } from './paint';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ANIM_STATES, CARRY_ITEMS, EXTRA_ANIM_STATES, isExtraAnimState } from '../../shared/appearance';
@@ -80,6 +81,8 @@ export interface CastManifestEntry {
   carryAnchors: unknown;
   /** Manifest-level constants of the rule (shared by every body). */
   rule: PelvisRule;
+  /** How the player's colours go on this file (paint.ts); null = it keeps its own. */
+  paint: PaintEntry | null;
   /** The detailed file of a rebuilt cast body, for High and Ultra graphics; null = this entry's file is the only one. */
   high: CastManifestEntry | null;
 }
@@ -129,7 +132,7 @@ function entryFrom(id: CastBodyId, raw: Record<string, unknown> | null, rule: Pe
   const skin = r.skinColor ?? r.skin_color ?? r.stumpColor;
   const skinColor = typeof skin === 'string' && HEX_RE.test(skin) ? skin.toLowerCase() : null;
   const p = pelvisFields(r);
-  return { id, file, height: h, eyeMaterial, skinColor, ...p, carryAnchors: r.carryAnchors ?? null, rule, high: null };
+  return { id, file, height: h, eyeMaterial, skinColor, ...p, carryAnchors: r.carryAnchors ?? null, rule, paint: parsePaint(r.paint), high: null };
 }
 
 /** Largest thigh lift the builder may ask for (tools/blender/cast/lib/measure.py stops at 45). */
@@ -234,6 +237,8 @@ export interface CastTemplate {
   readonly bar: ReadonlyMap<HandSide, Grip>;
   /** The thing of its own this body has, how the hand closes round it, and how the arm carries it. */
   readonly belonging: BelongingBinding | null;
+  /** Where the player's colours go (paint.ts); null = the body keeps its own. */
+  paint: PaintMaps | null;
   /** The body's movements at any size (moves.ts). */
   readonly moves: SizedMoves;
   /** Whether there is such a clip, without preparing it. */
@@ -428,6 +433,9 @@ export function texturesOf(m: THREE.Material): THREE.Texture[] {
   return out;
 }
 
+/** Colour maps by the scene they belong to, so that whoever releases the scene releases them. */
+const PAINT_OF = new WeakMap<THREE.Object3D, PaintMaps>();
+
 /** Release everything a parsed cast glTF owns (geometry, materials, textures, skeletons), each exactly once. */
 export function disposeCastScene(scene: THREE.Object3D | null | undefined): void {
   const done = new Set<{ dispose(): void }>();
@@ -440,6 +448,7 @@ export function disposeCastScene(scene: THREE.Object3D | null | undefined): void
       /* already gone */
     }
   };
+  if (scene) once(PAINT_OF.get(scene));
   scene?.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
@@ -644,7 +653,7 @@ export function prepareCastTemplate(id: CastBodyId, gltf: GLTF, entry: CastManif
   /** The arm that carries has room beside this body as it stands and walks; worked out when the first of them is made. */
   let carrying: Map<string, THREE.Quaternion> | null = null;
   const tpl: CastTemplate = {
-    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp, moves: null as unknown as SizedMoves,
+    id, def: castBody(id), entry, scene, clips, mirrored, baked, anchors, boneNames, headTopRest, tint, heldProps, hands, bar, belonging, onPalm, palmUp, paint: null, moves: null as unknown as SizedMoves,
     get carryPose(): Map<string, THREE.Quaternion> {
       return (carrying ??= fit ? roomToCarry(carryPose, fit, [tpl.clip('idle'), tpl.clip('walk')]) : carryPose);
     },
@@ -734,6 +743,8 @@ export interface CastLibraryOptions {
    * that fails to load falls back to `low` before the body is marked failed.
    */
   premiumDetail?: () => PremiumDetail;
+  /** A picture for a body the player can recolour; without it such a body keeps its own colours. */
+  loadTexture?: (url: string) => Promise<THREE.Texture>;
   /** A player's own character from this device's storage; null = it is not on this device. Never a network load. */
   loadOwn?: (id: OwnBodyId) => Promise<GLTF | null>;
 }
@@ -853,7 +864,13 @@ export class CastLibrary {
           disposeCastScene(gltf?.scene);
           return this.entries.get(id) === entry ? this.drop(id, entry) : null;
         }
-        return this.ready(id, entry, prepareCastTemplate(id, gltf, me, this.opts.classic()));
+        const tpl = prepareCastTemplate(id, gltf, me, this.opts.classic());
+        await this.addPaint(tpl);
+        if (this.disposed || this.entries.get(id) !== entry) {
+          disposeCastScene(tpl.scene);
+          return this.entries.get(id) === entry ? this.drop(id, entry) : null;
+        }
+        return this.ready(id, entry, tpl);
       } catch (e) {
         disposeCastScene(gltf?.scene);
         // connection lost mid-load: retry later (an own character never needed one)
@@ -864,6 +881,18 @@ export class CastLibrary {
       }
     })();
     return entry.promise;
+  }
+
+  /** The colour maps belong to the body's file and go when it goes. Without them the body is drawn in its own colours. */
+  private async addPaint(tpl: CastTemplate): Promise<void> {
+    const load = this.opts.loadTexture;
+    if (!tpl.entry.paint || !load) return;
+    try {
+      tpl.paint = await PaintMaps.open(tpl.entry.paint, (f) => load(this.url(f)));
+      PAINT_OF.set(tpl.scene, tpl.paint);
+    } catch (e) {
+      this.opts.warn(`could not load the colour maps of '${tpl.id}'; it keeps its own colours`, e);
+    }
   }
 
   private ready(id: CastBodyId, entry: Entry, tpl: CastTemplate): CastTemplate {

@@ -46,7 +46,7 @@ export interface CastBodyDef {
 export const CAST_BODY_IDS = [
   'walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield',
   'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'crimson', 'civilian', 'business', 'gamer', 'jogger',
-  'pizza', 'streamer', 'tourist', 'starter',
+  'pizza', 'streamer', 'tourist', 'starter', 'scrapper',
 ] as const;
 /**
  * The bodies dealt out at random (townies, the randomiser, the demo household), in a FROZEN order. Seeded worlds pick
@@ -59,7 +59,7 @@ export const DEALT_BODY_IDS = [
   'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'civilian', 'business', 'gamer', 'jogger',
   'pizza', 'streamer', 'tourist',
 ] as const satisfies readonly (typeof CAST_BODY_IDS)[number][];
-/** One of the 26 bodies of the cast kit (CAST_BODY_IDS); townies and the randomiser draw from DEALT_BODY_IDS. */
+/** One of the 28 bodies of the cast kit (CAST_BODY_IDS); townies and the randomiser draw from DEALT_BODY_IDS. */
 export type CastKitBodyId = (typeof CAST_BODY_IDS)[number];
 /** Any sculpted body a zombie may wear: the cast kit, the premium bodies and the player's own characters. */
 export type CastBodyId = CastKitBodyId | PremiumBodyId | OwnBodyId;
@@ -95,6 +95,7 @@ export const CAST_BODIES: readonly CastBodyDef[] = [
   { id: 'streamer', sourceId: 'civ_streamer', name: 'Streamer', category: 'turned', height: 1.70, blurb: 'Don’t forget to like and subscribe.' },
   { id: 'tourist', sourceId: 'civ_tourist', name: 'Tourist', category: 'turned', height: 1.74, blurb: 'Came for the sights. Stayed forever.' },
   { id: 'starter', sourceId: 'starter', name: 'New Arrival', category: 'zombie', height: 1.75, blurb: 'Freshly dug up. Everything is still possible.' },
+  { id: 'scrapper', sourceId: 'scrapper', name: 'Scrapper', category: 'zombie', height: 1.75, blurb: 'The same lad, some forty fights later.' },
 ];
 
 /** Every sculpted body: the cast kit, then the premium bodies (store, picker and name lookups). */

@@ -1,7 +1,7 @@
 # W-041 Body tiers: the free Classic, and an earnable path to every cast body
 
 Status: **implementation-ready spec v1.0** (2026-11-05). Sources: DESIGN_LIVE_WORLD §2 (owner direction),
-`src/shared/cast.ts` (26 bodies, `BodyId = 'classic' | CastBodyId`), `src/economy/catalog.ts` (current tiers,
+`src/shared/cast.ts` (28 bodies, `BodyId = 'classic' | CastBodyId`), `src/economy/catalog.ts` (current tiers,
 `BODY_UNLOCKS_LIVE = false`), MONETIZATION §1–§3/§8 (Bones, GG band 500–800 for a premium cast body, Starter Pack
 with Goldie), `src/sim/contracts.ts` QuestDef/QuestRewardDef (entitlement rewards), D-004 (bodies from Zombie
 Smash 2), docs/systems/rot-stages-family.md (stages), housing-progression.md (renovation, HL), contests-newsletter.md

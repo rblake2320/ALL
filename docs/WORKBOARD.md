@@ -185,3 +185,4 @@ that work is in the game, the rows were not all closed. Ask in an issue before y
 | W-209 | List the pictures in `public/assets/ui/cast` and `ui/premium` in a manifest | unassigned | | todo | 31 warnings of `npm run verify:assets` |
 | W-210 | One place that tells helpers where everything is recorded; starter tasks and board brought up to date | rblake2320 | docs/helpers-start-here | review | `CONTRIBUTING.md` |
 | W-211 | The Brain Tank: deeds fill it, a full one is spent on a habit | rblake2320 | feat/brain-tank | review | `docs/systems/brain-tank.md`; tests `tests/unit/brain`, `tests/e2e/brain.mjs` |
+| W-213 | Basic zombies rebuilt: New Arrival and Scrapper, colours and rotting chosen by the player | rblake2320 | feat/starter-zombie | review | D-111; `src/shared/paint.ts`, `src/render/characters/paint.ts`, `tools/blender/cast/premium/{sharp_face,paint_maps}.py`, `tests/unit/characters/paint.test.ts`. Open: haircuts and clothes to swap |

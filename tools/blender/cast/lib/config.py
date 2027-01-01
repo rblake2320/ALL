@@ -38,7 +38,7 @@ CAST_BONES = ['root', 'pelvis', 'spine', 'chest', 'neck', 'head',
 
 #: Bodies in the cast kit (src/shared/cast.ts CAST_BODY_IDS). A guard against a body silently going missing; adding a
 #: body is changing this number on purpose (25 Zombie Smash 2 bodies + Crimson, the owner's 2026-12-13 boss).
-CAST_KIT_SIZE = 27
+CAST_KIT_SIZE = 28
 
 SIT_CLIPS = ('sit', 'sitEat', 'sitTalk', 'sitTV', 'sitComputer', 'sitRead', 'sitChess')
 

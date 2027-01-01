@@ -10,6 +10,7 @@ import {
   TOP_STYLES,
   type ZombieAppearance,
 } from '../../../../shared/appearance';
+import { ROTTEN_STAGES, canRot, isPainted } from '../../../../shared/paint';
 import { t } from '../../../../i18n';
 import { Icon } from '../../../icons';
 import { IconButton } from '../../../common/IconButton';
@@ -221,7 +222,7 @@ function CastLockNotice({ body, id, onClassic }: { body: CastBodyId; id: string;
   return (
     <div class="sh-cast-lock" role="note">
       <Icon name="info" size="1rem" />
-      <p id={id}>{t('caz.castLocked', { name: castName(body) })}</p>
+      <p id={id}>{t(isPainted(body) ? 'caz.castPainted' : 'caz.castLocked', { name: castName(body) })}</p>
       <Button size="sm" variant="ghost" onClick={onClassic}>
         {t('caz.castUseClassic')}
       </Button>
@@ -304,6 +305,21 @@ export function BodyTab({ member, updateLook, issues, showErrors, tryOn = null, 
           onChange={(v) => updateLook({ skinTone: Math.max(0, SKIN_TONES.findIndex((c) => c.toLowerCase() === v.toLowerCase())) })}
         />
       </Applies>
+      {canRot(body) ? (
+        <>
+          <h3 class="ui-section-title" id="caz-rotten">
+            {t('caz.rotten')}
+          </h3>
+          <p class="sh-hint sh-hint--tight">{t('caz.rottenHint')}</p>
+          <ChoiceGrid
+            labelledBy="caz-rotten"
+            min="4.75rem"
+            value={ROTTEN_STAGES[app.rotten ?? 0]}
+            onChange={(v) => updateLook({ rotten: ROTTEN_STAGES.indexOf(v) as ZombieAppearance['rotten'] })}
+            items={ROTTEN_STAGES.map((s) => ({ value: s, label: t(`caz.rotten.${s}`), preview: <img src={`${import.meta.env.BASE_URL}assets/ui/cast/starter_${s}.webp`} alt="" width={64} height={64} style={{ width: '100%', height: 'auto', maxWidth: '4rem', aspectRatio: '1', objectFit: 'cover' }} loading="lazy" decoding="async" draggable={false} /> }))}
+          />
+        </>
+      ) : null}
       <Applies ok={ok('eyeStyle')} noteId={noteId}>
         <h3 class="ui-section-title" id="caz-eyes">
           {t('caz.eyes')}
@@ -349,6 +365,8 @@ export function HairTab({ member, updateLook }: MemberEditorProps) {
         onChange={(v) => updateLook({ hairStyle: v })}
         items={HAIR_STYLES.map((s) => ({ value: s, label: t(`caz.hair.${s}`), preview: <Portrait appearance={{ ...app, hairStyle: s, accessory: 'none' }} size="3.25rem" ring={null} zoom={1.42} focusY={40} /> }))}
       />
+      </Applies>
+      <Applies ok={lookOptionApplies(body, 'colours')} noteId={noteId}>
       <h3 class="ui-section-title" id="caz-haircolor">
         {t('caz.hairColor')}
       </h3>
@@ -381,7 +399,11 @@ export function OutfitTab({ member, updateLook }: MemberEditorProps) {
           preview: <Portrait appearance={{ ...app, topStyle: s, accessory: 'none' }} size="3.25rem" ring={null} zoom={2.45} focusY={100} />,
         }))}
       />
+      </Applies>
+      <Applies ok={lookOptionApplies(body, 'colours')} noteId={noteId}>
       <SwatchPicker ariaLabel={t('caz.topColor')} colors={withCurrent(CLOTHES_COLORS, app.topColor)} value={app.topColor} onChange={(v) => updateLook({ topColor: v })} class="sh-swatch-row" />
+      </Applies>
+      <Applies ok={lookOptionApplies(body, 'outfit')} noteId={noteId}>
       <h3 class="ui-section-title" id="caz-bottom">
         {t('caz.bottom')}
       </h3>
@@ -393,11 +415,15 @@ export function OutfitTab({ member, updateLook }: MemberEditorProps) {
         items={BOTTOM_STYLES.map((s) => ({ value: s, label: t(`caz.bottomStyle.${s}`), preview: <BottomGlyph style={s} color={app.bottomColor} /> }))}
       />
       {app.topStyle === 'dress' ? <p class="sh-hint">{t('caz.bottomHiddenByDress')}</p> : null}
+      </Applies>
+      <Applies ok={lookOptionApplies(body, 'colours')} noteId={noteId}>
       <SwatchPicker ariaLabel={t('caz.bottomColor')} colors={withCurrent(CLOTHES_COLORS, app.bottomColor)} value={app.bottomColor} onChange={(v) => updateLook({ bottomColor: v })} class="sh-swatch-row" />
       <h3 class="ui-section-title" id="caz-shoes">
         {t('caz.shoes')}
       </h3>
       <SwatchPicker labelledBy="caz-shoes" colors={withCurrent(SHOE_COLORS, app.shoeColor)} value={app.shoeColor} onChange={(v) => updateLook({ shoeColor: v })} />
+      </Applies>
+      <Applies ok={lookOptionApplies(body, 'outfit')} noteId={noteId}>
       <h3 class="ui-section-title" id="caz-acc">
         {t('caz.accessory')}
       </h3>

@@ -35,6 +35,7 @@ import { createRigUniforms, disposeMaterials, patchMaterial } from './materials'
 import { fitAhead, meetsWorld, SETTLED, walkRate, type Moves } from './moves';
 import type { RigUniforms } from './materials';
 import { ARM_CHAIN, FACE_MORPHS, LID_ARC_MORPH } from './names';
+import { Paint } from './paint';
 import { holdLevel } from './palms';
 import { PostureLayer, postureGain } from './posture';
 import { SupportRig } from './support';
@@ -151,6 +152,8 @@ export class CastRig implements RigImpl {
   private readonly bodyBase: THREE.Color[] = [];
   private readonly eyeMats: THREE.MeshStandardMaterial[] = [];
   private readonly uniforms: RigUniforms = createRigUniforms();
+  /** The player's colours, on a body that takes them. */
+  private paint: Paint | null = null;
   private readonly skeletons: THREE.Skeleton[];
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private readonly fades: Fade[] = [];
@@ -319,6 +322,7 @@ export class CastRig implements RigImpl {
           m = src.clone();
           m.name = src.name;
           patchMaterial(m, this.uniforms, false);
+          if (this.tpl.paint && (m as THREE.MeshStandardMaterial).map) (this.paint ??= new Paint(this.tpl.paint)).patch(m);
           cache.set(src, m);
           this.materials.push(m);
           const std = m as THREE.MeshStandardMaterial;
@@ -511,6 +515,7 @@ export class CastRig implements RigImpl {
     const c = parseHex(app.eyeColor);
     this.eyeBase.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
     this.applyEyes();
+    this.paint?.apply(app);
     this.scale = bodyScale(app);
     this.inner.scale.setScalar(this.scale);
     // a chosen height has movements of its own; the few percent of `height` share the model's

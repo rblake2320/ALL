@@ -45,7 +45,7 @@ character should own something, build it as an object of its own (`src/render/ch
    UPDATE_REACH_FIT=1 npx vitest run tests/unit/clip-audit/reachFit.test.ts
    CLIP_GATE_FULL=1 CRAWL_ONLY=<id> npx vitest run tests/unit/clip-audit/crawlFloor.test.ts -t "every look"
    ```
-   The second prints your character's crawl hand heights; add them as its row in `HANDS_BEFORE_MM` in that test.
+   The second checks that your character crawls on the floor and not through it, and prints how close it comes.
    Then raise the body counts the tests pin (search `tests/unit` for the old number of cast bodies).
    Also regenerate the seat table: `UPDATE_SEAT_FIT=1 npx vitest run tests/unit/seating/seatFit.test.ts`. If the
    seating test reports feet off the floor or through it, long legs usually need a per-clip knee lift: add

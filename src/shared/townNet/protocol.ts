@@ -105,7 +105,7 @@ const uint = (v: unknown, max: number): v is number => typeof v === 'number' && 
 
 const LOOK_KEYS = ['height', 'build', 'skinTone', 'hairStyle', 'hairColor', 'topStyle', 'topColor', 'bottomStyle', 'bottomColor', 'shoeColor', 'eyeStyle', 'eyeColor', 'accessory', 'stitches'] as const;
 
-/** A look made only of listed options, or null. `body` is optional and may only name one of the standard cast bodies; `stature` is optional and is a height a player can choose. */
+/** A look made only of listed options, or null. `body` is optional and may only name one of the standard cast bodies; `stature` is optional and is a height a player can choose. How rotten a zombie is (`rotten`) stays at home. */
 export function parseLook(raw: unknown): TownLook | null {
   if (!isObj(raw)) return null;
   const withBody = Object.prototype.hasOwnProperty.call(raw, 'body');

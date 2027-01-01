@@ -46,7 +46,7 @@ export interface CastBodyDef {
 export const CAST_BODY_IDS = [
   'walker', 'cone', 'hardhat', 'runner', 'thief', 'gold', 'bride', 'nurse', 'granny', 'screamer', 'clown', 'shield',
   'sneezer', 'boss', 'strongman', 'ringmaster', 'fortune', 'mascot', 'crimson', 'civilian', 'business', 'gamer', 'jogger',
-  'pizza', 'streamer', 'tourist',
+  'pizza', 'streamer', 'tourist', 'starter',
 ] as const;
 /**
  * The bodies dealt out at random (townies, the randomiser, the demo household), in a FROZEN order. Seeded worlds pick
@@ -94,6 +94,7 @@ export const CAST_BODIES: readonly CastBodyDef[] = [
   { id: 'pizza', sourceId: 'civ_pizza', name: 'Delivery Driver', category: 'turned', height: 1.74, blurb: 'Thirty minutes or it’s free. It’s been years.' },
   { id: 'streamer', sourceId: 'civ_streamer', name: 'Streamer', category: 'turned', height: 1.70, blurb: 'Don’t forget to like and subscribe.' },
   { id: 'tourist', sourceId: 'civ_tourist', name: 'Tourist', category: 'turned', height: 1.74, blurb: 'Came for the sights. Stayed forever.' },
+  { id: 'starter', sourceId: 'starter', name: 'New Arrival', category: 'zombie', height: 1.75, blurb: 'Freshly dug up. Everything is still possible.' },
 ];
 
 /** Every sculpted body: the cast kit, then the premium bodies (store, picker and name lookups). */

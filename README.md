@@ -6,6 +6,8 @@ A life sim where **you play the zombies**. Run a household of the undead in the 
 dinner parties, pets and home décor, while your zombies slowly rot and keeping them fresh competes with every other
 expense. It runs in a browser and as a Windows desktop app, entirely on your own device.
 
+**Being made to AAA quality:** that is the standard its look, movement and play are built toward.
+
 ![Over the shoulder of a premium zombie at home](.github/assets/06-over-the-shoulder.jpg)
 
 *Pictured: the premium zombies. They are store unlocks marked "coming soon" and cannot be bought yet. Today you can

@@ -34,8 +34,8 @@ export const fullGate = published && process.env.CLIP_GATE_FULL === '1';
 export { allowFor };
 
 /**
- * The object slots are most of the work: a test per look, and the looks dealt to two files per part, so that they run beside each
- * other and one limit in time covers 88 scenes and not 2,112. Every look is in exactly one half (gateHealth.test.ts).
+ * The object slots and the clips on the floor are most of the work: a test per look, and the looks dealt to two files per part, so that they run beside each
+ * other and one limit in time covers some 90 scenes and not 2,112. Every look is in exactly one half (gateHealth.test.ts).
  */
 export const LOOK_HALVES: readonly (readonly Look[])[] = [0, 1].map((k) => GATE_LOOKS.filter((_, i) => i % 2 === k));
 

@@ -16,7 +16,7 @@
  * Like the hold and posture layers the edit must be undone (restore()) before the AnimationMixer runs.
  */
 import * as THREE from 'three';
-import { places } from './clipFit';
+import { places, skinCount } from './clipFit';
 
 export type ClearSide = 'L' | 'R';
 const SIDES: readonly ClearSide[] = ['L', 'R'];
@@ -127,15 +127,16 @@ export function measureClearance(root: THREE.Object3D, bone: (name: string) => T
       mesh.getVertexPosition(i, p);
       world.push(p.applyMatrix4(mesh.matrixWorld));
     }
-    for (const [i] of places(pos)) {
+    for (const [i] of places(pos, skinCount(mesh))) {
       const m = inv.get(owner[i]);
       if (m && owner[i] !== 'head') cloud.get(owner[i])?.push(world[i].clone().applyMatrix4(m));
     }
+    const skin = skinCount(mesh);
     const idx = g.getIndex();
     const count = idx ? idx.count : pos.count;
     for (let t = 0; t + 2 < count; t += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
-      if (owner[a] !== 'head' || owner[b] !== 'head' || owner[c] !== 'head') continue;
+      if (Math.max(a, b, c) >= skin || owner[a] !== 'head' || owner[b] !== 'head' || owner[c] !== 'head') continue;
       for (const i of [a, b, c]) headTris.push(world[i].clone().applyMatrix4(headInv));
     }
   });

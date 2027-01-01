@@ -21,9 +21,9 @@ describe('sampled gate measurement health', () => {
       checks: [{ name: 'pen:item-body', value: 0, verdict: 'PASS', detail: '', t: NaN }] };
     expect(judgeEvaluation(e).failures.length).toBeGreaterThan(0);
   });
-  it('deals every look to exactly one half, and every half of both slot parts has its file', () => {
+  it('deals every look to exactly one half, and every half of the slot and floor parts has its file', () => {
     expect(LOOK_HALVES.flat().map(lookName).sort()).toEqual(GATE_LOOKS.map(lookName).sort());
-    for (const part of ['slotsA', 'slotsB']) for (const h of LOOK_HALVES.keys()) {
+    for (const part of ['slotsA', 'slotsB', 'floor']) for (const h of LOOK_HALVES.keys()) {
       const file = readFileSync(join(__dirname, `gate-${part}${h + 1}.test.ts`), 'utf8');
       expect(file).toContain(`gateScenarios('${part}')`);
       expect(file).toContain(`LOOK_HALVES[${h}]`);

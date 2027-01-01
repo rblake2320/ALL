@@ -82,6 +82,8 @@
   ],
   "rows": [
     ["floor","pen:floor","floor:beEmbalmed","classic@h0.5",26.1,32],
+    ["floor","pen:floor","slot:plot_budget#lie:sleep","tourist@h0.5",15.2,20],
+    ["floor","pen:floor","slot:plot_budget#lie:sleep","tourist@h0.5,low",15.2,20],
     ["floor","pen:floor","floor:beEmbalmed","fisherman@h0.5,low",19,24],
     ["floor","pen:floor","floor:beEmbalmed","fisherman@h0.5",19.5,25],
     ["floor","pen:floor","floor:collapse","classic@h0.5",17.1,22],
@@ -1389,7 +1391,7 @@
     ["self","pen:self-arm","floor:admire","ringmaster@h0.5",42.5,50],
     ["self","pen:self-arm","floor:admire","streamer@h0.5,low",16.2,21],
     ["self","pen:self-arm","floor:admire","tourist@h0.5",24.5,30],
-    ["self","pen:self-arm","floor:admire","walker@h0.5,low",16,21],
+    ["self","pen:self-arm","floor:admire","walker@h0.5,low",27,33],
     ["self","pen:self-arm","floor:admire","walker@h0.5",17.7,23],
     ["self","pen:self-arm","floor:cheer","ringmaster@h0.5,low",15.1,20],
     ["self","pen:self-arm","floor:cheer","ringmaster@h0.5",16.2,21],

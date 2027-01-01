@@ -2,7 +2,7 @@
  * The Brain Tank in a real browser (docs/systems/brain-tank.md):
  *
  *   node tests/e2e/brain.mjs [--no-build] [--url=http://127.0.0.1:4173/] [--out=dev/out/brain] [--dist=dist]
- *                            [--desktop-only|--phone-only]
+ *                            [--desktop-only|--phone-only] [--ahead-only]
  *
  * On a new two-zombie game, desktop 1280x720 and phone 390x844:
  *  1. a new world has its tanks at once, and the agent panel's Brain tab shows this zombie's;
@@ -12,6 +12,7 @@
  *  4. the habit is switched off and on with its own checkbox; on the phone every control is at least 44 px high;
  *  5. saved, reloaded and loaded again, the habit and the points are still there;
  *  6. nothing in the panel is wider than the panel.
+ * And in the run-down starter house: a zombie that thinks ahead asks for a fridge and a stove, and the real "Buy" button gets them.
  * Exit 1 on any failed check.
  */
 import { createRequire } from 'node:module';
@@ -75,7 +76,7 @@ async function skipAgeGate(page) {
   }
 }
 
-async function newStarterGame(page, url) {
+async function newStarterGame(page, url, lot = 'starter') {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await until(page, 'menu', () => window.__afterlife?.game?.screen === 'menu', undefined, 600_000);
   await skipAgeGate(page);
@@ -83,11 +84,11 @@ async function newStarterGame(page, url) {
   await until(page, 'new game', () => window.__afterlife.game.screen === 'newGame' && document.querySelectorAll('.sh-lots [role="radio"]').length === 3);
   await tap(page.getByRole('button', { name: 'Create your household' }));
   await until(page, 'caz', () => window.__afterlife.game.screen === 'caz' && !!window.__afterlife.game.caz);
-  await page.evaluate(() => {
+  await page.evaluate((lotTemplate) => {
     const g = window.__afterlife.game;
-    g.updateCaz({ lotTemplate: 'starter' });
+    g.updateCaz({ lotTemplate });
     while (g.caz.members.length < 2) g.addCazMember();
-  });
+  }, lot);
   await until(page, 'caz valid', () => window.__afterlife.game.validateCaz().length === 0, undefined, 60_000);
   await tap(page.locator('.sh-editor__start'));
   await until(page, 'game', () => window.__afterlife.game.screen === 'game', undefined, 600_000);
@@ -137,7 +138,7 @@ async function runViewport(browser, url, vp) {
     await dismissTips(page);
     await shot(page, `brain-empty-${tag}`);
     const soon = await page.evaluate(() => ({ offers: document.querySelectorAll('.hud-brain [data-offer]').length, buttons: document.querySelectorAll('.hud-brain [data-offer] button').length }));
-    check(`${tag}: what a tank buys is shown from the start, and cannot be bought yet`, soon.offers === 3 && soon.buttons === 0, soon);
+    check(`${tag}: what a tank buys is shown from the start, and cannot be bought yet`, soon.offers === 4 && soon.buttons === 0, soon);
     check(`${tag}: the empty tab fits its panel`, (await page.evaluate(fits)).length === 0, await page.evaluate(fits));
 
     await page.evaluate((x) => {
@@ -163,7 +164,7 @@ async function runViewport(browser, url, vp) {
     await page.evaluate((x) => (window.__afterlife.game.sim.state.brain.agents[x].points = 100), id); // a full tank takes a day of play
     await page.evaluate((x) => { const g = window.__afterlife.game; g.selectAgent(null, false); g.selectAgent(x, false); }, id); // written past a paused game: have the panel look again
     await openBrain(page, id);
-    await until(page, 'offers', () => document.querySelectorAll('.hud-brain [data-offer] button').length === 3, undefined, 30_000);
+    await until(page, 'offers', () => document.querySelectorAll('.hud-brain [data-offer] button').length === 4, undefined, 30_000);
     check(`${tag}: the tab itself says that the tank is full`, (await page.locator('.hud-agent__tabs .hud-brain__dot').count()) === 1 && (await page.getByRole('tab', { name: 'Brain: the tank is full' }).count()) === 1);
     await dismissTips(page);
     await shot(page, `brain-full-${tag}`);
@@ -171,7 +172,7 @@ async function runViewport(browser, url, vp) {
     await tap(page.getByRole('button', { name: 'Learn: Freshens up in the morning' }));
     await until(page, 'habit', () => !!document.querySelector('.hud-brain [data-habit="freshen"]'), undefined, 30_000);
     const v1 = await page.evaluate(tank, id);
-    check(`${tag}: "Learn" spends the tank and the next one is bigger`, v1.points === 0 && v1.size === 200 && v1.spent === 1 && v1.habits[0]?.on === true && v1.offers.length === 2, v1);
+    check(`${tag}: "Learn" spends the tank and the next one is bigger`, v1.points === 0 && v1.size === 200 && v1.spent === 1 && v1.habits[0]?.on === true && v1.offers.length === 3, v1);
 
     const box = page.locator('.hud-brain [data-habit="freshen"] input');
     await box.click({ force: true });
@@ -205,6 +206,47 @@ async function runViewport(browser, url, vp) {
   }
 }
 
+async function runAhead(browser, url, vp) {
+  const tag = `ahead-${vp.name}`;
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, ...(vp.phone ? { isMobile: true, hasTouch: true } : {}) });
+  await ctx.addInitScript(initScript);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+  try {
+    await newStarterGame(page, url, 'derelict');
+    const id = await page.evaluate(() => {
+      const g = window.__afterlife.game, x = g.sim.state.household.memberIds[0];
+      g.sim.state.brain.agents[x].points = 100; // a full tank takes a day of play
+      g.brain({ action: 'learn', agentId: x, habitId: 'ahead' });
+      g.setSpeed(3);
+      return x;
+    });
+    await until(page, 'the question', () => window.__afterlife.game.sim.state.choices.some((c) => c.title === 'Nothing to cook on') && !!document.querySelector('.hud-choice'), undefined, 240_000);
+    await page.evaluate(() => window.__afterlife.game.setSpeed(0));
+    await dismissTips(page);
+    await settle(page, 800);
+    await shot(page, `${tag}-question`);
+    const box = await page.evaluate(() => { const r = document.querySelector('.hud-choice').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
+    check(`${tag}: the question fits the screen`, box.l >= 0 && box.r <= box.w + 1 && box.t >= 0 && box.b <= box.h + 1, box);
+    const before = await page.evaluate(() => window.__afterlife.game.sim.state.household.funds);
+    await tap(page.getByRole('button', { name: /Buy for \$850/ }));
+    await until(page, 'the fridge', () => Object.values(window.__afterlife.game.sim.state.objects).some((o) => o.defId === 'fridge_humming' && o.value === 450 && !o.regionId), undefined, 30_000).catch(() => {});
+    const got = await page.evaluate(() => { const g = window.__afterlife.game; const last = Object.values(g.sim.state.objects).slice(-2); return { ids: last.map((o) => o.defId).sort(), places: last.map((o) => o.placement), funds: g.sim.state.household.funds }; });
+    check(`${tag}: the real "Buy" button gets a fridge and a stove for the price it said`, got.ids.join() === 'fridge_humming,stove_greasefire' && before - got.funds === 850, { before, got });
+    await page.evaluate(() => { const g = window.__afterlife.game; g.selectAgent(null, false); g.focusObject(Object.values(g.sim.state.objects).at(-1).id); });
+    await dismissTips(page);
+    await settle(page, 4000);
+    await shot(page, `${tag}-bought`);
+  } catch (e) {
+    check(`${tag}: run`, false, String(e && e.stack ? e.stack : e).slice(0, 800));
+    await shot(page, `failure-${tag}`);
+  } finally {
+    for (const e of errors) check(`${tag}: no page errors`, false, e);
+    await ctx.close();
+  }
+}
+
 async function main() {
   let url = opt('url', '');
   let server = null;
@@ -222,7 +264,8 @@ async function main() {
     ]) {
       if (argv.includes('--phone-only') && !vp.phone) continue;
       if (argv.includes('--desktop-only') && vp.phone) continue;
-      await runViewport(browser, url, vp);
+      if (!argv.includes('--ahead-only')) await runViewport(browser, url, vp);
+      await runAhead(browser, url, vp);
     }
   } finally {
     await browser.close().catch(() => {});

@@ -40,7 +40,8 @@ it.each([[1, 10_000], [STREETS, 10_000]])('%i full street(s) walk: nobody is pul
     expect(p.link.closed).toBeNull();
     expect(p.core.corrections, 'times pulled back').toBe(0);
     expect(p.core.playerCount).toBe(ROOM_CAPACITY);
-    const mates = crowd.filter((_, k) => streetOf(k) === streetOf(i)).map((o) => o.link.id).sort((a, b) => a - b);
+    // a position report holds the others, not the one it goes to; ids start at 1 on every street, so places are compared below as well
+    const mates = crowd.filter((o, k) => o !== p && streetOf(k) === streetOf(i)).map((o) => o.link.id).sort((a, b) => a - b);
     expect(p.link.last('snap')!.p.map((r) => r[0]).sort((a, b) => a - b)).toEqual(mates);
   });
   // where I stand on my own screen is where I stand on every other screen of my street, to the centimetre that is sent

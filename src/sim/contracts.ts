@@ -1293,6 +1293,8 @@ export interface QueueView {
   progress: number; // 0..1 for active
   cancellable: boolean;
   source: QueueSource;
+  /** A habit from the Brain Tank is doing this, not plain free will. */
+  habit?: true;
 }
 
 export interface TownieView {

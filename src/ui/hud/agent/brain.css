@@ -28,3 +28,7 @@
 .hud[data-phone] .hud-brain__switch { min-height: 44px; }
 .hud[data-phone] .hud-brain__row .ui-btn { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .hud-brain__liquid { transition: none; } }
+.hud-brain__list.is-soon .hud-brain__row { background: none; outline: 1px dashed rgb(255 255 255 / 0.16); }
+.hud-brain__warn { color: #ffd27a; }
+.hud-brain__dot { position: absolute; top: 0.2rem; right: 0.2rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #a6e85a; box-shadow: 0 0 0.3rem #a6e85a; }
+.hud-agent__tabs .ui-tab { position: relative; }

@@ -59,8 +59,9 @@ describe('filling', () => {
   it('mean, silly and hidden things teach nothing; repairs are worth the most', () => {
     const d = (tags: string[], hidden = false) => deedPoints({ tags, hidden });
     expect([d(['social', 'mean']), d(['door']), d(['repair'], true), deedPoints(undefined)]).toEqual([0, 0, 0, 0]);
-    expect(d(['repair'])).toBe(5);
-    expect(d(['tv'])).toBe(1);
+    expect(d(['repair'])).toBe(12);
+    expect(d(['tv'])).toBe(4);
+    expect(d(['social', 'knock'])).toBe(0);
   });
   it('the diary stays short and adds up what is the same', () => {
     const b = { ...newBrain(), spent: 5 };
@@ -117,6 +118,17 @@ describe('spending', () => {
       if (canBeHabit(content, id)) expect([d.targetKind, d.cost ?? 0, d.autonomous === false, d.hidden === true]).toEqual(['object', 0, false, false]);
     }
     expect(canBeHabit(content, 'constructor')).toBe(false);
+  });
+  it('a habit never cooks, pays, throws away food or limbs, reanimates or fights fires', () => {
+    for (const id of ['home_cook', 'home_cookAtStove', 'home_payBills', 'home_payBillsOnline', 'home_throwAwayLimb', 'home_throwAwayFood', 'home_putAwayLeftovers', 'home_limbStitch', 'home_reanimate', 'home_fightFire', 'home_sellPainting', 'home_slamDoor']) {
+      expect(content.interactions[id], id).toBeDefined();
+      expect(canBeHabit(content, id), id).toBe(false);
+    }
+    expect(canBeHabit(content, 'home_read')).toBe(true);
+  });
+  it('every smallest deed is still worth something the second and third time on one day', () => {
+    const worth = new Set(Object.values(content.interactions).map((d) => deedPoints(d)).filter((p) => p > 0));
+    for (const p of worth) { const b = newBrain(); expect([1, 2, 3, 4].map(() => earnDeed(b, 1, 'x', p, 'x')), String(p)).toEqual([p + FIRST_TRY, p / 2, p / 4, 0]); }
   });
   it('labels lose their blanks', () => {
     expect([plainLabel('Chat with {target}'), plainLabel('Cook…'), plainLabel('{param:x}')]).toEqual(['Chat with someone', 'Cook', 'Something']);

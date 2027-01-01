@@ -123,6 +123,7 @@ export function AgentPanel() {
   const activityIcon: HudIconName | string = state === 'atWork' ? 'work' : state === 'crumbled' ? 'skull' : summary.activityIcon ?? (state === 'asleep' ? 'zzz' : 'dots');
   const tab = ui.agentTab;
   const collapsed = ui.agentCollapsed;
+  const ready = safe('brain.ready', () => { const b = sim.brain?.(id); return !!b && b.full && b.more; }, false);
   const panelId = 'hud-agent';
   return (
     <section ref={sectionRef} class={`hud-agent ui-panel ui-panel--ornate ui-interactive${collapsed ? ' is-collapsed' : ''}`} aria-label={summary.name} data-hint-anchor="agent-panel agent zombie-panel" data-hud-region="30">
@@ -192,7 +193,7 @@ export function AgentPanel() {
               hudStore.set({ agentTab: t });
               game.playUi('uiTab');
             }}
-            tabs={AGENT_TABS.map((t) => ({ id: t, label: ht(`tab.${t}`), icon: TAB_ICON[t], anchor: `tab-${t}` }))}
+            tabs={AGENT_TABS.map((t) => ({ id: t, label: t === 'brain' && ready ? ht('brain.tab.full') : ht(`tab.${t}`), icon: TAB_ICON[t], anchor: `tab-${t}`, badge: t === 'brain' && ready ? <span class="hud-brain__dot" /> : undefined }))}
           />
           <div ref={bodyRef} class="hud-agent__body ui-tabpanel hud-ofl-y" role="tabpanel" id={`${panelId}-panel-${tab}`} aria-labelledby={`${panelId}-tab-${tab}`} key={tab}>
             <TabBody game={game} tab={tab} summary={summary} />

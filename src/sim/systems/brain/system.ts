@@ -6,7 +6,7 @@
  *
  *   fills    missions and challenges (every household member), skill levels, promotions and milestones (the zombie itself), and
  *            deeds the PLAYER ordered. What free will, a job or a habit does is not a deed, and nothing at all counts in a house where
- *            no order of the player was carried out today or yesterday: a game left running fills no tank.
+ *            the player did nothing today or yesterday (`attention`, called by the engine for every order, building, buying …): a game left running fills no tank.
  *   habits   once a day inside its hours, with free will on Full and no urgent need, right before free will takes its turn: an
  *            ordinary `auto` queue item at the nearest object that will do. It costs nothing, it never leaves home.
  *
@@ -17,16 +17,15 @@ import type { BrainCommand, SimContext, SimEvent, SimSystem } from '../../contra
 import { TICK_MINUTES, type AgentState, type NeedId, type TargetRef } from '../../types';
 import { PRIORITY } from '../../vocabulary';
 import {
-  HEAD_START_MAX, MAX_AGENTS, MAX_HABITS, MAX_TASKS, POINTS, TASK_KEY, canBeHabit, deedPoints, earn, earnDeed, habitLabel, isFull, isPlayed, learnHabit, newBrain, plainLabel, newBrainState, rememberOrder, brainView,
+  HEAD_START_MAX, MAX_AGENTS, MAX_HABITS, MAX_TASKS, POINTS, READY_HABITS, TASK_KEY, canBeHabit, deedPoints, earn, earnDeed, habitLabel, isFull, isPlayed, learnHabit, newBrain, plainLabel, newBrainState, rememberOrder, brainView,
   type Brain, type BrainState,
 } from '../../../shared/brain';
+import { HABIT_PARAM } from '../../engine/context';
 import { resolveActivity } from '../../../shared/questAction';
 import { homeRegionIdOf } from '../../../shared/town';
 import { URGENT_HELP } from '../home/autonomy';
 
 export const BRAIN_SYSTEM_ID = 'brain';
-/** Queue params key that marks a habit's run. */
-export const HABIT_PARAM = 'habitId';
 /** Game minutes between looks when a habit could not be done. */
 export const LOOK_AGAIN_MIN = 30;
 
@@ -62,7 +61,9 @@ function begin(ctx: SimContext): true | string {
   for (const id of ctx.state.household.memberIds) {
     const a = ctx.agent(id);
     const b = a && brainOf(ctx, id);
-    if (a && b) b.points = headStart(a);
+    if (!a || !b) continue;
+    b.points = headStart(a);
+    if (isFull(b)) tellFull(ctx, a);
   }
   return true;
 }
@@ -100,7 +101,6 @@ function onEvent(ctx: SimContext, e: SimEvent): void {
       if (!e.household) return;
       const def = ctx.content.interactions[e.interactionId];
       if (e.source === 'player' && def) {
-        ctx.state.brain.played = ctx.time.day;
         filling(ctx, e.agentId, (b, day) => {
           earnDeed(b, day, def.id, deedPoints(def), plainLabel(def.label));
           if (canBeHabit(ctx.content, def.id)) rememberOrder(b, day, ctx.time.hour, def.id);
@@ -152,13 +152,27 @@ function runHabits(ctx: SimContext, a: AgentState): void {
   for (const h of due) {
     // one route per interaction keeps the habit's own order: a shower before a wash at the sink
     const r = resolveActivity({ routes: h.ix.map((id) => ({ ids: [id] })) }, world, a.id, { all: true });
-    for (const c of r.candidates) {
+    // something else each day: start with the day's own among those there are
+    const can = h.ix.filter((id) => r.candidates.some((c) => c.action.interactionId === id));
+    const first = READY_HABITS.find((d) => d.id === h.id)?.turns && can.length > 0 ? can[day % can.length] : null;
+    const list = first ? [...r.candidates.filter((c) => c.action.interactionId === first), ...r.candidates.filter((c) => c.action.interactionId !== first)] : r.candidates;
+    for (const c of list) {
       const x = c.action;
       if (x.agentId !== a.id || x.already || x.target.kind !== 'object' || !h.ix.includes(x.interactionId) || !canBeHabit(ctx.content, x.interactionId)) continue;
       const q = ctx.queue(a, { interactionId: x.interactionId, target: x.target as TargetRef, params: { ...x.extra, [HABIT_PARAM]: h.id }, source: 'auto', priority: PRIORITY.auto });
-      if (q) return;
+      if (!q) continue;
+      ctx.emit({ type: 'bubble', agentId: a.id, icon: 'brain', style: 'thought', positive: true });
+      return;
     }
   }
+}
+
+/** Interactions some object of this home offers. */
+function offeredHere(ctx: SimContext): Set<string> {
+  const out = new Set<string>();
+  const home = homeRegionIdOf(ctx.state);
+  for (const o of Object.values(ctx.state.objects)) if ((o.regionId ?? home) === home) for (const id of ctx.content.objects[o.defId]?.interactions ?? []) out.add(id);
+  return out;
 }
 
 export function command(ctx: SimContext, cmd: unknown): true | string {
@@ -197,6 +211,10 @@ export const brainSystem: SimSystem = {
   beforeAutonomy: runHabits,
   api: {
     command: (cmd: unknown, ctx: SimContext) => command(ctx, cmd),
-    view: (agentId: unknown, ctx: SimContext) => (ctx.state.brain && isMember(ctx, agentId) ? brainView(ctx.state.brain.agents[agentId], ctx.time.day, ctx.content) : null),
+    view: (agentId: unknown, ctx: SimContext) => (ctx.state.brain && isMember(ctx, agentId) ? brainView(ctx.state.brain.agents[agentId], ctx.time.day, ctx.content, offeredHere(ctx)) : null),
+    /** The engine saw the player do something here (src/sim/engine/commands.ts). */
+    attention: (ctx: SimContext) => {
+      if (ctx.state.brain) ctx.state.brain.played = ctx.time.day;
+    },
   },
 };

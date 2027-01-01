@@ -1,3 +1,3 @@
-export { brainSystem, BRAIN_SYSTEM_ID, HABIT_PARAM } from './system';
+export { brainSystem, BRAIN_SYSTEM_ID } from './system';
 import { brainSystem } from './system';
 export const brainSystems = [brainSystem];

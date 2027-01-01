@@ -4,7 +4,7 @@ import { buildCazCatalog } from '../../../src/game/gddCatalog';
 import { randomHousehold } from '../../../src/game/randomZombie';
 import { tankSize } from '../../../src/shared/brain';
 import type { Command, SimEvent, SimulationAPI } from '../../../src/sim/contracts';
-import { HABIT_PARAM } from '../../../src/sim/systems/brain';
+import { HABIT_PARAM } from '../../../src/sim/engine/context';
 import { timeInfo } from '../../../src/sim/time';
 
 export const MIN = 4; // ticks a game minute

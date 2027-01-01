@@ -179,7 +179,23 @@ function cheat(eng: Engine, code: unknown): CommandResult {
   return { ok: true };
 }
 
+/** What a player does in a world with intent. What the game sends by itself (settings, `brain begin`, `brain task`, opening the town) is not in here. */
+const PLAYED: ReadonlySet<string> = new Set(['queue', 'build', 'undo', 'redo', 'choice', 'buyReward', 'job', 'pet', 'home']);
+
+/** dispatch, and the Brain Tank hears that somebody plays here. */
 export function dispatchCommand(eng: Engine, cmd: Command): CommandResult {
+  const r = dispatchOne(eng, cmd);
+  if (r.ok && eng.state.brain && PLAYED.has(cmd.type)) {
+    try {
+      eng.ctx.sys('brain').attention?.();
+    } catch (e) {
+      recordFault(eng, 'brain.attention', e);
+    }
+  }
+  return r;
+}
+
+function dispatchOne(eng: Engine, cmd: Command): CommandResult {
   try {
     if (!cmd || typeof cmd !== 'object' || typeof (cmd as { type?: unknown }).type !== 'string') return FAIL('Invalid command');
     switch (cmd.type) {

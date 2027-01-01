@@ -22,6 +22,9 @@ describe('starting', () => {
     for (const k of Object.values(s.state.agents[who(s)].skills)) k.level = 10;
     brain(s, { action: 'begin' });
     expect(tank(s).points).toBe(600);
+    const v = s.brain!(who(s))!;
+    expect([v.points, v.size, v.extra, v.full]).toEqual([100, 100, 500, true]);
+    expect(s.state.notifications.some((n) => n.title === 'Brain Tank full')).toBe(true);
   });
 });
 
@@ -76,6 +79,16 @@ describe('filling', () => {
     run(s, 120);
     expect(tank(s).points).toBeGreaterThan(0);
   }, 240_000);
+  it('building counts as playing, what the game sends by itself does not', () => {
+    const s = newSim();
+    brain(s, { action: 'begin' });
+    s.dispatch({ type: 'setSettings', settings: { autonomy: 'limited' } });
+    brain(s, { action: 'task', key: 'daily:2026-12-30:a', title: 'x' });
+    expect(s.state.brain!.played).toBe(0);
+    const sold = Object.values(s.state.objects).find((o) => s.dispatch({ type: 'build', cmd: { type: 'sell', objectId: o.id } }).ok);
+    expect(sold).toBeDefined();
+    expect(s.state.brain!.played).toBe(timeInfo(s.state.tick).day);
+  });
   it('a task of the day or the week counts for everybody, once, and only where somebody plays', () => {
     const s = newSim(4, 2);
     brain(s, { action: 'begin' });

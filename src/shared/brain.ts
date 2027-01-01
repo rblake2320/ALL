@@ -4,7 +4,7 @@
  * (src/sim/systems/brain) feeds them, the save validator and the HUD read them.
  *
  * Why it cannot be rushed: at most DAY_LIMIT points per day of the zombie's life, less for the same task again on one day,
- * only what the PLAYER ordered counts as a deed, and nothing counts in a house where the player ordered nothing today or yesterday.
+ * only what the PLAYER ordered counts as a deed, and nothing counts in a house where the player did nothing today or yesterday.
  */
 import type { ContentRegistry, InteractionDef } from '../sim/contracts';
 import { jobInteractionAllowed } from './jobs';
@@ -13,7 +13,7 @@ export const TANK_STEP = 100;
 export const DAY_LIMIT = 100;
 /** The same task again on the same day: full, half, a quarter, then nothing. */
 export const AGAIN = [1, 0.5, 0.25] as const;
-export const FIRST_TRY = 5;
+export const FIRST_TRY = 6;
 export const POINTS = { story: 40, weekly: 40, challenge: 25, daily: 25, skillUp: 15, promotion: 15, milestone: 15 } as const;
 /** A zombie that lived before the tank came starts with this much at most (tanks 1 to 3). */
 export const HEAD_START_MAX = 600;
@@ -33,10 +33,10 @@ export const TASK_KEY = /^(daily|weekly):[A-Za-z0-9_-]{1,20}:[A-Za-z0-9_-]{1,40}
 
 /** Points of an ordinary deed by the first tag that matches. Order matters. */
 const DEED_TAGS: readonly (readonly [string, number])[] = [
-  ['repair', 5], ['money', 5], ['cook', 4], ['embalm', 4], ['stitch', 4], ['skill', 4], ['read', 4], ['paint', 4], ['chess', 4], ['clean', 3], ['exercise', 3], ['plant', 3], ['social', 2],
+  ['repair', 12], ['money', 12], ['cook', 8], ['embalm', 8], ['stitch', 8], ['skill', 8], ['read', 8], ['paint', 8], ['chess', 8], ['clean', 8], ['exercise', 8], ['plant', 8], ['social', 4],
 ];
 /** What the zombie does for a laugh, or to somebody, teaches it nothing. */
-const NO_DEED_TAGS: ReadonlySet<string> = new Set(['mean', 'feral', 'furious', 'gross', 'light', 'door', 'seat']);
+const NO_DEED_TAGS: ReadonlySet<string> = new Set(['mean', 'feral', 'furious', 'gross', 'light', 'door', 'seat', 'knock']);
 
 export interface Habit {
   id: string;
@@ -79,7 +79,7 @@ export interface Brain {
 
 export interface BrainState {
   version: 1;
-  /** The last day an order of the player was carried out in this household (0 = never): nothing fills a tank in a house nobody plays. */
+  /** The last day the player did something in this household: gave an order, built, bought, looked after a pet (0 = never). Nothing fills a tank in a house nobody plays. */
   played: number;
   /** Daily and weekly tasks that already counted in this world, newest last: each counts once. */
   tasks: string[];
@@ -103,7 +103,7 @@ export function deedPoints(def: Pick<InteractionDef, 'tags' | 'hidden'> | undefi
   const tags = Array.isArray(def.tags) ? def.tags : [];
   if (tags.some((t) => NO_DEED_TAGS.has(t))) return 0;
   for (const [tag, p] of DEED_TAGS) if (tags.includes(tag)) return p;
-  return 1;
+  return 4;
 }
 
 /** Has the player done something here today or yesterday? */
@@ -169,27 +169,30 @@ export function rememberOrder(b: Brain, day: number, hour: number, id: string): 
 /** A menu label without its blanks: "Chat with {target}" is "Chat with someone". */
 export const plainLabel = (label: string): string => label.replace(/\{target\}/g, 'someone').replace(/\{[^}]*\}/g, '').replace(/[….\s]+$/, '').replace(/\s+/g, ' ').slice(0, 80) || 'Something';
 
-export interface HabitDef { id: string; label: string; about: string; icon: string; ids?: readonly string[]; tags?: readonly string[]; from: number; to: number }
+export interface HabitDef { id: string; label: string; about: string; icon: string; /** What it does, best first; with `turns` a different one each day. */ ids: readonly string[]; turns?: true; needs: string; from: number; to: number }
 
 /** Habits every zombie can pick from the start. */
 export const READY_HABITS: readonly HabitDef[] = [
-  { id: 'freshen', label: 'Freshens up in the morning', about: 'Showers before the day starts, or at least washes its hands.', icon: 'hygiene', ids: ['home_shower', 'home_washHands'], from: 6, to: 11 },
-  { id: 'tidy', label: 'Tidies up in the evening', about: 'Looks for one mess a day and clears it.', icon: 'check', tags: ['clean'], from: 17, to: 22 },
-  { id: 'practise', label: 'Practises something every day', about: 'Reads, paints, plays chess or programs for a while.', icon: 'skills', tags: ['read', 'paint', 'chess', 'skill'], from: 12, to: 20 },
+  { id: 'freshen', label: 'Freshens up in the morning', about: 'Showers before the day starts, or at least washes its hands.', icon: 'hygiene', ids: ['home_shower', 'home_washHands'], needs: 'a shower or a sink', from: 6, to: 11 },
+  { id: 'tidy', label: 'Tidies up in the evening', about: 'Looks for one mess a day and clears it: dishes, grime, ash, a full bin.', icon: 'check', ids: ['home_cleanDish', 'home_wipeDown', 'home_cleanStove', 'home_emptyTrash', 'home_cleanAsh', 'home_cleanFridge'], needs: 'something that gets dirty: a table, a stove, a bin', from: 17, to: 22 },
+  { id: 'practise', label: 'Practises something every day', about: 'Reads, paints, plays chess, programs or practises a speech: something else each day.', icon: 'skills', ids: ['home_read', 'home_paint', 'home_playChess', 'home_program', 'home_practiceSpeech', 'home_practiceStitch'], turns: true, needs: 'a bookshelf, an easel, a chess table, a computer or a mirror', from: 12, to: 20 },
 ];
+
+/** Is there anything in this home it could be done at? */
+export const canDoHere = (ix: readonly string[], here: ReadonlySet<string>): boolean => ix.some((id) => here.has(id));
 
 export interface HabitOffer { id: string; label: string; about: string; icon: string; ix: string[]; from: number; to: number; learned: boolean }
 
-const sortedIds = (content: Pick<ContentRegistry, 'interactions'>, tags: readonly string[]): string[] =>
-  Object.keys(content.interactions).sort().filter((id) => {
-    const d = content.interactions[id];
-    return jobInteractionAllowed(d) && d.targetKind === 'object' && d.autonomous !== false && (d.tags ?? []).some((t) => tags.includes(t));
-  });
+/**
+ * Nothing of this may become a habit: it costs money without saying so in its definition (recipes, bills), or it destroys or changes what only
+ * its player should decide about (a zombie's own limbs, food, the dead, a fire). Free will weighs these case by case; a habit cannot.
+ */
+const NO_HABIT_TAGS: ReadonlySet<string> = new Set(['cook', 'money', 'food', 'limb', 'reanimate', 'fire', 'mean', 'door', 'gross']);
 
 /** May this be a habit: free of charge, done at an object, and nothing the game keeps from free will. */
 export function canBeHabit(content: Pick<ContentRegistry, 'interactions'>, id: string): boolean {
   const d = Object.prototype.hasOwnProperty.call(content.interactions, id) ? content.interactions[id] : undefined;
-  return jobInteractionAllowed(d) && d.targetKind === 'object' && d.autonomous !== false;
+  return jobInteractionAllowed(d) && d.targetKind === 'object' && d.autonomous !== false && !(d.tags ?? []).some((t) => NO_HABIT_TAGS.has(t));
 }
 
 /** What this zombie can learn now: what its player keeps asking for first, then the ready ones. Those it has are left out. */
@@ -207,7 +210,7 @@ export function habitOffers(b: Brain, content: Pick<ContentRegistry, 'interactio
   }
   for (const d of READY_HABITS) {
     if (have.has(d.id)) continue;
-    const ix = d.ids ? d.ids.filter((id) => canBeHabit(content, id)) : sortedIds(content, d.tags ?? []);
+    const ix = d.ids.filter((id) => canBeHabit(content, id));
     if (ix.length) out.push({ id: d.id, label: d.label, about: d.about, icon: d.icon, ix, from: d.from, to: d.to, learned: false });
   }
   return out;
@@ -241,19 +244,23 @@ export interface BrainView {
   spent: number;
   today: number;
   dayLimit: number;
-  habits: { id: string; label: string; hours: [number, number]; on: boolean; done: number }[];
-  offers: HabitOffer[];
+  habits: { id: string; label: string; hours: [number, number]; on: boolean; done: number; here: boolean; needs: string | null }[];
+  /** What a full tank can be spent on. Shown from the start, so that a player knows what it is for. */
+  offers: (HabitOffer & { here: boolean; needs: string | null })[];
+  /** Points beyond a full tank (a head start of an older save): they go into the next one. */
+  extra: number;
   /** There is still something to spend a tank on. */
   more: boolean;
   log: BrainLog[];
 }
 
-export function brainView(b: Brain | undefined, day: number, content: Pick<ContentRegistry, 'interactions'>): BrainView {
+export function brainView(b: Brain | undefined, day: number, content: Pick<ContentRegistry, 'interactions'>, here: ReadonlySet<string>): BrainView {
+  const needs = (id: string): string | null => READY_HABITS.find((d) => d.id === id)?.needs ?? null;
   const x = b ?? newBrain();
   const offers = x.habits.length >= MAX_HABITS ? [] : habitOffers(x, content);
   return {
-    points: x.points, size: tankSize(x), fill: Math.min(1, x.points / tankSize(x)), full: isFull(x), spent: x.spent, today: x.day === day ? x.today : 0, dayLimit: DAY_LIMIT,
-    habits: x.habits.map((h) => ({ id: h.id, label: habitLabel(h, content), hours: [h.from, h.to], on: h.on, done: h.done })),
-    offers, more: offers.length > 0, log: x.log.slice().reverse(),
+    points: Math.min(x.points, tankSize(x)), extra: Math.max(0, x.points - tankSize(x)), size: tankSize(x), fill: Math.min(1, x.points / tankSize(x)), full: isFull(x), spent: x.spent, today: x.day === day ? x.today : 0, dayLimit: DAY_LIMIT,
+    habits: x.habits.map((h) => ({ id: h.id, label: habitLabel(h, content), hours: [h.from, h.to], on: h.on, done: h.done, here: canDoHere(h.ix, here), needs: needs(h.id) })),
+    offers: offers.map((o) => ({ ...o, here: canDoHere(o.ix, here), needs: needs(o.id) })), more: offers.length > 0, log: x.log.slice().reverse(),
   };
 }

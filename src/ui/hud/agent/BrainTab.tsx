@@ -31,15 +31,16 @@ export function BrainTab({ game, summary }: { game: GameController; summary: Age
         <Tank v={v} />
         <div class="hud-brain__say">
           <p class="hud-brain__note" role="status">{v.full ? ht(v.more ? 'brain.full' : 'brain.full.none', { name }) : ht('brain.how', { name })}</p>
+          {v.extra > 0 && <p class="hud-brain__note">{ht('brain.extra', { n: v.extra })}</p>}
           <p class="hud-brain__today u-num" tabIndex={0} {...tip({ title: ht('brain.today', { today: v.today, limit: v.dayLimit }), body: ht('brain.today.tip') })}>
             {ht('brain.today', { today: v.today, limit: v.dayLimit })}
           </p>
         </div>
       </div>
-      {v.full && v.more && (
+      {v.more && (
         <section aria-label={ht('brain.offers', { name })}>
-          <h4 class="hud-brain__h">{ht('brain.offers', { name })}</h4>
-          <ul class="hud-brain__list">
+          <h4 class="hud-brain__h">{ht(v.full ? 'brain.offers' : 'brain.offers.soon', { name })}</h4>
+          <ul class={`hud-brain__list${v.full ? '' : ' is-soon'}`}>
             {v.offers.map((o) => (
               <li key={o.id} class="hud-brain__row" data-offer={o.id}>
                 <Icon name={o.icon} size="1.1rem" />
@@ -47,8 +48,9 @@ export function BrainTab({ game, summary }: { game: GameController; summary: Age
                   <b>{o.label}</b>
                   {o.learned && <span class="hud-brain__badge">{ht('brain.own')}</span>}
                   <small>{o.about} {hours(o.from, o.to)}.</small>
+                  {!o.here && <small class="hud-brain__warn">{notHere(o.needs)}</small>}
                 </span>
-                <Button size="sm" variant="primary" label={ht('brain.learn')} aria-label={ht('brain.learn.aria', { what: o.label })} onClick={() => game.brain({ action: 'learn', agentId: summary.id, habitId: o.id })} />
+                {v.full && <Button size="sm" variant="primary" label={ht('brain.learn')} aria-label={ht('brain.learn.aria', { what: o.label })} onClick={() => game.brain({ action: 'learn', agentId: summary.id, habitId: o.id })} />}
               </li>
             ))}
           </ul>
@@ -57,7 +59,7 @@ export function BrainTab({ game, summary }: { game: GameController; summary: Age
       <section aria-label={ht('brain.habits', { name })}>
         <h4 class="hud-brain__h">{ht('brain.habits', { name })}</h4>
         {v.habits.length === 0 ? (
-          <p class="hud-brain__note">{ht('brain.habits.none', { size: v.size, name })}</p>
+          <p class="hud-brain__note">{ht('brain.habits.none')}</p>
         ) : (
           <ul class="hud-brain__list">
             {v.habits.map((h) => (
@@ -67,6 +69,7 @@ export function BrainTab({ game, summary }: { game: GameController; summary: Age
                   <span class="hud-brain__text">
                     <b>{h.label}</b>
                     <small>{hours(h.hours[0], h.hours[1])}, {h.done > 0 ? ht('brain.done', { n: h.done }) : ht('brain.done.never')}</small>
+                    {!h.here && <small class="hud-brain__warn">{notHere(h.needs)}</small>}
                   </span>
                 </label>
               </li>
@@ -93,6 +96,7 @@ export function BrainTab({ game, summary }: { game: GameController; summary: Age
   );
 }
 
+const notHere = (needs: string | null): string => (needs ? ht('brain.here.not', { what: needs }) : ht('brain.here.not.plain'));
 const hours = (from: number, to: number): string => ht('brain.hours', { from: hourLabel(from), to: hourLabel(to % 24) });
 
 /** A brain in a jar: the liquid stands as high as the tank is full. */

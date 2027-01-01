@@ -89,6 +89,7 @@ export function ActionQueue({ tier, phone = null }: { tier?: 'normal' | 'compact
 }
 
 function sourceText(q: QueueView): string {
+  if (q.habit) return ht('queue.habit');
   return q.source === 'auto' ? ht('queue.auto') : q.source === 'system' ? ht('queue.system') : ht('queue.player');
 }
 

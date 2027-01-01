@@ -136,6 +136,8 @@ async function runViewport(browser, url, vp) {
     await openBrain(page, id);
     await dismissTips(page);
     await shot(page, `brain-empty-${tag}`);
+    const soon = await page.evaluate(() => ({ offers: document.querySelectorAll('.hud-brain [data-offer]').length, buttons: document.querySelectorAll('.hud-brain [data-offer] button').length }));
+    check(`${tag}: what a tank buys is shown from the start, and cannot be bought yet`, soon.offers === 3 && soon.buttons === 0, soon);
     check(`${tag}: the empty tab fits its panel`, (await page.evaluate(fits)).length === 0, await page.evaluate(fits));
 
     await page.evaluate((x) => {
@@ -161,7 +163,8 @@ async function runViewport(browser, url, vp) {
     await page.evaluate((x) => (window.__afterlife.game.sim.state.brain.agents[x].points = 100), id); // a full tank takes a day of play
     await page.evaluate((x) => { const g = window.__afterlife.game; g.selectAgent(null, false); g.selectAgent(x, false); }, id); // written past a paused game: have the panel look again
     await openBrain(page, id);
-    await until(page, 'offers', () => document.querySelectorAll('.hud-brain [data-offer]').length === 3, undefined, 30_000);
+    await until(page, 'offers', () => document.querySelectorAll('.hud-brain [data-offer] button').length === 3, undefined, 30_000);
+    check(`${tag}: the tab itself says that the tank is full`, (await page.locator('.hud-agent__tabs .hud-brain__dot').count()) === 1 && (await page.getByRole('tab', { name: 'Brain: the tank is full' }).count()) === 1);
     await dismissTips(page);
     await shot(page, `brain-full-${tag}`);
     check(`${tag}: the full tab fits its panel`, (await page.evaluate(fits)).length === 0, await page.evaluate(fits));

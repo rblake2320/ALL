@@ -74,8 +74,11 @@ def read_areas(f: str, dry: bool) -> dict:
     grow = np.asarray(Image.fromarray(((R == 2) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(15 if W > 1500 else 9))) > 0
     R[grow & head & on & ~ring & (mx < .5) & (R != 2)] = 2
     R[ball] = 0
-    ax3 = np.abs(np.nan_to_num(X[..., 0])); pale = on & (mx > .40) & (g > bl * 1.0) & (y > 1.355) & (y < 1.432) & (z > -.085) & (z < .03) & (ax3 > .086) & (ax3 < .13)
-    pale = on & (np.asarray(Image.fromarray((pale * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0) & (ax3 > .084); R[pale] = 3
+    # the rim of the collar that the sculpt left in the colour of skin: a thin strip with cloth on both sides of it
+    def wider(a, n): return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0
+    near = 17 if W > 1500 else 9
+    pale = on & (R == 1) & (y > top - .47) & (y < top - .31) & ~wider(~(wider(R == 3, near) | ~on), near)
+    R[pale] = 3
 
     if dry:  # dried wounds and the cloth's torn edges keep their own colour
         wound = on & (R == 1) & ~head & (r > g * 1.02)

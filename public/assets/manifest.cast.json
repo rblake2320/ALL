@@ -51,8 +51,8 @@
     "seatContactY": 0.402,
     "dropTracks": "every .position/.scale track except pelvis.position; tracks of bones the body lacks (jaw)"
   },
-  "totalBytes": 18867736,
-  "highBytes": 19936064,
+  "totalBytes": 18865984,
+  "highBytes": 19931520,
   "bodies": [
     {
       "id": "walker",
@@ -12158,9 +12158,9 @@
     {
       "id": "starter",
       "file": "models/characters/cast/starter.glb",
-      "bytes": 731980,
-      "sha256": "184ecaeb72948e8bd39c44e64e160547ce26ff74515c4da71f7014dc5db35818",
-      "sourceSha256": "b66cb1e2d401371cf9e0196eda25e745aa3be36faab3f3d7024946c4f77d64d2",
+      "bytes": 730796,
+      "sha256": "6aad1535e25aeee1589b084c6b5175d69ca76be1b46e3d0cf91ddc9ff9f48d34",
+      "sourceSha256": "34d513c3ab4e73085e958d4c8e483460bc28c8621ac591c2538befb7c22c4e61",
       "triangles": 8967,
       "height": 1.75,
       "headTop": 1.75,
@@ -12231,7 +12231,7 @@
             1024,
             1024
           ],
-          "bytes": 168272
+          "bytes": 167086
         },
         {
           "size": [
@@ -12539,9 +12539,9 @@
       },
       "high": {
         "file": "models/characters/cast/starter_high.glb",
-        "bytes": 2238788,
-        "sha256": "fddd323a243572b2ff42d6e33c4745c8af29f4cce06c6bcb287bd83443a5ed42",
-        "sourceSha256": "583496757ebc357127ba13ad2200e9586ceb7dfd5990bd10ca4ba6bd96fd046a",
+        "bytes": 2237004,
+        "sha256": "647d330b4bf1162b1d385b448ecad738ea5606f6b8dc87f08a804affe75c7c8a",
+        "sourceSha256": "191fd1b86d8ab756b222e64ed94a05c0954e0f65de8c0955449a84e3d6be3c91",
         "triangles": 30439,
         "headTop": 1.75,
         "pelvisRest": [
@@ -12611,7 +12611,7 @@
               2048,
               2048
             ],
-            "bytes": 655905
+            "bytes": 654121
           },
           {
             "size": [
@@ -12931,7 +12931,7 @@
             ],
             [
               0.01096,
-              0.00561,
+              0.00518,
               0.00478
             ],
             [
@@ -12953,28 +12953,28 @@
           "files": {
             "areas": {
               "file": "models/characters/cast/paint/starter_high_areas.webp",
-              "bytes": 81946,
-              "sha256": "59621b5ac45de180e86a4ba71cfa97b035ba78cd4a5f4b9cfdc2147810e919ba"
+              "bytes": 81440,
+              "sha256": "be5696dd33f7e94b99bdaf3664b20c6b54a8e16c68d9bb47ae60a15ac7fec380"
             },
             "areas2": {
               "file": "models/characters/cast/paint/starter_high_areas2.webp",
-              "bytes": 37922,
-              "sha256": "8322ef2aa4a279ff09ce27fc1b54a2653e53db807b0212719b2e5cff76f44fe2"
+              "bytes": 37518,
+              "sha256": "6f87d4f3653b177c7ca1d1c05ecdc4805e24526e8bb36ff0425a84b33d4f0940"
             },
             "rot1": {
               "file": "models/characters/cast/paint/starter_high_rot1.webp",
-              "bytes": 6370,
-              "sha256": "0206be5d3a794ea1910606624b857b740f260a9282e3b713f9a740da51b7a5de"
+              "bytes": 6320,
+              "sha256": "8b4dbcb2d7e6d1b9de9cf7bc81fafc9cef85c919357ac09e31deb82a50ba04f9"
             },
             "rot2": {
               "file": "models/characters/cast/paint/starter_high_rot2.webp",
-              "bytes": 17266,
-              "sha256": "a85672c3ab8438ef902f65d4466642926cceeaaded2765bc19ea6015f6608734"
+              "bytes": 17228,
+              "sha256": "c9f39e918eb843d9c37fabc9f49183efca6d804c8bb538542497aaa0f72ea68b"
             },
             "rot3": {
               "file": "models/characters/cast/paint/starter_high_rot3.webp",
-              "bytes": 153392,
-              "sha256": "85c7c9b344c3ae5a18826a5d9a9232466e0fb826e0dec7cd2359c6ff823d4081"
+              "bytes": 153712,
+              "sha256": "6ef94dbc5b7a52e95aa99b6d9c6296736e702e95a7accc9ad4091c4f8f58eff8"
             }
           }
         }
@@ -13010,13 +13010,13 @@
         "files": {
           "areas": {
             "file": "models/characters/cast/paint/starter_low_areas.webp",
-            "bytes": 33802,
-            "sha256": "c4d483a410d084128051746e0a324de7659893346fe44605d18bef457328df0c"
+            "bytes": 33702,
+            "sha256": "3f611d68fea2ee2d359da8ea73436afc0dc69133c1fcabd34b347a006a5d53bd"
           },
           "areas2": {
             "file": "models/characters/cast/paint/starter_low_areas2.webp",
-            "bytes": 18570,
-            "sha256": "8dda57500ae4694ce5274c5ebf086f81b14db72e991436141107ca2ccf6d25c6"
+            "bytes": 18320,
+            "sha256": "7a4975e8ac207bb39cd5aa84071c8c45661a389c14b7b8310e658db722595be2"
           },
           "rot1": {
             "file": "models/characters/cast/paint/starter_low_rot1.webp",
@@ -13025,13 +13025,13 @@
           },
           "rot2": {
             "file": "models/characters/cast/paint/starter_low_rot2.webp",
-            "bytes": 7882,
-            "sha256": "94e6e165e0a54207098e17db9a9b1b268a1954805e9b1e04300e6c541ea3ecb2"
+            "bytes": 7866,
+            "sha256": "e2562ea0280f5208819de08ff5a60911f99c59492c7a0a96c807d1980b982463"
           },
           "rot3": {
             "file": "models/characters/cast/paint/starter_low_rot3.webp",
-            "bytes": 64936,
-            "sha256": "e3378e09b69c3b85f7ba955b3170fd0be5963feef08cdf532e115c0d10972015"
+            "bytes": 65234,
+            "sha256": "ad3cb92588af515ee0bab959fc514bff00dc79f6ba0c75c6fdc93563cb70f0b1"
           }
         }
       }
@@ -13039,9 +13039,9 @@
     {
       "id": "scrapper",
       "file": "models/characters/cast/scrapper.glb",
-      "bytes": 802324,
-      "sha256": "cb64299797f216f10d1d387919dd287741bc53d6d98e9c9df83373849c6d53a7",
-      "sourceSha256": "53942b352a8afac4616f26192f1549cf146c69f065ccc2c9115dc1650164f182",
+      "bytes": 801756,
+      "sha256": "a464bcfe8ade83ea9c4e605656eec802c6bd2846f5ddb4abce1b8e83f81b2287",
+      "sourceSha256": "b36707b44ba8099910d03d83ef34b083cca10b8ba69e24ae10b117d1e284ea7b",
       "triangles": 8965,
       "height": 1.75,
       "headTop": 1.75,
@@ -13112,7 +13112,7 @@
             1024,
             1024
           ],
-          "bytes": 171792
+          "bytes": 171224
         },
         {
           "size": [
@@ -13395,9 +13395,9 @@
       },
       "high": {
         "file": "models/characters/cast/scrapper_high.glb",
-        "bytes": 2492988,
-        "sha256": "1808a536a78836b3d91ee84262b945195d3e626c23a59d15770b73192cf7e38a",
-        "sourceSha256": "7d49c3e8453312069e43e0b0e17d9560d6e02c17b363b059d35b98c0f8128feb",
+        "bytes": 2490228,
+        "sha256": "c99788e57b8b46a0ec0f6b214237e27ae5de3de536189e8c476143072691d7bc",
+        "sourceSha256": "bdcf7989b15015de579b9ca59552ad8efc5c8e828444a325d018dfad8a305413",
         "triangles": 30409,
         "headTop": 1.75,
         "pelvisRest": [
@@ -13467,7 +13467,7 @@
               2048,
               2048
             ],
-            "bytes": 712022
+            "bytes": 709263
           },
           {
             "size": [
@@ -13809,13 +13809,13 @@
           "files": {
             "areas": {
               "file": "models/characters/cast/paint/scrapper_high_areas.webp",
-              "bytes": 143610,
-              "sha256": "ca354cca671f9cf832c3024828a77d3707b94befccd524a6849448ae618c03bc"
+              "bytes": 142826,
+              "sha256": "5b08c48d09bb6f649b5e7e9c9f0e4b3058af4f47ec8fd312a76d87c336ba83f6"
             },
             "areas2": {
               "file": "models/characters/cast/paint/scrapper_high_areas2.webp",
-              "bytes": 43666,
-              "sha256": "46e737cb9f5f0ad44d4ab7627d81f39588ddfa89002831948e46d85bdcfdc6e9"
+              "bytes": 43108,
+              "sha256": "a0cf69f4185648949eb712f1ad48fdde08379b99241927f356af4c0111861c6e"
             }
           }
         }
@@ -13823,7 +13823,7 @@
       "paint": {
         "usual": [
           [
-            0.19807,
+            0.19462,
             0.19462,
             0.12744
           ],
@@ -13851,13 +13851,13 @@
         "files": {
           "areas": {
             "file": "models/characters/cast/paint/scrapper_low_areas.webp",
-            "bytes": 37414,
-            "sha256": "1a165ba6b32d57d830d7ffcd2ecd6c57c6aa1945f3b501bf1e710c2389f77d40"
+            "bytes": 37310,
+            "sha256": "651d402873457af78dd792d79aaa9d0fa54616ac9d6c33cbf67627c7338dfc71"
           },
           "areas2": {
             "file": "models/characters/cast/paint/scrapper_low_areas2.webp",
-            "bytes": 17668,
-            "sha256": "8e4c363d2b1b59ece9630bcce1e615c805b330268ff04185ccd60841541e5845"
+            "bytes": 17362,
+            "sha256": "97d1c66aa05f6d7c1ff59f23870bbb3f246cd789bb172cdf837fdbece36ac30e"
           }
         }
       }

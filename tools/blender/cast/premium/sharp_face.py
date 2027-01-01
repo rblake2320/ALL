@@ -162,8 +162,8 @@ def sharpen(path: str, cfg: dict, portrait: Image.Image) -> None:
 
     for gx, gy, place, facing in texels():
         direct = inside(place, cfg['direct'])
-        edge = inside(place, [cfg['oval']], .22) * np.clip((facing - .12) / .3, 0, 1) * np.clip((top - place[:, 1]) / .012, 0, 1)
-        give = np.maximum(edge, direct * np.clip((facing - .02) / .2, 0, 1)) * (1 - inside(place, cfg.get('skip', [])))
+        edge = inside(place, [cfg['oval']], .22) * np.clip((facing - .42) / .33, 0, 1) * np.clip((top - place[:, 1]) / .012, 0, 1)
+        give = np.maximum(edge, direct * np.clip((facing - .3) / .25, 0, 1)) * (1 - inside(place, cfg.get('skip', [])))
         give = np.where((px[gy, gx].max(1) < 62) & (direct < .5), 0, give)   # a strand of hair in front of the face stays as it is
         keep = give > weight[gy, gx]
         if not keep.any():

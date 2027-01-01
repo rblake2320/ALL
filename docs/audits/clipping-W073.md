@@ -308,3 +308,14 @@ tally so far: 253 evals, mostly classic @ h0 — object 94, floor 49, partner 20
 sarcophagus#lie:clean 260 mm = F3, fixed here). Not covered: vehicles / playground extras (no content stages them on
 furniture yet), pet interactions (no pet runtime), rotations other than 0 (the harness proves slot poses are
 rotation-invariant in the rendered frame).
+
+## 1 January 2027: New Arrival and Scrapper (W-213)
+
+All 8,736 evaluations of the 28 looks were recorded on c76371f: 2,376 rows, 208 of them for the two new bodies (46 / 45 New Arrival, 59 / 58 Scrapper,
+detailed / light; the Walker has 43 / 39). No older body got a new row. 40 older rows moved by a few millimetres, all inside their old caps, and six are
+gone: the final face files of W-206 were built after the recording before this one. Items on the way up from the floor: 140 cases, 26 above 15 mm; the four new
+ones are the new bodies with the ingredients (35 to 40 mm), the older ones are unchanged.
+
+Known flaw, accepted: when Scrapper eats sitting down, the tip of the torn skin at his right elbow reaches into the rim of the plate, 19 mm on the detailed
+version and 46 mm on the light one (0.03% of his points). The faces were sharpened again after the recording; only the picture changed, the shape is byte
+for byte the recorded one.

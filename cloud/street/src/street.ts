@@ -19,6 +19,12 @@ import { defaultAppearance } from '../../../src/shared/appearance';
 import { RUN_LIMIT_MS, StreetBook, type RunInfo, type Sql, type SqlValue } from './book';
 import type { CheckLine, InviteMade, InviteView, OwnerState } from './api';
 
+/**
+ * Streets side by side in this one live room. When one is full the next arrival starts another. A full street sends 222
+ * messages a second, and Cloudflare advises at most 1,000 a second for one Durable Object
+ * (https://developers.cloudflare.com/durable-objects/platform/limits/). More than this needs more objects, not a higher number.
+ */
+export const STREETS = 4;
 /** Windows one invite may have open. The newest one always gets in; the oldest makes way. */
 export const WINDOWS_PER_INVITE = 2;
 /**
@@ -93,7 +99,7 @@ export class Street extends DurableObject<Env> {
     };
     this.book = new StreetBook(sql, () => Date.now());
     this.town = new TownHost<Seat>(() => Date.now(), {
-      maxRooms: 1,
+      maxRooms: STREETS,
       onWelcome: (c) => this.giveSpot(c),
       onReport: (c, run, d) => this.takeReport(c, run, d),
     });
@@ -358,7 +364,7 @@ export class Street extends DurableObject<Env> {
     );
     const runs = this.book.runs();
     return {
-      open: this.book.open, players: here.length, capacity: ROOM_CAPACITY, invites,
+      open: this.book.open, players: here.length, capacity: STREETS * ROOM_CAPACITY, invites,
       run: run ? (runs.find((r) => r.id === run.id) ?? null) : null, runLeft: run ? Math.max(0, run.started + RUN_LIMIT_MS - Date.now()) : 0, runs,
     };
   }
@@ -372,8 +378,9 @@ export class Street extends DurableObject<Env> {
   private async check(origin: string): Promise<CheckLine[]> {
     const lines: CheckLine[] = [];
     const line = (name: string, ok: boolean, detail = ''): void => void lines.push({ name, ok, detail });
-    if (this.town.playerCount + 2 > ROOM_CAPACITY) {
-      line('There is room for two test zombies', false, 'The street is full. Try again when two places are free.');
+    if (this.town.nextFree < 2) {
+      const why = this.town.nextFree ? 'The street that is filling up has one place left, and the two must meet. Try again when somebody has come or gone.' : 'Every street is full. Try again when two places are free.';
+      line('There is room for two test zombies', false, why);
       return lines;
     }
     const door = (this.ctx.exports as unknown as { default: Fetcher }).default;

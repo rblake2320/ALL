@@ -204,7 +204,7 @@ much longer. The street has no button for that, so do not count on it as a backu
 
 | Limit | Value | Where |
 |---|---|---|
-| Players at once | 24 | `src/shared/townNet/room.ts` |
+| Players at once | 96, on 4 streets of 24 | `cloud/street/src/street.ts`, `src/shared/townNet/room.ts` |
 | Invites; nickname | 200; 40 characters | `cloud/street/src/book.ts` |
 | Windows for one invite | 2 | `cloud/street/src/street.ts` |
 | Tries to enter from one address | 60 a minute, counted for each Cloudflare location | `cloud/street/cloudflare.config.ts` |

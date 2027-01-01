@@ -9,7 +9,7 @@
  * Every limit is enforced here and never trusted to the page. Nothing about a player is kept after they leave.
  */
 import { parseClientMessage, TOWN_PROTOCOL_VERSION, type ByeReason, type ServerMsg } from './protocol';
-import { addPlayer, createRoom, playerInfo, queueInput, removePlayer, roomIsFull, snapshotFor, stepRoom, SNAP_EVERY_TICKS, TOWN_TICK_HZ, type Room } from './room';
+import { addPlayer, createRoom, playerInfo, queueInput, removePlayer, ROOM_CAPACITY, roomIsFull, snapshotFor, stepRoom, SNAP_EVERY_TICKS, TOWN_TICK_HZ, type Room } from './room';
 import type { RunReport } from './report';
 import { townStreetArea, type WalkArea } from './street';
 import { townClockAt } from './clock';
@@ -106,6 +106,12 @@ export class TownHost<T> {
   }
   get roomCount(): number {
     return this.rooms.length;
+  }
+  /** Free places on the street the next arrival is put on; 0 when the town is full. */
+  get nextFree(): number {
+    const room = this.rooms.find((r) => !roomIsFull(r));
+    if (room) return ROOM_CAPACITY - room.players.size;
+    return this.rooms.length < this.maxRooms ? ROOM_CAPACITY : 0;
   }
   get connectionCount(): number {
     return this.conns.size;

@@ -202,6 +202,19 @@ describe('reports and hooks', () => {
     expect(join().c.playerId).toBeGreaterThan(0);
     expect(town.playerCount).toBe(ROOM_CAPACITY);
   });
+
+  it('says how many places are free where the next one goes: the street filling up, a new one, or none', () => {
+    const { town, join } = setup({ maxRooms: 2 });
+    expect(town.nextFree).toBe(ROOM_CAPACITY);
+    const first = Array.from({ length: ROOM_CAPACITY - 1 }, () => join());
+    expect(town.nextFree).toBe(1);
+    join();
+    expect(town.nextFree).toBe(ROOM_CAPACITY);
+    for (let i = 0; i < ROOM_CAPACITY; i++) join();
+    expect(town.nextFree).toBe(0);
+    town.gone(first[0].c);
+    expect(town.nextFree).toBe(1);
+  });
 });
 
 describe('the tick clock keeps the pace', () => {

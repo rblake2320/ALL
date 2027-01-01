@@ -63,7 +63,7 @@ it('the setup link makes this browser the owner, shows the key once, and is gone
   expect(await axeProblems(page)).toEqual([]);
   await press('I have saved it');
   await page.locator('#view-main').waitFor();
-  expect(await text('#street-state')).toBe('Open. Nobody is there now, 24 fit.');
+  expect(await text('#street-state')).toBe('Open. Nobody is there now, 96 fit.');
   expect(await page.inputValue('#key-text'), 'the key is not left in the page').toBe('');
   expect(await page.evaluate(() => document.cookie), 'page code cannot read the sign-in').toBe('');
 });
@@ -110,7 +110,7 @@ it('makes invites, whatever the nickname; shows and copies the link; switches of
   await page.reload();
   await page.locator('#view-main').waitFor();
   await row.getByText('On. Here now.').waitFor();
-  expect(await text('#street-state')).toBe('Open. 1 zombie there now, 24 fit.');
+  expect(await text('#street-state')).toBe('Open. 1 zombie there now, 96 fit.');
   await press('Switch off: Sam');
   await message('The invite for Sam is switched off. Nobody can come in with it.');
   expect(await sam.bye()).toBe('invite');

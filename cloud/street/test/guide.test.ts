@@ -27,7 +27,7 @@ const thousand = (n: number): string => n.toLocaleString('en-US');
 
 describe('the guide says what the code does', () => {
   it.each([
-    ['players', `| Players at once | ${ROOM_CAPACITY} |`],
+    ['players', `| Players at once | ${inStreet('STREETS') * ROOM_CAPACITY}, on ${inStreet('STREETS')} streets of ${ROOM_CAPACITY} |`],
     ['invites', `| Invites; nickname | ${MAX_INVITES}; ${MAX_LABEL} characters |`],
     ['windows', `| Windows for one invite | ${inStreet('WINDOWS_PER_INVITE')} |`],
     ['tries to enter', `| Tries to enter from one address | ${perMinute('JOIN_LIMIT')} a minute`],

@@ -20,8 +20,9 @@ There are two ways to run it. Both use the same rules, page and renderer:
   name tag.
 - Your own zombie moves the moment you press a key. The page runs the server's walking rule itself and the server
   confirms it. In the browser tests the page never had to be corrected.
-- Up to 24 players share a street. The home server opens another room when one is full (4 by default); the online
-  street is one place for everybody, and says when it is full.
+- Up to 24 players share a street. The home server opens another room when one is full (4 by default), and so
+  does the online street: 96 players on four streets, the fullest first. Those on different streets do not see each
+  other. Whoever comes when all are full is told so.
 - The town has one clock for everyone, worked out from real time (one town day lasts two real hours for now).
 - A page that is not in always says why: full, closed, out of date, invite switched off, too slow, or no answer. It
   comes back by itself, except where only a person can help (an old page, an invite that was switched off).

@@ -39,12 +39,20 @@
   }
  },
  "calm": {
-  "sad": 1.25,
+  "sad": 1.5,
   "angry": 1.15,
   "disgusted": 1.0,
   "sleepy": 0.7,
   "focused": 1.0,
   "shocked": 0.7
+ },
+ "more": {
+  "sad": {
+   "lip_corner_depressor": 1.6
+  },
+  "angry": {
+   "lip_corner_depressor": 1.0
+  }
  },
  "lids": {
   "rest": 18,

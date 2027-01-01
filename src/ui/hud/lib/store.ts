@@ -6,8 +6,8 @@ import { useEffect, useReducer } from 'preact/hooks';
 import { DEFAULT_INTERIOR_WALL } from '../../../shared/styles';
 import type { RelFilter, RelSort } from './relationships';
 
-export type AgentTab = 'needs' | 'mood' | 'skills' | 'jobs' | 'career' | 'relationships' | 'aspiration' | 'info';
-export const AGENT_TABS: AgentTab[] = ['needs', 'mood', 'skills', 'jobs', 'career', 'relationships', 'aspiration', 'info'];
+export type AgentTab = 'needs' | 'mood' | 'skills' | 'brain' | 'jobs' | 'career' | 'relationships' | 'aspiration' | 'info';
+export const AGENT_TABS: AgentTab[] = ['needs', 'mood', 'skills', 'brain', 'jobs', 'career', 'relationships', 'aspiration', 'info'];
 
 export interface HudUiState {
   agentTab: AgentTab;

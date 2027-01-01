@@ -14,7 +14,7 @@ import type { StoryTarget } from '../shared/storyTarget';
 import { questActionFor, questGo, type QuestGoResult, type QuestRowRef } from './questGo';
 import { GO_HINT_HOLD_MS } from './hints';
 import type { BuildTool, BuyState, CazState, DialogId, GameController, OpenMenu, Screen, Settings, Toast } from './contracts';
-import type { BuildCommand, CommandResult, ContentRegistry, HomeCommand, JobCommand, LotTemplate, PetCommand, MenuEntry, NewMemberSpec, SimulationAPI } from '../sim/contracts';
+import type { BrainCommand, BuildCommand, CommandResult, ContentRegistry, HomeCommand, JobCommand, LotTemplate, PetCommand, MenuEntry, NewMemberSpec, SimulationAPI } from '../sim/contracts';
 import type { AgentId, EdgeKey, ObjectId, Speed, TargetRef } from '../sim/types';
 import type { WorldRouteResult, WorldRouteTarget } from '../shared/world';
 import type { ArcadeStage, GraphicsInfo, Perspective, PreviewStage, RendererAPI, ViewMode, WallMode } from '../render/contracts';
@@ -705,6 +705,9 @@ class Controller implements GameControllerImpl {
   }
   pet(cmd: PetCommand): CommandResult {
     return this.c.play.pet(cmd);
+  }
+  brain(cmd: BrainCommand): CommandResult {
+    return this.c.play.brain(cmd);
   }
   home(cmd: HomeCommand): CommandResult {
     return this.c.play.home(cmd);

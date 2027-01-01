@@ -9,6 +9,9 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ### Added
 - **The Walker's face is alive (W-206).** He blinks, sleeps with his eyes shut, moves his mouth when he talks, eats or yawns, and shows eight moods besides his neutral face. The first of the rebuilt bodies to do so.
 - **Five more living faces (W-206).** The king, the Ringmaster, the Tourist, the Gamer and the Streamer blink, sleep with their eyes shut, and move their mouths when they talk as well, on every graphics setting. The Gamer and the Streamer also show how they feel; the Tourist keeps a trace of a smile, most on the light version; the king and the Ringmaster, sculpted in the middle of a roar, only change a little and cannot smile yet.
+- **The Brain Tank (W-211).** Every zombie of the household has one. Missions, tasks of the day and the week, new skills, promotions and what you ask it to do fill the tank; a full one is spent on a habit the zombie keeps for good, and the next tank is a bit
+  bigger. The first habits: freshening up in the morning, tidying up in the evening, practising something every day, or something you kept asking for on three days. A little brain shows when a habit is at work. At most 100 points a day, less for the same thing again, and never for sale. Older
+  saves get their tanks when they are loaded, with a head start for what the zombie can do already.
 - **A grandfather clock, a moonlit landscape and a carved settee (W-204).** The Late Grandfather Clock ($380) stopped at one minute to midnight, with a skull for a pendulum behind a coffin-shaped door.
   The Old Homestead, by Moonlight ($160) hangs in a carved frame. The Camelback Mourning Settee ($540) seats two and is good for a nap. All three come in several colours and are open to everyone.
 - **Ringmaster, Tourist, Gamer and Streamer are new (W-190).** Rebuilt from scratch as adults with real skin and cloth, empty hands and fingers that move.

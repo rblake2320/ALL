@@ -8,7 +8,7 @@
     { "name": "claimed", "color": "1d76db", "description": "Someone (person or agent) owns it" },
     { "name": "in-progress", "color": "5319e7", "description": "Work is happening on a branch" },
     { "name": "in-review", "color": "c5def5", "description": "Draft PR open and under review" },
-    { "name": "merged", "color": "6f42c1", "description": "Merged into ship/final-phase" },
+    { "name": "merged", "color": "6f42c1", "description": "Merged into main" },
     { "name": "shipped", "color": "9fe870", "description": "In a playtest drop" },
     { "name": "bug", "color": "d73a4a", "description": "Something is broken" },
     { "name": "enhancement", "color": "a2eeef", "description": "An idea or new feature" },

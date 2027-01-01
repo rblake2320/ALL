@@ -24,8 +24,8 @@ describe('castArt', () => {
     expect(g.map((x) => x.category)).toEqual(['premium', 'zombie', 'boss', 'turned']);
     const ids = g.flatMap((x) => x.bodies.map((b) => b.id));
     expect(ids.slice().sort()).toEqual([...SCULPTED_BODY_IDS].sort());
-    expect(new Set(ids).size).toBe(31);
-    // the cast kit is exactly the 26 (25 + Crimson): the last three groups hold it, the first holds the premium bodies
+    expect(new Set(ids).size).toBe(33);
+    // the cast kit is exactly the 28 (25 + Crimson + New Arrival + Scrapper): the last three groups hold it, the first holds the premium bodies
     expect(g.slice(1).flatMap((x) => x.bodies.map((b) => b.id)).sort()).toEqual([...CAST_BODY_IDS].sort());
     expect(g[0].bodies.map((b) => b.id)).toEqual([...PREMIUM_BODY_IDS]);
     for (const grp of g) for (const b of grp.bodies) expect(b.category).toBe(grp.category);
@@ -58,13 +58,14 @@ describe('castArt', () => {
       expect(r.w).toBeLessThan(300);
     }
   });
-  it('per shared/cast.ts + cast.md: cast bodies keep height + voice, grey everything else (no eye material); classic keeps all', () => {
+  it('per shared/cast.ts + cast.md: cast bodies keep height + voice, grey everything else (no eye material) but the skin of the two painted ones (W-213); classic keeps all', () => {
     const all: CazLookOption[] = ['height', 'build', 'skinTone', 'eyeStyle', 'eyeColor', 'stitches', 'hair', 'outfit', 'accessory', 'voice'];
     for (const o of all) expect(lookOptionApplies(null, o)).toBe(true);
     for (const id of CAST_BODY_IDS) {
       expect(lookOptionApplies(id, 'height')).toBe(true);
       expect(lookOptionApplies(id, 'voice')).toBe(true);
-      for (const o of ['build', 'skinTone', 'eyeStyle', 'eyeColor', 'stitches', 'hair', 'outfit', 'accessory'] as const) expect(lookOptionApplies(id, o)).toBe(false);
+      for (const o of ['build', 'eyeStyle', 'eyeColor', 'stitches', 'hair', 'outfit', 'accessory'] as const) expect(lookOptionApplies(id, o)).toBe(false);
+      expect(lookOptionApplies(id, 'skinTone')).toBe(id === 'starter' || id === 'scrapper');
     }
   });
 });

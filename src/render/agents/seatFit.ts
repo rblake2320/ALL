@@ -33,6 +33,8 @@ export const SEAT_FIT: Readonly<Record<string, Readonly<Record<string, readonly 
   "pizza": { sit: [-0.074, 0.013], sitEat: [-0.067, -0.011], sitTalk: [-0.069, -0.01], sitTV: [-0.094, 0.074], sitComputer: [-0.067, -0.011], sitRead: [-0.07, -0.01], sitChess: [-0.064, -0.011] },
   "streamer": { sit: [-0.191, -0.102], sitEat: [-0.199, -0.131], sitTalk: [-0.2, -0.13], sitTV: [-0.179, -0.056], sitComputer: [-0.199, -0.131], sitRead: [-0.2, -0.129], sitChess: [-0.198, -0.132] },
   "tourist": { sit: [-0.194, -0.127], sitEat: [-0.201, -0.152], sitTalk: [-0.201, -0.151], sitTV: [-0.212, -0.082], sitComputer: [-0.201, -0.152], sitRead: [-0.201, -0.151], sitChess: [-0.2, -0.153] },
+  "starter": { sit: [-0.185, -0.09], sitEat: [-0.187, -0.115], sitTalk: [-0.187, -0.114], sitTV: [-0.202, -0.045], sitComputer: [-0.187, -0.115], sitRead: [-0.188, -0.114], sitChess: [-0.186, -0.115] },
+  "scrapper": { sit: [-0.229, -0.093], sitEat: [-0.218, -0.119], sitTalk: [-0.221, -0.118], sitTV: [-0.248, -0.055], sitComputer: [-0.218, -0.119], sitRead: [-0.228, -0.118], sitChess: [-0.218, -0.12] },
   "sexton": { sit: [-0.164, -0.048], sitEat: [-0.168, -0.069], sitTalk: [-0.168, -0.069], sitTV: [-0.174, 0.002], sitComputer: [-0.168, -0.069], sitRead: [-0.169, -0.068], sitChess: [-0.166, -0.069] },
   "lowside": { sit: [-0.172, -0.025], sitEat: [-0.171, -0.049], sitTalk: [-0.173, -0.049], sitTV: [-0.162, 0.006], sitComputer: [-0.171, -0.049], sitRead: [-0.173, -0.049], sitChess: [-0.169, -0.05] },
   "waitress": { sit: [-0.156, -0.062], sitEat: [-0.172, -0.08], sitTalk: [-0.172, -0.08], sitTV: [-0.154, -0.023], sitComputer: [-0.172, -0.08], sitRead: [-0.172, -0.08], sitChess: [-0.172, -0.08] },

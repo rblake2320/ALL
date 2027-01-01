@@ -113,6 +113,8 @@ PROFILES = {
     'ringmaster': {'palm_turn': 30.0, 'flat_feet': True, 'seat_lift': 0.03},
     'tourist': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True, 'lie_lift': -0.015},
     'gamer': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True, 'seat_lift': 0.012},
+    'starter': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True},
+    'scrapper': {'palm_turn': 74.0, 'flat_feet': True, 'undead': True},
     'streamer': {'palm_turn': 30.0, 'flat_feet': True, 'undead': True},
 }
 

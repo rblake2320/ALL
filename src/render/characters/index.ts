@@ -467,6 +467,7 @@ export function createCharacterFactory(opts: CharacterFactoryOptions): Character
     online,
     premiumDetail: opts?.premiumDetail,
     loadGlb: opts?.loadCast ?? ((u) => new GLTFLoader().loadAsync(u)),
+    loadTexture: typeof document === 'undefined' ? undefined : (u) => new THREE.TextureLoader().loadAsync(u),
     loadOwn: async (id) => {
       const bytes = (await opts?.loadOwn?.(id)) ?? null;
       return bytes ? new GLTFLoader().parseAsync(bytes.slice().buffer, '') : null;

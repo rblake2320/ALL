@@ -14,6 +14,7 @@ import { DIM } from '../../shared/dimensions';
 import { isCastBodyId, normalizeBody } from '../../shared/cast';
 import { isWalkStyleId, type WalkStyleId } from '../../shared/zombieStyle';
 import type { BodyId } from '../../shared/cast';
+import { cleanRotten } from '../../shared/paint';
 import { cleanStature } from '../../shared/stature';
 import { clamp01, finiteOr, isHexColor, skinToneIndex } from './colors';
 import { BUILD_GAIN, STITCH_HIDE_MORPHS, accessoryNode, bottomNodes, eyesNode, hairNode, topNodes } from './names';
@@ -47,6 +48,8 @@ export function sanitizeAppearance(input: unknown): ZombieAppearance {
   if (isCastBodyId(a.body)) out.body = a.body;
   const stature = cleanStature(a.stature);
   if (stature !== undefined) out.stature = stature;
+  const rotten = cleanRotten(a.rotten);
+  if (rotten !== undefined) out.rotten = rotten;
   return out;
 }
 

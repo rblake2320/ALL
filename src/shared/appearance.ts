@@ -67,6 +67,8 @@ export interface ZombieAppearance {
   body?: import('./cast').BodyId;
   /** Height of the whole body (m) when the player chose one (shared/stature.ts); absent on every look from before and on neighbours. */
   stature?: number;
+  /** How far gone a body that can show it is (shared/paint.ts): 1 stitched, 2 bitten, 3 rotten; absent = fresh. */
+  rotten?: import('./paint').Rotten;
 }
 
 export type LimbId = 'armL' | 'armR' | 'legL' | 'legR';

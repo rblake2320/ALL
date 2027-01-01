@@ -8,6 +8,7 @@
  * exhaustiveness checks (`Exact<...>`): if the contract adds a member, this file stops compiling.
  */
 import { isCastBodyId, type BodyId } from '../../shared/cast';
+import { cleanRotten, type Rotten } from '../../shared/paint';
 import { cleanStature } from '../../shared/stature';
 import type {
   ActiveInteraction,
@@ -288,10 +289,19 @@ const statureCheck: Check<number | undefined> = (v, ctx) => {
   return clean;
 };
 
+/** How rotten (W-213): absent stays absent; what is no stage is dropped with a note. */
+const rottenCheck: Check<Rotten | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  const clean = cleanRotten(v);
+  if (clean === undefined) ctx.report('repaired', 'not a stage of rotting; fresh');
+  return clean;
+};
+
 const appearanceSchema: Check<ZombieAppearance> = obj<ZombieAppearance>(
   {
     body: bodyCheck,
     stature: statureCheck,
+    rotten: rottenCheck,
     height: num({ min: 0, max: 1, def: DEF_APPEARANCE.height }),
     build: num({ min: 0, max: 1, def: DEF_APPEARANCE.build }),
     skinTone: num({ int: true, min: 0, max: SKIN_TONES.length - 1, def: DEF_APPEARANCE.skinTone }),
@@ -315,6 +325,7 @@ const appearanceSchema: Check<ZombieAppearance> = obj<ZombieAppearance>(
     post: (a) => {
       if (a.body === undefined) delete a.body;
       if (a.stature === undefined) delete a.stature;
+      if (a.rotten === undefined) delete a.rotten;
       return a;
     },
   },

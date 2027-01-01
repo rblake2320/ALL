@@ -2,6 +2,7 @@
  * UI-side helpers for cast bodies (src/shared/cast.ts): thumbnail URLs, the portrait face crop, CAZ grouping and
  * which Create-a-Zombie options still apply to a cast body. Pure + DOM-free so it is unit-testable.
  */
+import { canRot, isPainted } from '../../shared/paint';
 import type { ZombieAppearance } from '../../shared/appearance';
 import { SCULPTED_BODIES, SCULPTED_BODY_IDS, castBody, isCastBodyId, type CastBodyDef, type CastBodyId, type CastCategory } from '../../shared/cast';
 import { isOwnBodyId, ownBody, type OwnBodyInfo } from '../../shared/ownBodies';
@@ -20,9 +21,12 @@ export interface CastGroup {
  * Every sculpted body grouped by category in CAST_CATEGORY_ORDER (catalogue order inside a group), with the player's own
  * characters first. No own characters = no such group.
  */
+/** The bodies a player can make their own come first. */
+const painted = (bodies: readonly CastBodyDef[]): CastBodyDef[] => [...bodies.filter((b) => isPainted(b.id)), ...bodies.filter((b) => !isPainted(b.id))];
+
 export function castGroups(own: readonly OwnBodyInfo[] = []): CastGroup[] {
   const mine = own.map((o) => castBody(o.id));
-  return CAST_CATEGORY_ORDER.map((category) => ({ category, bodies: category === 'own' ? mine : SCULPTED_BODIES.filter((b) => b.category === category) })).filter((g) => g.category !== 'own' || g.bodies.length > 0);
+  return CAST_CATEGORY_ORDER.map((category) => ({ category, bodies: category === 'own' ? mine : painted(SCULPTED_BODIES.filter((b) => b.category === category)) })).filter((g) => g.category !== 'own' || g.bodies.length > 0);
 }
 
 /** The appearance's cast body, or null for the procedural ("classic") body — also for junk values. */
@@ -123,11 +127,15 @@ export function castEyeColorApplies(id: CastBodyId): boolean {
 }
 
 /** Create-a-Zombie options and whether they still apply to `body` (null = classic: everything applies). */
-export type CazLookOption = 'height' | 'build' | 'skinTone' | 'eyeStyle' | 'eyeColor' | 'stitches' | 'hair' | 'outfit' | 'accessory' | 'voice';
+export type CazLookOption = 'height' | 'build' | 'skinTone' | 'eyeStyle' | 'eyeColor' | 'stitches' | 'hair' | 'outfit' | 'accessory' | 'voice' | 'colours' | 'rotten';
 
 export function lookOptionApplies(body: CastBodyId | null, option: CazLookOption): boolean {
+  if (option === 'rotten') return canRot(body);
   if (body === null) return true;
   switch (option) {
+    case 'skinTone':
+    case 'colours':
+      return isPainted(body);
     case 'height':
     case 'voice':
       return true;

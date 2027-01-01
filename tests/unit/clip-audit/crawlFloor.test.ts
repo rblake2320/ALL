@@ -220,7 +220,7 @@ describe.skipIf(!published)('W-120 crawl floor contact: classic + shield (reques
 });
 
 describe.skipIf(!fullGate)('W-120 crawl floor contact: every look (clip gate)', () => {
-  it('26 looks x 3 heights x both legless crawl paths x the whole 120 Hz cycle', async () => {
+  it('28 looks x 3 heights x both legless crawl paths x the whole 120 Hz cycle', async () => {
     const rows = [HEADER];
     const fails: string[] = [];
     // CRAWL_ONLY=<id> measures one look (how a new body's row above is taken: its hand minima at the three heights)

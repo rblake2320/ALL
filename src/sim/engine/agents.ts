@@ -12,6 +12,7 @@ import {
 } from '../../shared/appearance';
 import type { ZombieAppearance, LimbState } from '../../shared/appearance';
 import { isCastBodyId } from '../../shared/cast';
+import { cleanRotten } from '../../shared/paint';
 import { cleanStature } from '../../shared/stature';
 import { NEED_IDS, SKILL_IDS, SKILL_MAX_LEVEL } from '../types';
 import type { AgentId, AgentState, Presence, Vec2 } from '../types';
@@ -109,6 +110,8 @@ export function sanitizeAppearance(raw: unknown): ZombieAppearance {
   // the same goes for a chosen height
   const stature = cleanStature(r.stature);
   if (stature !== undefined) out.stature = stature;
+  const rotten = cleanRotten(r.rotten);
+  if (rotten !== undefined) out.rotten = rotten;
   return out;
 }
 

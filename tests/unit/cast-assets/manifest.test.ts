@@ -25,9 +25,9 @@ describe('manifest.cast.json', () => {
     expect(validateCast(manifest, read, zombieRot)).toEqual([]);
   });
 
-  it('lists exactly the 26 CAST_BODY_IDS in order, one file each', () => {
+  it('lists exactly the 28 CAST_BODY_IDS in order, one file each', () => {
     expect(manifest.bodies.map((b: any) => b.id)).toEqual([...CAST_BODY_IDS]);
-    expect(new Set(manifest.bodies.map((b: any) => b.file)).size).toBe(26);
+    expect(new Set(manifest.bodies.map((b: any) => b.file)).size).toBe(28);
     for (const b of manifest.bodies) expect(b.file).toBe(`models/characters/cast/${b.id}.glb`);
   });
 

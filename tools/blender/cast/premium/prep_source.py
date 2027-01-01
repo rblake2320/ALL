@@ -471,6 +471,8 @@ def lay_out(me) -> int:
         bpy.ops.uv.average_islands_scale()
         bpy.ops.object.mode_set(mode='OBJECT')
         lay_flat(me, needles)
+        if HEAD_ROOM:
+            give_room(me, chart, *HEAD_ROOM)
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.select_all(action='SELECT')
         bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
@@ -490,6 +492,24 @@ def lay_out(me) -> int:
         needles |= drawn
         limits[np.isin(chart, list(bad))] *= 0.72 if n < 8 else 0.05
     return die(f'UV pieces {sorted(bad)} still fold over themselves or are badly spread')
+
+
+#: (height in metres, factor): pieces that lie above this height get this many times the usual room (--head-room)
+HEAD_ROOM: tuple | None = None
+
+
+def give_room(me, chart: np.ndarray, above: float, k: float) -> None:
+    """People look at faces: whole pieces of the layout that lie above this height are drawn k times larger before packing."""
+    n = len(me.polygons)
+    z = np.empty(n * 3)
+    me.polygons.foreach_get('center', z)
+    z = z.reshape(-1, 3)[:, 2]
+    mean = np.bincount(chart, weights=z) / np.maximum(np.bincount(chart), 1)
+    data = me.uv_layers.active.data
+    for p in me.polygons:
+        if mean[chart[p.index]] > above:
+            for li in p.loop_indices:
+                data[li].uv = data[li].uv * k
 
 
 def keep_copy(ob, name: str):
@@ -753,9 +773,12 @@ def main() -> None:
     ap.add_argument('--bank')
     ap.add_argument('--tris', type=int, default=40000)
     ap.add_argument('--tex', type=int, default=2048)
+    ap.add_argument('--head-room', type=float, nargs=2, metavar=('METRES', 'FACTOR'), help='pieces above this height get this many times the usual room in the picture')
     ap.add_argument('--touch', help='JSON list of paint repairs (touch.py)')
     ap.add_argument('--low-tris', type=int, default=0, help='also write <id>_low_rigged.glb with this many triangles; both versions then get their own UVs and maps baked from the master')
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
+    global HEAD_ROOM
+    HEAD_ROOM = tuple(a.head_room) if a.head_room else None
     master = os.path.abspath(a.master)
     if not os.path.isfile(master):
         die(f'master not found: {master}')

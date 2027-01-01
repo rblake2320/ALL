@@ -91,9 +91,10 @@ describe('spending', () => {
   });
   it('every ready habit has something to do in the real game, free of charge', () => {
     const o = habitOffers(newBrain(), content);
-    expect(o.map((x) => x.id)).toEqual(['freshen', 'tidy', 'practise']);
-    for (const x of o) { expect(x.ix.length).toBeGreaterThan(0); for (const id of x.ix) expect(content.interactions[id].cost ?? 0).toBe(0); }
-    expect(o[0].ix[0]).toBe('home_shower');
+    expect(o.map((x) => x.id)).toEqual(['ahead', 'freshen', 'tidy', 'practise']);
+    expect(o[0].ix, 'thinking ahead needs no object').toEqual([]);
+    for (const x of o.slice(1)) { expect(x.ix.length).toBeGreaterThan(0); for (const id of x.ix) expect(content.interactions[id].cost ?? 0).toBe(0); }
+    expect(o[1].ix[0]).toBe('home_shower');
   });
   it('what the player asked for on three days is offered, at the hours it was asked for; twice is not enough', () => {
     const b = full();

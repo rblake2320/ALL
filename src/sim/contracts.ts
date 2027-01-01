@@ -743,6 +743,8 @@ export interface SimContext {
    * reasons). Optional so test fakes need not provide it; the engine always does.
    */
   menu?(actorId: AgentId, target: TargetRef): MenuEntry[];
+  /** Buy or build like the player does, with the same checks, price and undo. Only for what the player said yes to. Optional like `menu`. */
+  build?(cmd: BuildCommand): { ok: boolean; reason?: string; cost: number; objectId?: ObjectId };
 }
 
 export interface NewAgentSpec {

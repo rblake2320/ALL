@@ -7,6 +7,7 @@
  * only what the PLAYER ordered counts as a deed, and nothing counts in a house where the player did nothing today or yesterday.
  */
 import type { ContentRegistry, InteractionDef } from '../sim/contracts';
+import { AHEAD } from './foresight';
 import { jobInteractionAllowed } from './jobs';
 
 export const TANK_STEP = 100;
@@ -83,6 +84,8 @@ export interface BrainState {
   played: number;
   /** Daily and weekly tasks that already counted in this world, newest last: each counts once. */
   tasks: string[];
+  /** "Thinks ahead": what was asked and not wanted. The day of the last question, or -1 for never again. Absent until the first one. */
+  asked?: Record<string, number>;
   agents: Record<string, Brain>;
 }
 
@@ -173,13 +176,14 @@ export interface HabitDef { id: string; label: string; about: string; icon: stri
 
 /** Habits every zombie can pick from the start. */
 export const READY_HABITS: readonly HabitDef[] = [
+  { id: AHEAD, label: 'Thinks ahead', about: 'Once a day it looks for what this home will soon be missing, and asks you before anything is bought.', icon: 'bulb', ids: [], needs: '', from: 8, to: 20 },
   { id: 'freshen', label: 'Freshens up in the morning', about: 'Showers before the day starts, or at least washes its hands.', icon: 'hygiene', ids: ['home_shower', 'home_washHands'], needs: 'a shower or a sink', from: 6, to: 11 },
   { id: 'tidy', label: 'Tidies up in the evening', about: 'Looks for one mess a day and clears it: dishes, grime, ash, a full bin.', icon: 'check', ids: ['home_cleanDish', 'home_wipeDown', 'home_cleanStove', 'home_emptyTrash', 'home_cleanAsh', 'home_cleanFridge'], needs: 'something that gets dirty: a table, a stove, a bin', from: 17, to: 22 },
   { id: 'practise', label: 'Practises something every day', about: 'Reads, paints, plays chess, programs or practises a speech: something else each day.', icon: 'skills', ids: ['home_read', 'home_paint', 'home_playChess', 'home_program', 'home_practiceSpeech', 'home_practiceStitch'], turns: true, needs: 'a bookshelf, an easel, a chess table, a computer or a mirror', from: 12, to: 20 },
 ];
 
-/** Is there anything in this home it could be done at? */
-export const canDoHere = (ix: readonly string[], here: ReadonlySet<string>): boolean => ix.some((id) => here.has(id));
+/** Is there anything in this home it could be done at? Thinking needs nothing. */
+export const canDoHere = (ix: readonly string[], here: ReadonlySet<string>): boolean => ix.length === 0 || ix.some((id) => here.has(id));
 
 export interface HabitOffer { id: string; label: string; about: string; icon: string; ix: string[]; from: number; to: number; learned: boolean }
 
@@ -211,7 +215,7 @@ export function habitOffers(b: Brain, content: Pick<ContentRegistry, 'interactio
   for (const d of READY_HABITS) {
     if (have.has(d.id)) continue;
     const ix = d.ids.filter((id) => canBeHabit(content, id));
-    if (ix.length) out.push({ id: d.id, label: d.label, about: d.about, icon: d.icon, ix, from: d.from, to: d.to, learned: false });
+    if (ix.length || d.id === AHEAD) out.push({ id: d.id, label: d.label, about: d.about, icon: d.icon, ix, from: d.from, to: d.to, learned: false });
   }
   return out;
 }

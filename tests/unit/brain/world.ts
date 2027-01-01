@@ -8,9 +8,9 @@ import { HABIT_PARAM } from '../../../src/sim/engine/context';
 import { timeInfo } from '../../../src/sim/time';
 
 export const MIN = 4; // ticks a game minute
-export function newSim(seed = 3, members = 1): SimulationAPI {
+export function newSim(seed = 3, members = 1, lotTemplate: 'starter' | 'derelict' | 'empty' = 'starter'): SimulationAPI {
   const h = randomHousehold(seed * 7919, buildCazCatalog(simModule.loadContent(), simModule.LOT_TEMPLATES), members);
-  return simModule.createSimulation(simModule.createNewWorld({ seed, householdName: h.householdName, members: h.members, lotTemplate: 'starter', difficulty: 'normal' }));
+  return simModule.createSimulation(simModule.createNewWorld({ seed, householdName: h.householdName, members: h.members, lotTemplate, difficulty: 'normal' }));
 }
 export const brain = (s: SimulationAPI, c: Record<string, unknown>) => s.dispatch({ type: 'brain', ...c } as Command);
 export const who = (s: SimulationAPI) => s.state.household.memberIds[0];

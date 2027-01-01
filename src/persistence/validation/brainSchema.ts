@@ -4,6 +4,7 @@
  * number is range-checked and every list bounded, so a hostile file can neither fill a tank past full nor grow without end.
  */
 import { DAY_LIMIT, MAX_AGENTS, MAX_HABITS, MAX_LOG, MAX_ORDERS, MAX_TASKS, MAX_TRIED, TASK_KEY, ORDER_DAYS, mostPoints, type Brain, type BrainLog, type BrainState, type Habit, type OrderMemory } from '../../shared/brain';
+import { AHEAD, WANTS } from '../../shared/foresight';
 import { type Check, INVALID, arr, bool, lit, num, obj, rec, str } from './core';
 
 const day = num({ int: true, min: 0, max: 1e9, def: 0 });
@@ -40,12 +41,19 @@ const brain: Check<Brain> = (v, ctx) => {
   const b = plain(v, ctx);
   if (b === INVALID) return b;
   const seen = new Set<string>();
-  const habits = b.habits.filter((h) => h.ix.length > 0 && h.from < h.to && !seen.has(h.id) && (seen.add(h.id), true));
+  const habits = b.habits.filter((h) => (h.ix.length > 0 || h.id === AHEAD) && h.from < h.to && !seen.has(h.id) && (seen.add(h.id), true));
   const orders = Object.fromEntries(Object.entries(b.orders).filter(([, o]) => o.days.length > 0 && o.lo <= o.hi));
   return { ...b, habits, orders, points: Math.min(b.points, mostPoints(b)) };
 };
 
-const state: Check<BrainState> = obj<BrainState>({ version: lit([1] as const), played: day, tasks: arr(task, { def: () => [], max: MAX_TASKS, keep: 'last', unique: true }), agents: rec(brain, { def: () => ({}), maxKeys: MAX_AGENTS, dropInvalid: true }) }, { keepExtra: false });
+/** Absent stays absent; only questions the game knows, with a day or -1 for never. */
+const asked: Check<Record<string, number> | undefined> = (v, ctx) => {
+  if (v === undefined) return undefined;
+  const r = rec(num({ int: true, min: -1, max: 1e9, strict: true }), { def: () => ({}), maxKeys: 32, dropInvalid: true })(v, ctx);
+  return r === INVALID ? undefined : Object.fromEntries(Object.entries(r).filter(([k]) => WANTS.some((w) => w.id === k)));
+};
+
+const state: Check<BrainState> = obj<BrainState>({ version: lit([1] as const), played: day, tasks: arr(task, { def: () => [], max: MAX_TASKS, keep: 'last', unique: true }), asked: asked as Check<BrainState['asked']>, agents: rec(brain, { def: () => ({}), maxKeys: MAX_AGENTS, dropInvalid: true }) }, { keepExtra: false });
 
 /** OPTIONAL: absent stays absent silently; a broken block is dropped with a note (the game starts the tanks again). */
 export const brainSchema: Check<BrainState | undefined> = (v, ctx) => {

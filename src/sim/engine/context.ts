@@ -235,6 +235,7 @@ export function createContext(eng: Engine): SimContext {
 
     queue: (agent, item) => queueItem(eng, agent, item),
     menu: (actorId, target) => buildMenu(eng, actorId, target),
+    build: (cmd) => eng.build.apply(cmd),
     cancel(agent, uid, reason) {
       if (agent) cancelItem(eng, agent, uid, reason, false);
     },

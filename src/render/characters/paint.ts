@@ -137,18 +137,31 @@ export class Paint {
     if (n === this.want) return;
     this.want = n;
     if (n === 0) {
-      this.uniforms.uRotten.value = 0;
+      this.show(0);
       return;
     }
     void this.maps.stage(n).then((t) => {
-      if (this.want !== n || !t) return; // another choice was made while this one loaded
+      if (this.want !== n) return; // another choice was made while this one loaded
+      if (!t) {
+        this.want = -1; // could not be had: fresh for now, and the next look asks again
+        this.show(0);
+        return;
+      }
       this.uniforms.uStage.value = t;
-      this.uniforms.uRotten.value = 1;
+      this.show(n);
     });
   }
 
+  private show(n: number): void {
+    this.drawn = n;
+    this.uniforms.uRotten.value = n ? 1 : 0;
+  }
+
+  /** The stage whose layer is on show, whatever was asked for (tests). */
+  drawn = 0;
+
   /** What is drawn now (tests). */
   get state(): { chosen: string[]; rotten: number } {
-    return { chosen: this.uniforms.uChosen.value.map((c) => `#${c.getHexString()}`), rotten: this.uniforms.uRotten.value ? this.want : 0 };
+    return { chosen: this.uniforms.uChosen.value.map((c) => `#${c.getHexString()}`), rotten: this.drawn };
   }
 }

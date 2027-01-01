@@ -141,6 +141,25 @@ describe('the colours on the body', () => {
     expect(gone).toHaveLength(3);
   });
 
+  it('a failed stage never leaves the one before it on show, and the next look tries again', async () => {
+    let broken = true;
+    const { maps } = await open(vi.fn(async (f: string) => {
+      if (f.includes('rot3') && broken) throw new Error('offline');
+      return texture() as THREE.Texture;
+    }));
+    const paint = new Paint(maps), look = defaultAppearance();
+    paint.apply({ ...look, rotten: 1 });
+    await tick();
+    expect(paint.drawn).toBe(1);
+    paint.apply({ ...look, rotten: 3 });
+    await tick();
+    expect(paint.drawn).toBe(0);
+    broken = false;
+    paint.apply({ ...look, rotten: 3 });
+    await tick();
+    expect(paint.drawn).toBe(3);
+  });
+
   it('keeps what the material already did and gets a shader of its own', async () => {
     const m = new THREE.MeshStandardMaterial(), before = vi.fn();
     m.onBeforeCompile = before;

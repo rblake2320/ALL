@@ -7,7 +7,6 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
-- **Zombies that think ahead (W-212).** A new thing to learn with a full Brain Tank. Once a day the zombie looks for what your home will soon be missing, such as a stove, a way to stay fresh or an income, and asks you, with the price. It buys nothing without your yes, and sets new things up where they belong.
 - **The Brain Tank (W-211).** Every zombie of the household has one. Missions, tasks of the day and the week, new skills, promotions and what you ask it to do fill the tank; a full one is spent on a habit the zombie keeps for good, and the next tank is a bit
   bigger. The first habits: freshening up in the morning, tidying up in the evening, practising something every day, or something you kept asking for on three days. A little brain shows when a habit is at work. At most 100 points a day, less for the same thing again, and never for sale. Older
   saves get their tanks when they are loaded, with a head start for what the zombie can do already.
@@ -15,6 +14,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 - **A grandfather clock, a moonlit landscape and a carved settee (W-204).** The Late Grandfather Clock ($380) stopped at one minute to midnight, with a skull for a pendulum behind a coffin-shaped door.
   The Old Homestead, by Moonlight ($160) hangs in a carved frame. The Camelback Mourning Settee ($540) seats two and is good for a nap. All three come in several colours and are open to everyone.
 - **Ringmaster, Tourist, Gamer and Streamer are new (W-190).** Rebuilt from scratch as adults with real skin and cloth, empty hands and fingers that move.
+- **Zombies that think ahead (W-212).** A new thing to learn with a full Brain Tank. Once a day the zombie looks for what your home will soon be missing, such as a stove, a way to stay fresh or an income, and asks you, with the price. It buys nothing without your yes, and sets new things up where they belong.
 - **Zombies from three feet to seven (W-191).** Create-a-Zombie has a height slider in feet and inches with a measuring post beside the zombie. Small ones cook on a stool and eat on cushions,
   tall ones duck under doors and draw up their knees in bed. Every zombie's feet now cover the ground they walk; before, most glided half of the way.
 - **Hands with fingers, on every zombie whose shape has them, a player's own character included (W-192).** They hang relaxed, wave open, clench in anger, lie flat when crawling, type at the

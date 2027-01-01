@@ -34,6 +34,7 @@ What a tank can buy is shown from the start. Ready to pick:
 
 | Habit | Hours | What it does |
 |---|---|---|
+| Thinks ahead | 8 to 20 | looks for what the home will soon be missing, and asks you (see below) |
 | Freshens up in the morning | 6 to 11 | a shower, or at least a wash at the sink |
 | Tidies up in the evening | 17 to 22 | one mess: a dish, a grimy table or stove, a full bin, ash, the fridge |
 | Practises something every day | 12 to 20 | reads, paints, plays chess, programs, practises a speech or a stitch: something else each day, from what the home has |
@@ -48,8 +49,32 @@ the queue show it. It does not when
 - a need is urgent (the same limits as for jobs), or it is not at home,
 - the habit is switched off.
 
-Cooking, bills, throwing away food, limbs, reanimation and fires can never be a habit: they cost money or cannot be undone. The engine also refuses every spending of a
+Apart from the questions of "Thinks ahead", habits are free: cooking, bills, throwing away food, limbs, reanimation and fires can never be a habit: they cost money or cannot be undone. The engine also refuses every spending of a
 habit, as it does for jobs.
+
+## Thinks ahead (W-212, D-110)
+
+Free will already pays bills on their last day, cooks when somebody is hungry and repairs what breaks. It cannot do any of that in a home that has no
+stove. A zombie that thinks ahead looks around once a day and asks about the first thing that is missing, in this order:
+
+| Missing | It proposes |
+|---|---|
+| A place to cook | a fridge and a stove |
+| A way to stay fresh | an ice bath |
+| An income: nobody in the household has a job | looking for work that fits its best skill |
+| A way to pay bills | a mailbox |
+| A place to sleep for everybody | a coffin |
+| A shower | a shower |
+| Something to do | a television |
+
+- It asks with a letter that names the price. Nothing is bought without your yes, and "Not now" is what happens when you do not answer within 12 game hours.
+- "Not now" asks again after 3 days. "Never ask this again" is kept for good.
+- One question a day for the whole household, however many zombies have learned it.
+- It keeps the unpaid bills and $50 aside, $400 for a shower or a television. When that is not enough it says how much is missing.
+- New things go next to what they belong with, back to a wall, where they can be used and block nobody's way. When there is no such place it says so.
+- You can undo the purchase, or move or sell it, as if you had bought it yourself.
+
+Rules: `src/shared/foresight.ts`. Simulation: `src/sim/systems/brain/ahead.ts`. The answers are remembered in `WorldState.brain.asked`, absent until the first one.
 
 ## Saves and determinism
 

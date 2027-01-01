@@ -7,6 +7,7 @@ The version number has one source, `package.json` → `"version"` (see docs/SHIP
 ## [Unreleased]
 
 ### Added
+- **Zombies that think ahead (W-212).** A new thing to learn with a full Brain Tank. Once a day the zombie looks for what your home will soon be missing, such as a stove, a way to stay fresh or an income, and asks you, with the price. It buys nothing without your yes, and sets new things up where they belong.
 - **The Brain Tank (W-211).** Every zombie of the household has one. Missions, tasks of the day and the week, new skills, promotions and what you ask it to do fill the tank; a full one is spent on a habit the zombie keeps for good, and the next tank is a bit
   bigger. The first habits: freshening up in the morning, tidying up in the evening, practising something every day, or something you kept asking for on three days. A little brain shows when a habit is at work. At most 100 points a day, less for the same thing again, and never for sale. Older
   saves get their tanks when they are loaded, with a head start for what the zombie can do already.

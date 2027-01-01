@@ -20,6 +20,8 @@ import {
   HEAD_START_MAX, MAX_AGENTS, MAX_HABITS, MAX_TASKS, POINTS, READY_HABITS, TASK_KEY, canBeHabit, deedPoints, earn, earnDeed, habitLabel, isFull, isPlayed, learnHabit, newBrain, plainLabel, newBrainState, rememberOrder, brainView,
   type Brain, type BrainState,
 } from '../../../shared/brain';
+import { AHEAD } from '../../../shared/foresight';
+import { AHEAD_EFFECT, answered, thinkAhead } from './ahead';
 import { HABIT_PARAM } from '../../engine/context';
 import { resolveActivity } from '../../../shared/questAction';
 import { homeRegionIdOf } from '../../../shared/town';
@@ -144,7 +146,7 @@ function runHabits(ctx: SimContext, a: AgentState): void {
   const home = homeRegionIdOf(ctx.state);
   if (a.presence !== 'onLot' || (a.regionId ?? home) !== home) return;
   const { day, hour } = ctx.time;
-  const due = b.habits.filter((h) => h.on && h.last !== day && hour >= h.from && hour < h.to);
+  const due = b.habits.filter((h) => h.on && h.id !== AHEAD && h.last !== day && hour >= h.from && hour < h.to);
   if (due.length === 0) return;
   b.next = ctx.state.tick + Math.ceil(LOOK_AGAIN_MIN / TICK_MINUTES);
   if (urgent(a)) return;
@@ -208,7 +210,11 @@ export function command(ctx: SimContext, cmd: unknown): true | string {
 export const brainSystem: SimSystem = {
   id: BRAIN_SYSTEM_ID,
   onEvent,
-  beforeAutonomy: runHabits,
+  effects: { [AHEAD_EFFECT]: answered },
+  beforeAutonomy: (ctx: SimContext, a: AgentState) => {
+    thinkAhead(ctx, a);
+    runHabits(ctx, a);
+  },
   api: {
     command: (cmd: unknown, ctx: SimContext) => command(ctx, cmd),
     view: (agentId: unknown, ctx: SimContext) => (ctx.state.brain && isMember(ctx, agentId) ? brainView(ctx.state.brain.agents[agentId], ctx.time.day, ctx.content, offeredHere(ctx)) : null),

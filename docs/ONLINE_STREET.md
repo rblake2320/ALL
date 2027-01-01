@@ -159,7 +159,7 @@ Two windows on each Spark, all four on the street together.
 will miss targets; the other screens must not.
 
 **What these runs cannot show:** four windows in one home share one internet line, so they say nothing about distance.
-A full street of 24 has only been tried with automatic players on one computer (below). Both need invited people in
+A full street of 24, and four of them, have only been tried with automatic players on one computer (below). Both need invited people in
 other places.
 
 ## Measured so far
@@ -173,6 +173,7 @@ On Cloudflare's own server software, running on a 4-core Linux machine (2026-12-
 | Test | Result |
 |---|---|
 | 24 automatic players walking (`test/crowd.test.ts`) | 30.0 of 30 steps a second, longest pause 38 ms, 222 messages a second in, 10 kB a second out per player, nobody held back or pulled back, no errors. The longest anybody waited for news of the others was 74 ms |
+| 96 automatic players walking on four streets (the same test, on GitHub's Windows machine, 2027-01-01) | 30.0 of 30 steps a second, longest pause 49 ms, 799 messages a second in, about 9.5 kB a second out per player, nobody held back or pulled back, no errors. The longest wait for news was 119 ms. The 97th is told the town is full |
 | A player walking on the street during every attack of `test/attack.test.ts`, 27 s | Waited 147 ms for news at most |
 | A line that stalls for eight seconds while its player walks, then delivers everything at once (`test/browser/line.e2e.ts`) | Still on the street, on the same connection, standing where the others see them |
 | Two real browsers without a graphics chip (`test/browser/street.e2e.ts`) | 30.0 steps a second, nobody pulled back, no lost connection. 6 to 7 pictures a second: that is this machine's processor drawing, not what a real computer shows |

@@ -7,11 +7,15 @@
  *
  * Nobody can walk faster by sending more messages: each tick a player earns one step, may save up at most
  * `INPUT_BURST`, and every step is the same length.
+ *
+ * Steps arrive several to a message and not evenly, because networks are not even. Taking each batch the moment it
+ * lands would make everybody else see the zombie lurch, so the room plays steps out one per tick, starting a moment
+ * after the first one lands (`PLAYOUT_WAIT_TICKS`), and two per tick only while too many are waiting.
  */
 import { canStand, spawnPoint, type WalkArea } from './street';
-import type { InputMsg, PlayerInfo, SnapMsg, TownLook } from './protocol';
+import { DIR_SCALE, type InputMsg, type PlayerInfo, type SnapMsg, type StepDir, type TownLook } from './protocol';
 
-/** Server ticks per second. One input = one tick of walking. */
+/** Server ticks per second. One step = one tick of walking. */
 export const TOWN_TICK_HZ = 30;
 /** A snapshot is sent every this many ticks. */
 export const SNAP_EVERY_TICKS = 2;
@@ -21,8 +25,12 @@ export const WALK_SPEED = 2.4;
 export const ROOM_CAPACITY = 24;
 /** Steps a player may save up while their messages are delayed. */
 export const INPUT_BURST = 6;
-/** Inputs kept waiting per player; older ones are dropped. */
-export const INPUT_QUEUE_MAX = 12;
+/** Steps kept waiting per player (a second and a half); beyond that the oldest are dropped. */
+export const INPUT_QUEUE_MAX = 45;
+/** Ticks a player's first steps wait before they are played, so a late message does not show as a stumble. */
+export const PLAYOUT_WAIT_TICKS = 3;
+/** With more steps waiting than this, the room takes two per tick until it has caught up. */
+export const PLAYOUT_HIGH = 8;
 /** A zombie still counts as walking for this many ticks after its last step (hides network gaps from the animation). */
 export const MOVING_HOLD_TICKS = 5;
 
@@ -66,15 +74,25 @@ export function stepWalk(w: Walker, mx: number, mz: number, area: WalkArea): boo
   return false;
 }
 
+/** `stepWalk` for a direction as it travels in a message. The page and the server both walk through this one function. */
+export const stepWalkDir = (w: Walker, dir: StepDir, area: WalkArea): boolean => stepWalk(w, dir[0] / DIR_SCALE, dir[1] / DIR_SCALE, area);
+
+export interface QueuedStep {
+  seq: number;
+  dir: StepDir;
+}
+
 export interface RoomPlayer extends Walker {
   id: number;
   name: number;
   look: TownLook;
-  /** Highest input seq applied. */
+  /** Highest step number applied. */
   lastSeq: number;
   /** Steps this player may take now (0 .. INPUT_BURST). */
   budget: number;
-  queue: InputMsg[];
+  queue: QueuedStep[];
+  /** The first tick at which waiting steps may be played. */
+  playFrom: number;
   /** Tick of the last step that moved the zombie; -1 = never. */
   movedTick: number;
 }
@@ -98,7 +116,7 @@ export const roomIsFull = (room: Room): boolean => room.players.size >= ROOM_CAP
 export function addPlayer(room: Room, name: number, look: TownLook): RoomPlayer | null {
   if (roomIsFull(room)) return null;
   const at = spawnPoint(room.area, room.admitted);
-  const p: RoomPlayer = { id: room.nextId, name, look, x: at.x, z: at.z, facing: 0, lastSeq: 0, budget: 1, queue: [], movedTick: -1 };
+  const p: RoomPlayer = { id: room.nextId, name, look, x: at.x, z: at.z, facing: 0, lastSeq: 0, budget: 1, queue: [], playFrom: 0, movedTick: -1 };
   room.nextId += 1;
   room.admitted += 1;
   room.players.set(p.id, p);
@@ -109,29 +127,42 @@ export function removePlayer(room: Room, id: number): boolean {
   return room.players.delete(id);
 }
 
-/** Queue a player's input. Out-of-order and repeated `seq` are dropped; a full queue drops its oldest entry. */
-export function queueInput(room: Room, id: number, msg: InputMsg): boolean {
+/**
+ * Queue a player's steps. Steps already seen (same or lower number) are dropped; a full queue drops its oldest.
+ * Returns how many steps were taken in.
+ */
+export function queueInput(room: Room, id: number, msg: InputMsg): number {
   const p = room.players.get(id);
-  if (!p) return false;
-  const newest = p.queue.length ? p.queue[p.queue.length - 1].seq : p.lastSeq;
-  if (msg.seq <= newest) return false;
-  if (p.queue.length >= INPUT_QUEUE_MAX) p.queue.shift();
-  p.queue.push(msg);
-  return true;
+  if (!p) return 0;
+  let newest = p.queue.length ? p.queue[p.queue.length - 1].seq : p.lastSeq;
+  if (p.queue.length === 0) p.playFrom = room.tick + PLAYOUT_WAIT_TICKS;
+  let taken = 0;
+  for (let i = 0; i < msg.m.length; i++) {
+    const seq = msg.seq + i;
+    if (seq <= newest) continue;
+    if (p.queue.length >= INPUT_QUEUE_MAX) p.queue.shift();
+    p.queue.push({ seq, dir: msg.m[i] });
+    newest = seq;
+    taken += 1;
+  }
+  return taken;
 }
 
-/** Advance the room one tick: every player, lowest id first, takes the steps they have earned. */
+/** Advance the room one tick: every player, lowest id first, plays out the steps they have earned. */
 export function stepRoom(room: Room): void {
   room.tick += 1;
   const ids = [...room.players.keys()].sort((a, b) => a - b);
   for (const id of ids) {
     const p = room.players.get(id)!;
     p.budget = Math.min(INPUT_BURST, p.budget + 1);
-    while (p.budget > 0 && p.queue.length > 0) {
-      const input = p.queue.shift()!;
+    if (room.tick < p.playFrom) continue;
+    let due = p.queue.length > PLAYOUT_HIGH ? 2 : 1;
+    while (due > 0 && p.budget > 0 && p.queue.length > 0) {
+      const step = p.queue.shift()!;
+      due -= 1;
       p.budget -= 1;
-      p.lastSeq = input.seq;
-      if (stepWalk(p, input.mx, input.mz, room.area)) p.movedTick = room.tick;
+      p.lastSeq = step.seq;
+      if (stepWalkDir(p, step.dir, room.area)) p.movedTick = room.tick;
     }
   }
 }

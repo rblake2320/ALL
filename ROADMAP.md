@@ -91,17 +91,22 @@ How it is meant to work, the same way most browser multiplayer games do it:
 
 Steps, each one playable:
 
-1. A server that runs the town and lets two browsers see each other's zombies walk the street. **Built as a test
-   page** ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)); not yet reachable from the game, and not hosted.
-2. Twenty or more players in one town; regions, interest management, reconnecting.
+1. A server that runs the town and lets players see each other's zombies walk the street. **Built as a test page**
+   ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)), with an invite-only version for a Cloudflare account that is always
+   there ([docs/ONLINE_STREET.md](docs/ONLINE_STREET.md)). Not reachable from the game, not open to the public.
+2. Twenty or more real players in one town; regions, interest management. Built so far: room for 24 on one street,
+   coming back after a lost connection, and test runs that record how it holds up. 24 has been tried with automatic
+   players only.
 3. Emotes and preset phrases; visiting a home with the owner's permission.
 4. Missions on the server: small separate rooms of up to eight players, with health and combat.
 
-Steps 2 to 4 are not built. Design notes: [DESIGN_OPEN_WORLD.md §5](docs/DESIGN_OPEN_WORLD.md).
+The street has to look as good as the best games of today, like everything else here: that is its own piece of work
+(W-174). The regions of step 2 and all of steps 3 and 4 are not built. Design notes: [DESIGN_OPEN_WORLD.md §5](docs/DESIGN_OPEN_WORLD.md).
 
 ## 5. Online accounts and saves that follow you
 
-Nothing here is built, and today nothing leaves the player's device. The design is in
+Nothing here is built, and the game itself sends nothing from the player's device (what the shared-town test sends is
+listed in [docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)). The design is in
 [ARCHITECTURE_PLATFORM.md](docs/ARCHITECTURE_PLATFORM.md) and [docs/systems/social.md](docs/systems/social.md).
 
 | What | Work item |
@@ -118,7 +123,8 @@ Nothing here is built, and today nothing leaves the player's device. The design 
 
 1. Children play this game. No feature may collect or send a player's personal details (an email address, a name,
    chat) until the children's-privacy review is finished. Design and code against a local test server are welcome
-   before then; switching it on for players is the owner's call.
+   before then; switching it on for players is the owner's call. The one exception the owner has made is the
+   invite-only street for adults (decision D-095).
 2. Under-15 profiles: preset phrases and emotes only, friends and crew only, no strangers.
 3. The server decides money, positions and permissions. A client is never trusted.
 4. A home's inside is never sent to a player who is not allowed in.

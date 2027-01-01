@@ -47,7 +47,7 @@ Early access, in active development (version 1.0.0).
 | Story start: claim the Condemned Shack, Act 1 | Playable |
 | Walkable world: walk to the neighbours, the street and the graveyard | Playable, new |
 | Pets and wildlife, home building, roofs and ceilings | Playable, new |
-| Shared town: other players on the same street | First test built, off by default ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)) |
+| Shared town: other players on the same street | First test built, separate from the game: on your own machine ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)), or invite-only on the owner's Cloudflare account ([docs/ONLINE_STREET.md](docs/ONLINE_STREET.md)) |
 | Accounts, missions, a store with real money | Designed only, not built |
 
 The game runs on your device. There are no accounts and no data collection, and the game itself talks to no server.

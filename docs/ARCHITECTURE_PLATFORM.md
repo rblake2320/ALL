@@ -1,6 +1,6 @@
 # Platform architecture: from offline game to a hosted, growing, player-built world (W-097 family)
 
-Status 2026-11-05. Owner question: *where is it hosted, what backend holds the data, can it handle the players and
+Status 2026-11-05; section 0 updated 2026-12-24. Owner question: *where is it hosted, what backend holds the data, can it handle the players and
 the activity, and how do we prove each connection works?*
 
 ## 0. The honest current state
@@ -11,7 +11,11 @@ the activity, and how do we prove each connection works?*
 | Bones ledger, store, Grave Gold UI | **Client-side only** — fine offline, **not trustworthy for real money** | unit |
 | Content packs | Format + Ed25519 signature **verifier** in client (`src/packs`). **Not yet:** production signing key provisioned, game loading packs at runtime | unit |
 | Creator Kit + MCP (contributors) | In review (PR #14) | own CI |
-| **Any server, account, database, cloud save, payment, moderation, hosting** | **No — none exists** | — |
+| Shared-town test: one street, up to 24 players, positions decided by the server | **Yes, as a test** — a home server (`server/`, Node.js) and an invite-only street for a Cloudflare account (`cloud/street/`, a Worker and a Durable Object) that stores an invite list and test-run numbers. Neither is linked from the game ([SHARED_TOWN.md](SHARED_TOWN.md), [ONLINE_STREET.md](ONLINE_STREET.md)) | unit, attack and crowd tests on Cloudflare's own server software, real-browser e2e |
+| **Player accounts, player database, cloud saves, payments, moderation, a public service** | **No — none exists** | — |
+
+Section 1 is the design for the public service. The invite-only street is not the first piece of it, but it proves the
+part that was most in doubt: one place where the server decides and everybody sees the same.
 
 Every 🌐 item in the checklist (friends, visits, parties, private homes, feed, contests, shared town, world growth,
 real-money purchases, cloud saves, user content publishing) depends on the backend below. Until it exists those

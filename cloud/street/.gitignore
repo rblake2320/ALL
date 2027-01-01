@@ -1,0 +1,6 @@
+# what `cf` generates: the build, its types, and the state of local runs
+.cloudflare/
+# local secrets (.dev.vars.example shows the names)
+.dev.vars
+.env*
+*.secrets.json

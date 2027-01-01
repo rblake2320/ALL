@@ -118,6 +118,14 @@ object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-
   value stops the build). Built without that setting, the page has the game's policy and connects to nothing. The
   game's `index.html` never gets the extra origin. `tests/e2e/town.mjs` checks both pages' policies and that the
   town page cannot reach a second server.
+* **Online street** (`cloud/street/`, docs/ONLINE_STREET.md): both pages get their policy as a response header from
+  `src/index.ts`. The street page has the game's policy plus its own address as the one `connect-src`; the owner page has
+  a stricter one (`default-src 'none'`, no inline styles, no `blob:`). `cloud/street/test/door.test.ts` checks both, and
+  the browser checks fail on any violation. Beyond the policy: an invite and the owner key are random ids sealed with
+  HMAC-SHA-256, each for its own purpose, so neither passes for the other; the owner's sign-in is a `__Host-` cookie
+  (`HttpOnly`, `Secure`, `SameSite=Strict`), and every owner command must be a JSON POST from the street's own page; only
+  fingerprints of the owner key and of a used setup link are stored; addresses are used for limits in memory and are
+  never stored or logged. The signing key exists only as a Cloudflare secret, made by `scripts/steps.mjs`.
 * **Single-file build** (`npm run build:single`): `scripts/inline-build.mjs` inlines the bundle (and, with
   `--inline-assets`, a `fetch()` shim) as inline `<script>`s and adds each one's exact `'sha256-…'` to
   `script-src` as the very last step — those scripts and nothing else run.

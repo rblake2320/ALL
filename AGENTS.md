@@ -7,8 +7,9 @@ too, and you are responsible for every line your agent submits. The community pa
 ## What this is
 
 A zombie life-sim, rated E10+. TypeScript, Three.js, Preact; Electron for the desktop app. The game runs on the
-player's device with no account and talks to no server. A separate test page and a small server, off by default, are
-the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)).
+player's device with no account and talks to no server. A separate test page, a small server (off by default) and an
+invite-only street for the owner's Cloudflare account are the first step towards a shared town
+([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md), [docs/ONLINE_STREET.md](docs/ONLINE_STREET.md)).
 
 ## Layout
 
@@ -22,6 +23,7 @@ the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)
 | `src/packs/` | Creator Kit pack verification and registry (only house-brand skins register today) |
 | `src/feedback/` | Bug reports and the session log: scrubbed, on-device |
 | `src/shared/townNet/`, `server/`, `src/town/` | The shared-town test: shared rules, the Node server, the `town.html` page |
+| `cloud/street/` | The invite-only online street on Cloudflare: door, live room, owner page, deployment, its own tests and packages |
 | `tools/blender/` | Scripts that generate every 3D model |
 | `public/assets/` | Built models and their `manifest.*.json` (SHA-256 per file) |
 | `tests/unit/` | Vitest suites, adversarial cases included; `tests/e2e/` drives the built game in Chromium |
@@ -38,6 +40,7 @@ the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)
 | `node scripts/verify-features.mjs --check` | Feature ledger hash chain |
 | `npm run e2e` | The built game in a real browser |
 | `npm run e2e:town` | The shared-town page in two real browsers against the real server |
+| `npm test` in `cloud/street` | The online street on Cloudflare's own server software, on your machine (needs `npm ci` there and here) |
 | `npm run e2e:models` | Every furniture model loads; none is drawn as a fallback box |
 | `npm run e2e:caz-preview` | Create-a-Zombie in a real browser: every zombie can be seen, a preview never enters the household |
 | `npm run clip:gate` | Character/furniture clipping (art, seats, animations) |
@@ -58,7 +61,8 @@ the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)
    [docs/IP_NOTES.md](docs/IP_NOTES.md). No new dependency without asking in the issue first.
 9. **Privacy.** The game sends no player data off the device. No telemetry, accounts or uploads. The shared-town
    test may send only what [docs/SHARED_TOWN.md](docs/SHARED_TOWN.md) lists (a look made of listed options, a
-   preset-name number, a walking direction): never free text, never anything that identifies a person.
+   preset-name number, walking directions, an invite, and during a test run the listed measurements): never free text,
+   never anything that identifies a person.
 10. **No brands or ads.** No brand names, logos, sponsor messages, ad surfaces or new `brandSlots`. Sponsorship
     and ad space belong to the owner (docs/community/README.md §6).
 11. **No secrets** in code, logs, issues or PRs. Never commit `node_modules`.
@@ -70,6 +74,11 @@ the first step towards a shared town ([docs/SHARED_TOWN.md](docs/SHARED_TOWN.md)
     no assistant session link, no model id or model name. People who share a name with an assistant are fine. If an
     assistant writes your commits, set `git config user.name` and `user.email` to your own and strip its trailers.
     CI checks every pull request (`.github/workflows/commit-hygiene.yml`, rules in `scripts/lib/commitHygiene.mjs`).
+15. **Decide the data first** (D-096). Before a test with real players or real machines, and before a feature that needs
+    one, write down what you want to find out, which number answers it, what counts as good, and what happens when it is
+    not; [docs/ONLINE_STREET.md](docs/ONLINE_STREET.md#test-runs-which-data-and-why) is the example. Numbers about how
+    the game runs, never about the person playing, with where they are kept and for how long. A test that measures
+    something prints its numbers, so that the next change can be compared.
 
 ## Before you open the PR
 
